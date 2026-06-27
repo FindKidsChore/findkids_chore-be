@@ -163,7 +163,8 @@ describe('Shop & Inventory Flow (e2e)', () => {
     // Verify it is consumed
     const prisma = app.get(PrismaService);
     const inv = await prisma.inventory.findUnique({ where: { id: inventoryId } });
-    expect(inv.isConsumed).toBe(true);
+    expect(inv).not.toBeNull();
+    expect(inv!.isConsumed).toBe(true);
   });
 
 });
