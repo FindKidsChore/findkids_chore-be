@@ -9,82 +9,178 @@ datasource db {
 
 enum Role {
   PARENT
-  CHILD
-}
-
-enum ChoreStatus {
-  TODO
-  IN_PROGRESS
-  PENDING_APPROVAL
-  COMPLETED
-  REJECTED
+  KID
 }
 
 model Family {
-  id        String   @id @default(uuid())
-  name      String
-  joinCode  String   @unique // Mã mời của phụ huynh để con cái đăng nhập
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                  String   @id @default(uuid())
+  name                String
+  inviteCode          String?  @unique // Mã 6 số để mời thành viên
+  inviteCodeExpiresAt DateTime? // Hạn sử dụng của mã mời (24h)
+  settings            Json?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
-  users  User[]
-  chores Chore[]
+  users          User[]
+  assignedChores AssignedChore[]
+  transactions   Transaction[]
 }
 
 model User {
   id        String   @id @default(uuid())
   familyId  String
+  family    Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
   role      Role
   name      String
   email     String?  @unique
-  googleId  String?  @unique
-  password  String? // Bỏ bắt buộc vì trẻ em không cần mật khẩu
+  password  String?
   avatarUrl String?
-  stars     Int      @default(0) // Ví tiền (điểm sao) của trẻ em
+  pinCode   String?
+
+  // Gamification for KID
+  starBalance      Int @default(0)
+  totalStarsEarned Int @default(0)
+  level            Int @default(1)
+  activeDays       Int @default(0)
+  currentStreak    Int @default(0)
+  retroTickets     Int @default(0)
+
+  lastActiveAt  DateTime?
+  deviceTokens  String[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  family    Family     @relation(fields: [familyId], references: [id], onDelete: Cascade)
-  loginCode LoginCode?
-
-  assignedChores Chore[] @relation("ChoreAssignee")
-  createdChores  Chore[] @relation("ChoreAssigner")
+  choresAsKid    AssignedChore[] @relation("KidChores")
+  choresAsParent AssignedChore[] @relation("ParentChores")
+  inventory      Inventory[]
+  achievements   Achievement[]
+  transactions   Transaction[]
 
   @@index([familyId])
 }
 
-model Chore {
-  id          String      @id @default(uuid())
+enum TransactionType {
+  EARN
+  SPEND
+  PENALTY
+  TRANSFER
+}
+
+model Transaction {
+  id          String   @id @default(uuid())
   familyId    String
-  assignerId  String // Phụ huynh giao việc
-  assigneeId  String? // Trẻ em nhận việc
-  title       String
-  description String?
-  rewardStars Int         @default(0)
-  status      ChoreStatus @default(TODO)
-  imageUrl    String? // Ảnh minh chứng nộp cho Bot AI
-  dueDate     DateTime?
-  completedAt DateTime?
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  family      Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  family   Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
-  assigner User   @relation("ChoreAssigner", fields: [assignerId], references: [id])
-  assignee User?  @relation("ChoreAssignee", fields: [assigneeId], references: [id])
+  type        TransactionType
+  amount      Int
+  description String?
+  referenceId String?
+
+  createdAt   DateTime @default(now())
 
   @@index([familyId])
-  @@index([assigneeId])
-  @@index([status])
+  @@index([userId])
 }
 
-model LoginCode {
-  id        String   @id @default(uuid())
-  code      String   @unique
-  userId    String   @unique
-  expiresAt DateTime
+enum ChoreStatus {
+  PENDING
+  WAITING_APPROVAL
+  APPROVED
+  REJECTED
+}
+
+enum TimeOfDay {
+  MORNING
+  AFTERNOON
+  EVENING
+  ANYTIME
+}
+
+model TaskTemplate {
+  id               String   @id @default(uuid())
+  title            String
+  icon             String
+  recommendedStars Int
+  category         String?
+
+  createdAt        DateTime @default(now())
+}
+
+model AssignedChore {
+  id       String @id @default(uuid())
+  familyId String
+  family   Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  kidId    String
+  kid      User   @relation("KidChores", fields: [kidId], references: [id], onDelete: Cascade)
+  parentId String
+  parent   User   @relation("ParentChores", fields: [parentId], references: [id], onDelete: Cascade)
+
+  title          String
+  starsReward    Int
+  status         ChoreStatus @default(PENDING)
+  timeOfDay      TimeOfDay   @default(ANYTIME)
+  alarmTime      String?
+  streakTarget   Int         @default(7)
+  parentFeedback String?
+  dueDate        DateTime
+  proofImageUrl  String?
+  repeatSchedule Json?
+
   createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([familyId])
+  @@index([kidId])
+}
 
-  @@index([code])
+enum ItemType {
+  REAL_REWARD
+  AVATAR_HEAD
+  AVATAR_FACE
+  AVATAR_BODY
+  AVATAR_BACK
+  AVATAR_AURA
+}
+
+model ShopItem {
+  id          String   @id @default(uuid())
+  name        String
+  type        ItemType
+  priceStars  Int
+  unlockLevel Int      @default(1)
+  buffEffect  Json?
+  imageUrl    String?
+
+  inventory   Inventory[]
+}
+
+model Inventory {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  itemId     String
+  item       ShopItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  isEquipped Boolean  @default(false)
+
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Achievement {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  badgeType  String
+  unlockedAt DateTime @default(now())
+
+  @@index([userId])
 }

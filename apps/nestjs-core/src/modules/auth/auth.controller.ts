@@ -1,104 +1,105 @@
+import { Controller, Post, Body, UseGuards, Get, Res } from '@nestjs/common';
 import {
-  Controller,
-  Post,
-  Body,
-  UseGuards,
-  Param,
-  HttpCode,
-  HttpStatus,
-  Get,
-  Req,
-  Res,
-} from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import { AuthService } from './auth.service';
-import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { Roles } from '../../common/decorators/roles.decorator';
+import {
+  SocialLoginDto,
+  CreateInviteCodeDto,
+  KidJoinDto,
+  ParentJoinDto,
+  ParentPinDto,
+} from './dto/auth.dto';
+import { JwtAuthGuard } from './strategies/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { Role } from '@prisma/client';
-import type { User } from '@prisma/client';
-import { RegisterDto, LoginDto, LoginGoogleDto, LoginWithCodeDto } from './dto/auth.dto';
+import type { Response } from 'express';
 
-@ApiTags('Auth')
-@Controller('auth')
+@ApiTags('Authentication')
+@Controller('api/v1/auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  @Post('register')
-  @ApiOperation({ summary: 'Đăng ký tài khoản người lớn (Parent)' })
-  @ApiResponse({ status: 201, description: 'Đăng ký thành công, trả về thông tin user và Token' })
-  async register(@Body() dto: RegisterDto) {
-    return this.authService.registerLocal(dto);
+  @Post('parent/social-login')
+  @ApiOperation({ summary: 'Parent Social Login (Google/Apple)' })
+  @ApiResponse({ status: 200, description: 'Login successful' })
+  async socialLogin(@Body() dto: SocialLoginDto) {
+    return this.authService.socialLogin(dto);
   }
 
-  @HttpCode(HttpStatus.OK)
-  @Post('login')
-  @ApiOperation({ summary: 'Đăng nhập người dùng bằng email và mật khẩu' })
-  @ApiResponse({ status: 200, description: 'Đăng nhập thành công trả về Token' })
-  async login(@Body() dto: LoginDto) {
-    return this.authService.loginLocal(dto);
-  }
-
-  @HttpCode(HttpStatus.OK)
-  @Post('google')
-  @ApiOperation({ summary: 'Đăng nhập bằng Google Token' })
-  @ApiResponse({ status: 200, description: 'Đăng nhập thành công trả về Token' })
-  @ApiBody({ type: LoginGoogleDto })
-  async loginGoogle(@Body('token') token: string) {
-    return this.authService.loginGoogle(token);
-  }
-
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.PARENT)
-  @ApiBearerAuth()
-  @Post('code/generate/:userId')
-  @ApiOperation({ summary: 'Tạo mã đăng nhập (6 số) cho tài khoản trẻ em' })
-  @ApiResponse({ status: 201, description: 'Tạo mã thành công, mã có hiệu lực 24h' })
-  async generateCode(
-    @Param('userId') userId: string,
-    @CurrentUser() user: User,
-  ) {
-    return this.authService.generateLoginCode(userId, user.familyId);
-  }
-
-  @HttpCode(HttpStatus.OK)
-  @Post('code/login')
-  @ApiOperation({ summary: 'Đăng nhập bằng mã Code (dành cho trẻ em)' })
-  @ApiResponse({ status: 200, description: 'Đăng nhập thành công trả về Token' })
-  @ApiBody({ type: LoginWithCodeDto })
-  async loginWithCode(@Body('code') code: string) {
-    return this.authService.loginWithCode(code);
-  }
-
-  // --- SLIDING SESSION --- //
-
+  @Post('invite-code')
   @UseGuards(JwtAuthGuard)
-  @Get('me')
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Lấy thông tin người dùng hiện tại (kèm theo cơ chế Sliding Session)' })
-  @ApiResponse({ status: 200, description: 'Thông tin người dùng, kèm theo header x-token nếu token được làm mới' })
-  getMe(
-    @CurrentUser() user: User,
-    @Req() req: any,
-    @Res({ passthrough: true }) res: any,
+  @ApiOperation({ summary: 'Create invite code for a kid' })
+  async createInviteCode(
+    @CurrentUser() user: any,
+    @Body() dto: CreateInviteCodeDto,
   ) {
-    // Extract current token from header
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      const currentToken = authHeader.split(' ')[1];
+    return this.authService.createInviteCodeForKid(
+      user.sub,
+      user.familyId,
+      dto.childName,
+    );
+  }
 
-      // Check if we need to renew the token (e.g. < 1 day left)
-      const newToken = this.authService.renewTokenIfNeeded(currentToken);
+  @Post('parent/invite-code')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Create invite code for another parent' })
+  async createParentInviteCode(@CurrentUser() user: any) {
+    return this.authService.createInviteCodeForParent(user.sub, user.familyId);
+  }
 
-      if (newToken) {
-        // Attach new token to response header
-        res.header('x-token', newToken);
-        // Ensure CORS exposes the header so client can read it
-        res.header('Access-Control-Expose-Headers', 'x-token');
-      }
-    }
+  @Post('parent/join')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Parent joins existing family using invite code' })
+  async parentJoin(@CurrentUser() user: any, @Body() dto: ParentJoinDto) {
+    return this.authService.parentJoin(user.sub, dto);
+  }
 
-    return user;
+  @Post('kid/join')
+  @ApiOperation({ summary: 'Kid login using 6-digit invite code' })
+  async kidJoin(@Body() dto: KidJoinDto) {
+    return this.authService.kidJoin(dto);
+  }
+
+  @Post('parent/pin')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Set Parent PIN' })
+  async setParentPin(@CurrentUser() user: any, @Body() dto: ParentPinDto) {
+    return this.authService.setParentPin(user.sub, dto);
+  }
+
+  @Post('parent/verify-pin')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Verify Parent PIN' })
+  async verifyParentPin(@CurrentUser() user: any, @Body() dto: ParentPinDto) {
+    return this.authService.verifyParentPin(user.sub, dto);
+  }
+
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get current user profile & Sliding Session' })
+  async getMe(
+    @CurrentUser() user: any,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const profile = await this.authService.getMe(user.sub);
+
+    // Sliding session: Renew token
+    const tokens = this.authService.generateToken({
+      id: profile.id,
+      role: profile.role,
+      familyId: profile.familyId,
+    });
+    res.setHeader('x-token', tokens.accessToken);
+
+    return profile;
   }
 }

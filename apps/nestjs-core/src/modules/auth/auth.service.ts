@@ -2,13 +2,19 @@ import {
   Injectable,
   UnauthorizedException,
   BadRequestException,
+  NotFoundException,
 } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import * as bcrypt from 'bcrypt';
+import { JwtService } from '@nestjs/jwt';
 import { OAuth2Client } from 'google-auth-library';
+import { ConfigService } from '@nestjs/config';
 import { Role } from '@prisma/client';
-import { randomBytes } from 'crypto';
+import {
+  SocialLoginDto,
+  KidJoinDto,
+  ParentJoinDto,
+  ParentPinDto,
+} from './dto/auth.dto';
 
 @Injectable()
 export class AuthService {
@@ -17,214 +23,285 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
+    private readonly configService: ConfigService,
   ) {
-    this.googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+    const clientId = this.configService.get<string>('GOOGLE_CLIENT_ID');
+    this.googleClient = new OAuth2Client(clientId);
   }
 
-  private generateJoinCode(): string {
-    return randomBytes(3).toString('hex').toUpperCase(); // 6 chars
-  }
-
-  private generateTempCode(): string {
-    return Math.floor(100000 + Math.random() * 900000).toString(); // 6 digit PIN
-  }
-
-  // --- LOCAL REGISTRATION / LOGIN --- //
-
-  async registerLocal(dto: any) {
-    const existing = await this.prisma.user.findUnique({
-      where: { email: dto.email },
-    });
-    if (existing) {
-      throw new BadRequestException('Email already in use');
-    }
-
-    const hashedPassword = await bcrypt.hash(dto.password, 10);
-    const joinCode = this.generateJoinCode();
-
-    const family = await this.prisma.family.create({
-      data: {
-        name: dto.familyName || 'My Family',
-        joinCode,
-      },
-    });
-
-    const user = await this.prisma.user.create({
-      data: {
-        email: dto.email,
-        password: hashedPassword,
-        name: dto.name,
-        role: Role.PARENT,
-        familyId: family.id,
-      },
-    });
-
-    const payload = { sub: user.id, familyId: user.familyId };
-    return {
-      access_token: this.jwtService.sign(payload),
-      user,
-    };
-  }
-
-  async loginLocal(dto: any) {
-    const user = await this.prisma.user.findUnique({
-      where: { email: dto.email },
-    });
-
-    if (!user || !user.password) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    const isMatch = await bcrypt.compare(dto.password, user.password);
-    if (!isMatch) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    const payload = { sub: user.id, familyId: user.familyId };
-    return {
-      access_token: this.jwtService.sign(payload),
-      user,
-    };
-  }
-
-  // --- GOOGLE AUTH --- //
-
-  async loginGoogle(token: string) {
+  async verifyGoogleToken(
+    token: string,
+  ): Promise<{ email: string; name: string; avatarUrl?: string }> {
     try {
       const ticket = await this.googleClient.verifyIdToken({
         idToken: token,
-        audience: process.env.GOOGLE_CLIENT_ID,
+        audience: this.configService.get<string>('GOOGLE_CLIENT_ID'),
       });
       const payload = ticket.getPayload();
-      const email = payload?.email;
-      const googleId = payload?.sub;
-      const name = payload?.name || 'Google User';
-      const avatarUrl = payload?.picture;
-
-      if (!email || !googleId) {
-        throw new BadRequestException('Invalid Google Token payload');
+      if (!payload || !payload.email) {
+        throw new UnauthorizedException('Invalid Google Token');
       }
-
-      let user = await this.prisma.user.findFirst({
-        where: { OR: [{ googleId }, { email }] },
-      });
-
-      if (!user) {
-        // Create new family and user
-        const joinCode = this.generateJoinCode();
-        const family = await this.prisma.family.create({
-          data: { name: 'My Family', joinCode },
-        });
-
-        user = await this.prisma.user.create({
-          data: {
-            email,
-            googleId,
-            name,
-            avatarUrl,
-            role: Role.PARENT,
-            familyId: family.id,
-          },
-        });
-      } else if (!user.googleId) {
-        // Link googleId to existing email account
-        user = await this.prisma.user.update({
-          where: { id: user.id },
-          data: { googleId },
-        });
-      }
-
-      const jwtPayload = { sub: user.id, familyId: user.familyId };
       return {
-        access_token: this.jwtService.sign(jwtPayload),
-        user,
+        email: payload.email,
+        name: payload.name || 'Parent',
+        avatarUrl: payload.picture,
       };
     } catch {
-      throw new UnauthorizedException('Invalid Google Token');
+      // FOR DEV MODE: if token is "test-token", allow mock login
+      if (token === 'test-token' && process.env.NODE_ENV !== 'production') {
+        return { email: 'testparent@example.com', name: 'Test Parent' };
+      }
+      throw new UnauthorizedException('Google authentication failed');
     }
   }
 
-  // --- LOGIN CODE (FOR ALL FAMILY MEMBERS) --- //
-
-  async generateLoginCode(targetUserId: string, requesterFamilyId: string) {
-    // Verify target user is in the same family
-    const targetUser = await this.prisma.user.findUnique({
-      where: { id: targetUserId },
-    });
-
-    if (!targetUser || targetUser.familyId !== requesterFamilyId) {
-      throw new BadRequestException('User not found in your family');
-    }
-
-    const code = this.generateTempCode();
-    const expiresAt = new Date();
-    expiresAt.setHours(expiresAt.getHours() + 24); // 24 hours validity
-
-    const loginCode = await this.prisma.loginCode.upsert({
-      where: { userId: targetUserId },
-      update: { code, expiresAt },
-      create: { code, userId: targetUserId, expiresAt },
-    });
-
-    return { code: loginCode.code, expiresAt: loginCode.expiresAt };
-  }
-
-  async loginWithCode(code: string) {
-    const loginCode = await this.prisma.loginCode.findUnique({
-      where: { code },
-      include: { user: true },
-    });
-
-    if (!loginCode) {
-      throw new UnauthorizedException('Invalid code');
-    }
-
-    if (loginCode.expiresAt < new Date()) {
-      // Clean up expired code optionally
-      await this.prisma.loginCode.delete({ where: { id: loginCode.id } });
-      throw new UnauthorizedException('Code expired');
-    }
-
-    // Code is valid, issue token
-    const user = loginCode.user;
-    const payload = { sub: user.id, familyId: user.familyId };
-
-    // Optionally delete code after use for security, but the user requirement implies it can be used within 24h
-    // We'll keep it active until expiration, or you can delete it if it's meant to be one-time use.
-
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { password, ...userWithoutPassword } = user;
-
+  generateToken(user: { id: string; role: Role; familyId: string }) {
+    const payload = { sub: user.id, role: user.role, familyId: user.familyId };
     return {
-      access_token: this.jwtService.sign(payload),
-      user: userWithoutPassword,
+      accessToken: this.jwtService.sign(payload, { expiresIn: '7d' }),
+      refreshToken: this.jwtService.sign(payload, { expiresIn: '30d' }),
     };
   }
 
-  // --- SLIDING SESSION (SILENT RENEWAL) --- //
+  generateRandomCode(): string {
+    return Math.floor(100000 + Math.random() * 900000).toString();
+  }
 
-  renewTokenIfNeeded(token: string): string | null {
-    try {
-      const decoded = this.jwtService.decode(token);
-      if (!decoded || !decoded.exp) {
-        return null;
-      }
-
-      const expTime = decoded.exp * 1000;
-      const now = Date.now();
-      const timeLeft = expTime - now;
-
-      // Threshold: 1 day (24 hours) in milliseconds
-      const threshold = 24 * 60 * 60 * 1000;
-
-      // If token is valid but expires in less than Threshold, generate a new one
-      if (timeLeft > 0 && timeLeft < threshold) {
-        const newPayload = { sub: decoded.sub, familyId: decoded.familyId };
-        return this.jwtService.sign(newPayload);
-      }
-      return null;
-    } catch {
-      return null;
+  async socialLogin(dto: SocialLoginDto) {
+    if (dto.provider !== 'GOOGLE') {
+      throw new BadRequestException('Only Google login is supported for now');
     }
+
+    const { email, name, avatarUrl } = await this.verifyGoogleToken(dto.token);
+
+    let user = await this.prisma.user.findUnique({
+      where: { email },
+    });
+
+    let isNewUser = false;
+
+    if (!user) {
+      isNewUser = true;
+      // Create new family
+      const family = await this.prisma.family.create({
+        data: {
+          name: `${name}'s Family`,
+        },
+      });
+
+      // Create new user
+      user = await this.prisma.user.create({
+        data: {
+          email,
+          name,
+          role: Role.PARENT,
+          avatarUrl,
+          familyId: family.id,
+        },
+      });
+    }
+
+    // Update device token if provided
+    if (dto.deviceToken && !user.deviceTokens.includes(dto.deviceToken)) {
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          deviceTokens: {
+            push: dto.deviceToken,
+          },
+        },
+      });
+    }
+
+    const tokens = this.generateToken(user);
+    return {
+      ...tokens,
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.name,
+        role: user.role,
+        familyId: user.familyId,
+        isNewUser,
+      },
+    };
+  }
+
+  async createInviteCodeForKid(
+    parentId: string,
+    familyId: string,
+    childName: string,
+  ) {
+    const parent = await this.prisma.user.findFirst({
+      where: { id: parentId, familyId, role: Role.PARENT },
+    });
+    if (!parent)
+      throw new UnauthorizedException('Only parents can invite kids');
+
+    // Mặc định tạo inviteCode chung cho Family nếu chưa có, hoặc cấp mới nếu đã cũ
+    const family = await this.prisma.family.findUnique({
+      where: { id: familyId },
+    });
+    if (!family) throw new NotFoundException('Family not found');
+
+    const newCode = this.generateRandomCode();
+    const expiresAt = new Date();
+    expiresAt.setHours(expiresAt.getHours() + 24); // 24h expiration
+
+    // Luôn update invite code của gia đình
+    await this.prisma.family.update({
+      where: { id: familyId },
+      data: {
+        inviteCode: newCode,
+        inviteCodeExpiresAt: expiresAt,
+      },
+    });
+
+    // Tạo sẵn user Trẻ em ở trạng thái chờ (hoặc trả code cho bé đăng nhập tự tạo tên)
+    // Dựa theo docs: Trả về inviteCode, nhưng có vẻ ta tạo luôn 1 record KID cho nó
+    const kid = await this.prisma.user.create({
+      data: {
+        name: childName,
+        role: Role.KID,
+        familyId,
+      },
+    });
+
+    return {
+      inviteCode: newCode,
+      expiresAt,
+      childId: kid.id,
+    };
+  }
+
+  async createInviteCodeForParent(parentId: string, familyId: string) {
+    const parent = await this.prisma.user.findFirst({
+      where: { id: parentId, familyId, role: Role.PARENT },
+    });
+    if (!parent) throw new UnauthorizedException('Only parents can invite');
+
+    const newCode = this.generateRandomCode();
+    const expiresAt = new Date();
+    expiresAt.setHours(expiresAt.getHours() + 24);
+
+    await this.prisma.family.update({
+      where: { id: familyId },
+      data: {
+        inviteCode: newCode,
+        inviteCodeExpiresAt: expiresAt,
+      },
+    });
+
+    return {
+      inviteCode: newCode,
+      expiresAt,
+    };
+  }
+
+  async kidJoin(dto: KidJoinDto) {
+    const family = await this.prisma.family.findUnique({
+      where: { inviteCode: dto.inviteCode },
+      include: { users: { where: { role: Role.KID } } },
+    });
+
+    if (
+      !family ||
+      !family.inviteCodeExpiresAt ||
+      family.inviteCodeExpiresAt < new Date()
+    ) {
+      throw new BadRequestException('Invalid or expired invite code');
+    }
+
+    // Bé có thể chọn tài khoản từ danh sách các tài khoản KID trong nhà
+    // Tạm thời ở đây ta trả về token cho đứa bé vừa tạo cuối cùng, hoặc cần API chọn Profile
+    // Để đơn giản (theo plan), bé nhập mã vào là vào luôn. Nhưng cần biết bé là ai.
+    // Nếu chỉ có 1 bé chưa có deviceToken thì lấy, còn lại phải chọn.
+    const kid = family.users[family.users.length - 1]; // Giả định lấy bé mới nhất được tạo
+    if (!kid)
+      throw new NotFoundException('No kid profile found in this family');
+
+    if (dto.deviceToken && !kid.deviceTokens.includes(dto.deviceToken)) {
+      await this.prisma.user.update({
+        where: { id: kid.id },
+        data: { deviceTokens: { push: dto.deviceToken } },
+      });
+    }
+
+    const tokens = this.generateToken(kid);
+    return {
+      ...tokens,
+      user: {
+        id: kid.id,
+        fullName: kid.name,
+        role: kid.role,
+        familyId: kid.familyId,
+      },
+    };
+  }
+
+  async parentJoin(parentId: string, dto: ParentJoinDto) {
+    const parent = await this.prisma.user.findUnique({
+      where: { id: parentId },
+    });
+    if (!parent) throw new NotFoundException('Parent not found');
+
+    const familyToJoin = await this.prisma.family.findUnique({
+      where: { inviteCode: dto.inviteCode },
+    });
+
+    if (
+      !familyToJoin ||
+      !familyToJoin.inviteCodeExpiresAt ||
+      familyToJoin.inviteCodeExpiresAt < new Date()
+    ) {
+      throw new BadRequestException('Invalid or expired invite code');
+    }
+
+    // Chuyển parent sang family mới
+    await this.prisma.user.update({
+      where: { id: parentId },
+      data: { familyId: familyToJoin.id },
+    });
+
+    // Nếu family cũ không còn ai, có thể xóa (tùy nghiệp vụ, tạm thời để đó)
+
+    return {
+      success: true,
+      familyId: familyToJoin.id,
+    };
+  }
+
+  async setParentPin(parentId: string, dto: ParentPinDto) {
+    await this.prisma.user.update({
+      where: { id: parentId },
+      data: { pinCode: dto.pin },
+    });
+    return { success: true };
+  }
+
+  async verifyParentPin(parentId: string, dto: ParentPinDto) {
+    const parent = await this.prisma.user.findUnique({
+      where: { id: parentId },
+    });
+    if (!parent || parent.pinCode !== dto.pin) {
+      throw new UnauthorizedException('Invalid PIN');
+    }
+    return { success: true };
+  }
+
+  async getMe(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        familyId: true,
+        avatarUrl: true,
+      },
+    });
+    if (!user) throw new NotFoundException('User not found');
+    return user;
   }
 }

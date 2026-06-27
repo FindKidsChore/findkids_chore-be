@@ -4,7 +4,7 @@ import { PassportModule } from '@nestjs/passport';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
-// TODO: import PrismaModule to access the database
+import { PrismaModule } from '../../common/prisma/prisma.module';
 
 @Module({
   imports: [
@@ -13,6 +13,7 @@ import { JwtStrategy } from './strategies/jwt.strategy';
       secret: process.env.JWT_SECRET || 'super-secret-key-for-dev',
       signOptions: { expiresIn: '7d' }, // 7 days expiration
     }),
+    PrismaModule,
   ],
   controllers: [AuthController],
   providers: [AuthService, JwtStrategy],

@@ -16,6 +16,7 @@ import { ConfigService } from '@nestjs/config';
 
 import { PrismaModule } from './common/prisma/prisma.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { FamilyModule } from './modules/family/family.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -23,11 +24,11 @@ import { AuthModule } from './modules/auth/auth.module';
       validate: validateEnv, // Ép Zod kiểm duyệt
     }),
     WinstonModule.forRoot(winstonConfig),
-    
+
     // 1. Mongoose (MongoDB) Setup
     MongooseModule.forRootAsync({
       imports: [ConfigModule],
-      useFactory: async (configService: ConfigService) => ({
+      useFactory: (configService: ConfigService) => ({
         uri: configService.get<string>('MONGO_URI'),
       }),
       inject: [ConfigService],
@@ -36,7 +37,7 @@ import { AuthModule } from './modules/auth/auth.module';
     // 2. BullMQ (Redis) Setup
     BullModule.forRootAsync({
       imports: [ConfigModule],
-      useFactory: async (configService: ConfigService) => ({
+      useFactory: (configService: ConfigService) => ({
         connection: {
           host: configService.get<string>('REDIS_HOST'),
           port: configService.get<number>('REDIS_PORT'),
@@ -66,6 +67,7 @@ import { AuthModule } from './modules/auth/auth.module';
 
     PrismaModule,
     AuthModule,
+    FamilyModule,
   ],
   controllers: [AppController],
   providers: [AppService],
