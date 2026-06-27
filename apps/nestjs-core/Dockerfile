@@ -25,16 +25,24 @@ FROM node:20-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 
-# Copy package.json và cài đặt thư viện Production
+# Copy package.json của root và của workspace để cài đặt chuẩn xác
 COPY package*.json ./
-RUN npm install --omit=dev
+COPY apps/nestjs-core/package*.json ./apps/nestjs-core/
 
-# Copy thư mục dist từ bước Builder
+# Cài đặt thư viện Production (bỏ qua scripts như husky)
+RUN npm install --omit=dev --ignore-scripts
+
+# Cài đặt Prisma CLI toàn cục (khớp version với dự án) để sinh Prisma Client
+RUN npm install -g prisma@5.21.1
+
+# Copy thư mục dist và schema từ bước Builder
 COPY --from=builder /app/apps/nestjs-core/dist ./apps/nestjs-core/dist
 COPY --from=builder /app/apps/nestjs-core/prisma ./apps/nestjs-core/prisma
-COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 
 WORKDIR /app/apps/nestjs-core
+
+# Sinh lại Prisma Client trong môi trường Production
+RUN prisma generate
 
 # Chạy ứng dụng
 CMD ["node", "dist/main"]
