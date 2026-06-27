@@ -61,3 +61,10 @@
 - Tự động tạo Family mới khi phụ huynh (Parent) đăng nhập lần đầu.
 - Hỗ trợ tạo mã mời 6 số (Invite Code) cho bé đăng nhập (Kid Join) với thời hạn 24h.
 - Cập nhật Auth Guard để phân quyền Role linh hoạt.
+  
+## 8. Kh?c ph?c Flaky E2E Tests v� Data Isolation  
+- **V?n d?**: C�c file E2E Test ch?y tu?n t? (runInBand) tr�n c�ng Database d?n d?n xung d?t d? li?u (Flaky test). API \kidJoin\ tru?c d�y thi?u \orderBy\ n�n l?y sai Token c?a b�.  
+- **C�ch kh?c ph?c**:  
+  - C?p nh?t h�m \kidJoin\ trong \uth.service.ts\ v?i \orderBy: { createdAt: 'asc' }\ d? d?m b?o lu�n l?y d�ng th? t? d?a b�.  
+  - C?p nh?t Mock Token d? t?o ra Email d?c l?p cho m?i file test (VD: \	est-token-shop\ sinh ra \	est-token-shop@example.com\).  
+  - C�c file E2E da ho�n to�n d?c l?p v� pass 100%. 
