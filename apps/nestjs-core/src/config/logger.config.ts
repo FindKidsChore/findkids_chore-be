@@ -1,7 +1,8 @@
 import { WinstonModuleOptions } from 'nest-winston';
 import * as winston from 'winston';
 import * as DailyRotateFile from 'winston-daily-rotate-file';
-// @ts-expect-error DailyRotateFile might not have default exported based on the node env
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore
 const DailyRotateFileTransport = DailyRotateFile.default || DailyRotateFile;
 
 // Định dạng log trên console cho dễ nhìn trong quá trình phát triển
