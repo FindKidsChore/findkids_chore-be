@@ -3,6 +3,7 @@ import { z } from 'zod';
 export const envSchema = z.object({
   NODE_ENV: z.enum(['dev', 'staging', 'production']).default('dev'),
   DATABASE_URL: z.string().url(),
+  MONGO_URI: z.string().url().default('mongodb://admin:admin_secret@localhost:27018/findkids_ai?authSource=admin'),
   REDIS_HOST: z.string().default('localhost'),
   REDIS_PORT: z.coerce.number().default(6379),
   JWT_SECRET: z

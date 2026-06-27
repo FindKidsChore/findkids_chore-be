@@ -15,7 +15,7 @@ AI phải nhận thức rõ bảng nào nằm ở Database nào để viết Que
 
 - **PostgreSQL:** Nơi lưu trữ dữ liệu cần tính toàn vẹn (ACID). Bắt buộc sử dụng `Prisma ORM` cho mọi truy vấn. Nếu động tới `Users`, `Ledger` (Tiền/Sao), `Tasks` (Nhiệm vụ), bắt buộc phải dùng Transaction SQL.
 - **MongoDB:** Nơi chứa dữ liệu rác/mạng xã hội. Nếu tạo API cho `Bảng tin Locket`, `Bình luận`, `Tin nhắn Chat`, bắt buộc dùng Mongoose/MongoDB.
-- **Redis:** Bắt buộc dùng làm Session Cache, làm `Redis Adapter` cho Socket.io và làm nền tảng Message Broker cho **BullMQ**. Tuyệt đối dùng `@nestjs/bullmq` để xử lý các tác vụ ngầm (Push Notifications, Email OTP) thay vì Kafka hay RabbitMQ.
+- **Redis:** Bắt buộc dùng làm Session Cache, làm `Redis Adapter` cho Socket.io và làm nền tảng Message Broker cho **BullMQ**. Tuyệt đối dùng `@nestjs/bullmq` để xử lý các tác vụ ngầm (Push Notifications, Email OTP) thay vì Kafka hay RabbitMQ. Giao diện theo dõi (Tracking) tác vụ ngầm bắt buộc sử dụng **Bull-Board** được cấu hình tại đường dẫn `/api/queues`.
 
 ## 3. Quy tắc Lập trình (NestJS Conventions)
 

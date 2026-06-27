@@ -30,3 +30,27 @@
 
 - Cung cấp file REST Client `auth.http` trên VS Code.
 - Cấu trúc sẵn các biến `@baseUrl`, `@authToken` hỗ trợ test API theo chuỗi cực kỳ trực quan và nhanh chóng.
+
+## 5. Tài liệu API (Swagger) & Zod Validation
+
+- Tích hợp thành công `@nestjs/swagger` và `nestjs-zod` để tự động hóa tài liệu API dựa trên Zod Schema.
+- Khởi tạo package `@findkids/ts-types` (chia sẻ models):
+  - Chứa `auth.schema.ts` khai báo các Schema Validation như `RegisterSchema`, `LoginSchema`, `LoginGoogleSchema`, `LoginWithCodeSchema`.
+  - Cấu hình `tsconfig.json` trong Monorepo cho phép tự động biên dịch `ts-types` ra `.js` và `.d.ts`.
+- Cập nhật toàn bộ `AuthController`: 
+  - Loại bỏ các tham số `@Body() dto: any` thành các class DTO định nghĩa bằng `createZodDto()`.
+  - Bổ sung đầy đủ Swagger Decorators: `@ApiTags`, `@ApiOperation`, `@ApiResponse`, `@ApiBearerAuth`, `@ApiBody`.
+- Cập nhật `main.ts`: Khởi chạy Swagger UI tại đường dẫn `/api/docs` và bổ sung log thông báo khi khởi động thành công.
+
+## 6. Kiến trúc Microservices Cốt lõi (Core Architecture)
+
+- **MongoDB (Mongoose)**: 
+  - Tích hợp `MongooseModule` để kết nối tới MongoDB (chuyên biệt cho Feed, Tin nhắn Chat và AI sau này).
+  - Cấu hình port MongoDB trên `docker-compose.dev.yml` sang `27018` để tránh xung đột với DB cục bộ của Windows, và sử dụng password `admin_secret` đồng nhất với `root .env`.
+- **Message Broker & Tracking (BullMQ + Bull-Board)**: 
+  - Cài đặt `BullModule` và `ioredis` để xử lý các Job chạy ngầm thông qua Redis (như Push Notification, AI Processing).
+  - Tích hợp **Bull-Board** UI để theo dõi và quản trị Message Queue trực quan tại URL `/api/queues`.
+- **gRPC Client (Inter-service Communication)**:
+  - Khởi tạo package riêng biệt `@findkids/grpc-protos` chứa các file định nghĩa `.proto` (VD: `ai.proto`).
+  - Nhúng `@nestjs/microservices` vào `app.module.ts` dưới vai trò `AI_SERVICE` Client, kết nối tới `fastapi-ai` qua cổng `50051`.
+- Cập nhật quy tắc `.agents/skills/FINDKIDS_BE_SKILL.md` để áp dụng bắt buộc các kiến trúc Microservices này cho mọi luồng code AI tạo ra sau này.
