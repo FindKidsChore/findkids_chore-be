@@ -201,7 +201,7 @@ export class AuthService {
   async kidJoin(dto: KidJoinDto) {
     const family = await this.prisma.family.findUnique({
       where: { inviteCode: dto.inviteCode },
-      include: { users: { where: { role: Role.KID } } },
+      include: { users: { where: { role: Role.KID }, orderBy: { createdAt: 'asc' } } },
     });
 
     if (
