@@ -44,5 +44,8 @@ WORKDIR /app/apps/nestjs-core
 # Sinh lại Prisma Client trong môi trường Production
 RUN prisma generate
 
-# Chạy ứng dụng
-CMD ["node", "dist/main"]
+# Cài đặt pm2 toàn cục
+RUN npm install -g pm2
+
+# Chạy ứng dụng qua pm2-runtime để giữ tiến trình sống trong Docker
+CMD ["pm2-runtime", "start", "dist/main.js", "--name", "nestjs-core"]

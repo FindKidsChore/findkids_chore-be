@@ -4,3 +4,4 @@ grpcio
 grpcio-tools
 pydantic-settings
 loguru
+gunicorn
