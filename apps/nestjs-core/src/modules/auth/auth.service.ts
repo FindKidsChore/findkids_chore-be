@@ -299,6 +299,7 @@ export class AuthService {
         role: true,
         familyId: true,
         avatarUrl: true,
+        starBalance: true,
       },
     });
     if (!user) throw new NotFoundException('User not found');

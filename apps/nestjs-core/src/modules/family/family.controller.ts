@@ -34,7 +34,7 @@ export class FamilyController {
     @Body() dto: UpdateKidProfileDto,
   ) {
     return this.familyService.updateKidProfile(
-      user.sub,
+      user.id,
       user.familyId,
       childId,
       dto,
@@ -44,6 +44,6 @@ export class FamilyController {
   @Delete('members/:childId')
   @ApiOperation({ summary: 'Remove a kid from the family (Parent only)' })
   async removeKid(@CurrentUser() user: any, @Param('childId') childId: string) {
-    return this.familyService.deleteKid(user.sub, user.familyId, childId);
+    return this.familyService.deleteKid(user.id, user.familyId, childId);
   }
 }
