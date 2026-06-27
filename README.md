@@ -40,40 +40,50 @@ Dự án áp dụng mô hình **Polyglot Persistence** (Chia để trị cơ s�
 ├── apps/
 │   ├── nestjs-core/         # Core API Service (NestJS)
 │   └── fastapi-ai/          # AI Service (FastAPI)
+├── docs/                    # 📚 Hệ thống Tài liệu Onboarding, Architecture Plans và Giải thích Concepts
 ├── packages/
 │   ├── ts-types/            # Nơi chia sẻ các Zod Schemas và Types chung cho toàn bộ dự án
-│   └── grpc-protos/         # Chứa các file .proto định nghĩa giao thức gRPC nội bộ
+│   └── grpc-protos/         # Két sắt chứa "Hợp đồng" gRPC (file .proto) định nghĩa giao tiếp giữa Nest và FastAPI
 ├── scripts/                 # Các script hỗ trợ CI/CD và Deploy bằng Docker
 ├── docker-compose.yml       # Cấu hình Docker chung
-└── turbo.json               # Cấu hình Turborepo
+├── PROJECT_CONTEXT.md       # 📝 Bối cảnh dự án tổng quan (Lưu trữ tiến độ và kiến trúc Setup)
+└── turbo.json               # Cấu hình Turborepo (Đã cấu hình chạy song song Node + Python)
 ```
 
 ## 🛠 Hướng dẫn chạy dự án (Development)
 
 ### Yêu cầu môi trường
+
 - Node.js (>= 22)
 - npm (>= 10)
 - Docker & Docker Compose (cho Database)
 
 ### 1. Cài đặt các gói phụ thuộc
+
 Tại thư mục gốc của dự án, chạy lệnh:
+
 ```bash
 npm install
 ```
 
 ### 2. Khởi chạy Database
+
 Sử dụng Docker để chạy PostgreSQL và các services phụ thuộc (như Redis/MongoDB):
+
 ```bash
 npm run docker:dev
 ```
 
 ### 3. Khởi chạy Services ở chế độ Dev
-Sử dụng Turbo để chạy toàn bộ các services cùng lúc:
+
+Nhờ sức mạnh của Turborepo, bạn chỉ cần gõ đúng 1 lệnh để khởi động **cả hai services (Node.js và Python)** chạy song song cùng lúc:
+
 ```bash
 npm run dev
 ```
 
 Hoặc nếu chỉ muốn chạy riêng `nestjs-core`:
+
 ```bash
 cd apps/nestjs-core
 npm run start:dev
@@ -82,4 +92,5 @@ npm run start:dev
 Sau khi khởi động thành công, bạn có thể truy cập **Swagger UI** tại: 👉 `http://localhost:3000/api/docs`
 
 ## 📖 Dành cho AI Assistants
+
 Nếu bạn là một AI Agent đang làm việc trên dự án này, **BẮT BUỘC** bạn phải đọc các tài liệu tiêu chuẩn tại file [AGENTS.md](./AGENTS.md) và thư mục `.agents/` trước khi tiến hành viết code hay sửa đổi bất kỳ thứ gì!
