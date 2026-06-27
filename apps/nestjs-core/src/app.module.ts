@@ -17,6 +17,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaModule } from './common/prisma/prisma.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { FamilyModule } from './modules/family/family.module';
+import { ChoreModule } from './modules/chore/chore.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -68,6 +69,7 @@ import { FamilyModule } from './modules/family/family.module';
     PrismaModule,
     AuthModule,
     FamilyModule,
+    ChoreModule,
   ],
   controllers: [AppController],
   providers: [AppService],

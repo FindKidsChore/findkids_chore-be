@@ -38,7 +38,7 @@ export class AuthController {
     @Body() dto: CreateInviteCodeDto,
   ) {
     return this.authService.createInviteCodeForKid(
-      user.sub,
+      user.id,
       user.familyId,
       dto.childName,
     );
@@ -49,7 +49,7 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create invite code for another parent' })
   async createParentInviteCode(@CurrentUser() user: any) {
-    return this.authService.createInviteCodeForParent(user.sub, user.familyId);
+    return this.authService.createInviteCodeForParent(user.id, user.familyId);
   }
 
   @Post('parent/join')
@@ -57,7 +57,7 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Parent joins existing family using invite code' })
   async parentJoin(@CurrentUser() user: any, @Body() dto: ParentJoinDto) {
-    return this.authService.parentJoin(user.sub, dto);
+    return this.authService.parentJoin(user.id, dto);
   }
 
   @Post('kid/join')
@@ -71,7 +71,7 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Set Parent PIN' })
   async setParentPin(@CurrentUser() user: any, @Body() dto: ParentPinDto) {
-    return this.authService.setParentPin(user.sub, dto);
+    return this.authService.setParentPin(user.id, dto);
   }
 
   @Post('parent/verify-pin')
@@ -79,7 +79,7 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Verify Parent PIN' })
   async verifyParentPin(@CurrentUser() user: any, @Body() dto: ParentPinDto) {
-    return this.authService.verifyParentPin(user.sub, dto);
+    return this.authService.verifyParentPin(user.id, dto);
   }
 
   @Get('me')
@@ -90,7 +90,7 @@ export class AuthController {
     @CurrentUser() user: any,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const profile = await this.authService.getMe(user.sub);
+    const profile = await this.authService.getMe(user.id);
 
     // Sliding session: Renew token
     const tokens = this.authService.generateToken({

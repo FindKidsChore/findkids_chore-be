@@ -13,13 +13,13 @@ enum Role {
 }
 
 model Family {
-  id                  String   @id @default(uuid())
-  name                String
-  inviteCode          String?  @unique // Mã 6 số để mời thành viên
-  inviteCodeExpiresAt DateTime? // Hạn sử dụng của mã mời (24h)
-  settings            Json?
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  id                  String    @id @default(uuid())
+  name                String    // Tên gia đình
+  inviteCode          String?   @unique // Mã 6 số để mời thành viên tham gia
+  inviteCodeExpiresAt DateTime? // Hạn sử dụng của mã mời (thường là 24h)
+  settings            Json?     // Cấu hình mở rộng của gia đình (VD: giờ cấm, quy tắc phạt...)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   users          User[]
   assignedChores AssignedChore[]
@@ -27,87 +27,87 @@ model Family {
 }
 
 model User {
-  id        String   @id @default(uuid())
-  familyId  String
-  family    Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  id       String @id @default(uuid())
+  familyId String // Thuộc về gia đình nào
+  family   Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
 
-  role      Role
-  name      String
-  email     String?  @unique
-  password  String?
-  avatarUrl String?
-  pinCode   String?
+  role      Role    // Vai trò (PARENT hoặc KID)
+  name      String  // Tên hiển thị
+  email     String? @unique // Email (Dành cho Phụ huynh đăng nhập)
+  password  String? // Mật khẩu (Nếu dùng đăng nhập truyền thống)
+  avatarUrl String? // Đường dẫn ảnh đại diện
+  pinCode   String? // Mã PIN 4 số của Phụ huynh để khóa ứng dụng bảo mật
 
-  // Gamification for KID
-  starBalance      Int @default(0)
-  totalStarsEarned Int @default(0)
-  level            Int @default(1)
-  activeDays       Int @default(0)
-  currentStreak    Int @default(0)
-  retroTickets     Int @default(0)
+  // Gamification for KID (Hệ thống điểm thưởng cho Bé)
+  starBalance      Int @default(0) // Số dư Sao hiện tại bé đang có (dùng để tiêu xài)
+  totalStarsEarned Int @default(0) // Tổng số sao tích lũy từ trước đến nay (Dùng xét cấp độ/level)
+  level            Int @default(1) // Cấp độ hiện tại của bé
+  activeDays       Int @default(0) // Tổng số ngày có hoạt động trên app
+  currentStreak    Int @default(0) // Số ngày liên tiếp chăm chỉ làm việc nhà
+  retroTickets     Int @default(0) // Số vé quay ngược thời gian (để sửa những ngày đứt streak)
 
-  lastActiveAt  DateTime?
-  deviceTokens  String[]
+  lastActiveAt DateTime? // Thời gian online cuối cùng
+  deviceTokens String[]  // Lưu mã token của thiết bị để gửi Push Notification (FCM/APNs)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  choresAsKid    AssignedChore[] @relation("KidChores")
-  choresAsParent AssignedChore[] @relation("ParentChores")
-  inventory      Inventory[]
-  achievements   Achievement[]
-  transactions   Transaction[]
+  choresAsKid    AssignedChore[] @relation("KidChores") // Danh sách việc nhà bé được giao
+  choresAsParent AssignedChore[] @relation("ParentChores") // Danh sách việc nhà do Phụ huynh này tạo
+  inventory      Inventory[] // Kho đồ cá nhân của người dùng
+  achievements   Achievement[] // Danh sách thành tựu đạt được
+  transactions   Transaction[] // Lịch sử giao dịch (cộng/trừ sao)
 
-  @@index([familyId])
+  @@index([familyId]) // Đánh index để tăng tốc độ truy vấn theo gia đình
 }
 
 enum TransactionType {
-  EARN
-  SPEND
-  PENALTY
-  TRANSFER
+  EARN      // Nhận sao (VD: Xong việc nhà)
+  SPEND     // Tiêu sao (VD: Đổi phần thưởng)
+  PENALTY   // Bị trừ sao (VD: Bị phạt)
+  TRANSFER  // Chuyển sao cho người khác
 }
 
 model Transaction {
-  id          String   @id @default(uuid())
-  familyId    String
-  family      Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
-  userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id       String @id @default(uuid())
+  familyId String
+  family   Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  userId   String // Người thực hiện giao dịch (Bé)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  type        TransactionType
-  amount      Int
-  description String?
-  referenceId String?
+  type        TransactionType // Loại giao dịch
+  amount      Int             // Số lượng sao biến động (+ hoặc -)
+  description String?         // Mô tả lý do (VD: Hoàn thành việc quét nhà)
+  referenceId String?         // ID của Việc nhà hoặc ID Vật phẩm để tiện tra cứu chéo
 
-  createdAt   DateTime @default(now())
+  createdAt DateTime @default(now())
 
   @@index([familyId])
   @@index([userId])
 }
 
 enum ChoreStatus {
-  PENDING
-  WAITING_APPROVAL
-  APPROVED
-  REJECTED
+  PENDING           // Đang chờ làm
+  WAITING_APPROVAL  // Đã nộp minh chứng, chờ phụ huynh duyệt
+  APPROVED          // Phụ huynh (hoặc AI) đã duyệt và tặng sao
+  REJECTED          // Bị từ chối, yêu cầu làm lại
 }
 
 enum TimeOfDay {
-  MORNING
-  AFTERNOON
-  EVENING
-  ANYTIME
+  MORNING   // Buổi sáng
+  AFTERNOON // Buổi chiều
+  EVENING   // Buổi tối
+  ANYTIME   // Bất kỳ lúc nào
 }
 
 model TaskTemplate {
-  id               String   @id @default(uuid())
-  title            String
-  icon             String
-  recommendedStars Int
-  category         String?
+  id               String  @id @default(uuid())
+  title            String  // Tên công việc mẫu (VD: Gấp chăn)
+  icon             String  // Icon hoặc URL hình ảnh đại diện cho việc
+  recommendedStars Int     // Mức sao thưởng gợi ý
+  category         String? // Phân loại (VD: Dọn dẹp, Cá nhân...)
 
-  createdAt        DateTime @default(now())
+  createdAt DateTime @default(now())
 }
 
 model AssignedChore {
@@ -115,21 +115,23 @@ model AssignedChore {
   familyId String
   family   Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
 
-  kidId    String
+  kidId    String // ID của bé được giao việc
   kid      User   @relation("KidChores", fields: [kidId], references: [id], onDelete: Cascade)
-  parentId String
+  parentId String // ID của phụ huynh giao việc
   parent   User   @relation("ParentChores", fields: [parentId], references: [id], onDelete: Cascade)
 
-  title          String
-  starsReward    Int
-  status         ChoreStatus @default(PENDING)
-  timeOfDay      TimeOfDay   @default(ANYTIME)
-  alarmTime      String?
-  streakTarget   Int         @default(7)
-  parentFeedback String?
-  dueDate        DateTime
-  proofImageUrl  String?
-  repeatSchedule Json?
+  title          String      // Tiêu đề công việc
+  starsReward    Int         // Số sao thưởng nếu hoàn thành
+  status         ChoreStatus @default(PENDING) // Trạng thái công việc
+  timeOfDay      TimeOfDay   @default(ANYTIME) // Buổi trong ngày cần hoàn thành
+  alarmTime      String?     // Thời gian báo thức (VD: "07:00")
+  streakTarget   Int         @default(7) // Mục tiêu làm liên tục (VD: 7 ngày)
+  parentFeedback String?     // Nhận xét của phụ huynh khi từ chối (Reject)
+  dueDate        DateTime    // Hạn chót hoàn thành
+  requireProof   Boolean     @default(false) // Bắt buộc bé phải chụp hình minh chứng khi nộp
+  aiReview       Boolean     @default(false) // Có dùng AI để tự động duyệt hình minh chứng không
+  proofImageUrl  String?     // Đường dẫn ảnh minh chứng bé đã chụp
+  repeatSchedule Json?       // Cấu hình chu kỳ lặp lại (Hàng ngày, T2-T4-T6...)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -139,48 +141,48 @@ model AssignedChore {
 }
 
 enum ItemType {
-  REAL_REWARD
-  AVATAR_HEAD
-  AVATAR_FACE
-  AVATAR_BODY
-  AVATAR_BACK
-  AVATAR_AURA
+  REAL_REWARD // Phần thưởng ngoài đời thực (Bố mẹ tự tạo, VD: Đi xem phim)
+  AVATAR_HEAD // Trang bị Avatar: Đầu
+  AVATAR_FACE // Trang bị Avatar: Mặt
+  AVATAR_BODY // Trang bị Avatar: Thân
+  AVATAR_BACK // Trang bị Avatar: Lưng
+  AVATAR_AURA // Trang bị Avatar: Hào quang
 }
 
 model ShopItem {
   id          String   @id @default(uuid())
-  name        String
-  type        ItemType
-  priceStars  Int
-  unlockLevel Int      @default(1)
-  buffEffect  Json?
-  imageUrl    String?
+  name        String   // Tên vật phẩm
+  type        ItemType // Loại vật phẩm
+  priceStars  Int      // Giá mua (bằng sao)
+  unlockLevel Int      @default(1) // Cấp độ tối thiểu bé cần đạt để mua
+  buffEffect  Json?    // Hiệu ứng tăng cường (VD: +10% sao khi làm việc nhà)
+  imageUrl    String?  // Hình ảnh vật phẩm
 
-  inventory   Inventory[]
+  inventory Inventory[]
 }
 
 model Inventory {
-  id         String   @id @default(uuid())
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(uuid())
+  userId String // ID của bé sở hữu vật phẩm
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  itemId     String
-  item       ShopItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  itemId String // ID của vật phẩm
+  item   ShopItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
 
-  isEquipped Boolean  @default(false)
+  isEquipped Boolean @default(false) // Vật phẩm này có đang được mặc/trang bị lên Avatar không?
 
-  createdAt  DateTime @default(now())
+  createdAt DateTime @default(now())
 
   @@index([userId])
 }
 
 model Achievement {
-  id         String   @id @default(uuid())
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(uuid())
+  userId String // ID của bé
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  badgeType  String
-  unlockedAt DateTime @default(now())
+  badgeType  String // Loại huy hiệu (VD: "7_DAYS_STREAK", "CHORE_MASTER")
+  unlockedAt DateTime @default(now()) // Thời gian đạt được thành tựu
 
   @@index([userId])
 }

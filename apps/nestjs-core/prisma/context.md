@@ -1,22 +1,39 @@
-# BỐI CẢNH (CONTEXT): DATABASE SCHEMA
+# DATABASE CONTEXT (PRISMA SCHEMA)
 
 ## 1. Mô tả Module
+Thư mục này chứa cấu trúc cơ sở dữ liệu (Database Schema) cốt lõi của toàn bộ ứng dụng FindKids Chore, được định nghĩa bằng **Prisma ORM**. Database sử dụng PostgreSQL.
 
-Cấu trúc Cơ sở Dữ liệu chính (PostgreSQL) sử dụng Prisma ORM cho ứng dụng FindKids Chore. Schema này chịu trách nhiệm lưu trữ thông tin về Gia đình, Người dùng (Phụ huynh & Trẻ em), và Các công việc nhà (Chores).
+## 2. Kiến trúc cốt lõi (Multi-tenant Isolation)
+- Hệ thống áp dụng triệt để kiến trúc **Multi-Tenant (Đa khách hàng)**, trong đó **mỗi Gia đình (`Family`) là một tenant**.
+- BẤT KỲ bảng dữ liệu nào (ngoại trừ danh mục mẫu như `TaskTemplate`, `ShopItem`) cũng đều BẮT BUỘC phải tham chiếu đến `familyId` (trực tiếp hoặc gián tiếp) để đảm bảo dữ liệu của nhà này không bao giờ rò rỉ sang nhà khác.
 
-## 2. Luồng Dữ liệu (Data Flow)
+## 3. Các Luồng Dữ Liệu Chính (Data Flows)
 
-- Cơ sở dữ liệu: PostgreSQL (Khai báo trong `.env` biến `DATABASE_URL`).
-- Toàn bộ các truy vấn từ `nestjs-core` sẽ thông qua Prisma Client đã được sinh ra tại `node_modules/@prisma/client`.
+### A. Core & Authentication
+- `Family`: Lưu thông tin hộ gia đình, chứa cấu hình và `inviteCode` để kết nạp thành viên.
+- `User`: Chứa cả Phụ huynh (`PARENT`) và Trẻ em (`KID`). Trẻ em không cần tài khoản riêng (không email/password), đăng nhập thông qua mã invite của gia đình hoặc Profile Selector.
 
-## 3. Những lưu ý kỹ thuật (Gotchas / Security)
+### B. Chore (Quản lý việc nhà)
+- `AssignedChore`: Ghi nhận việc nhà mà `PARENT` giao cho `KID`. Lưu cấu hình liên quan đến Proof (Minh chứng) và AI Review (Duyệt tự động).
+- **Lưu ý**: Việc nhà có tính năng hoàn thành tự động (không cần proof) hoặc duyệt qua nhiều bước (Pending -> Waiting -> Approved/Rejected).
 
-- **Single Table Inheritance:** Bảng `User` dùng chung cho cả Phụ Huynh và Trẻ Em (được phân biệt bằng cột `role`: `PARENT` hoặc `CHILD`).
-- **Đăng nhập của Trẻ Em:** Cột `password` là TÙY CHỌN (`String?`). Trẻ em không cần tài khoản riêng, chỉ cần dùng `joinCode` của bảng `Family` để đăng nhập.
-- **Tối ưu hóa Truy vấn (Performance):** Đã đánh `@@index` cho `familyId`, `assigneeId`, và `status` để tăng tốc độ lấy danh sách Việc nhà và Xếp hạng.
-- **Giao dịch (Transactions):** BẤT CỨ KHI NÀO cộng hoặc trừ `stars` (Điểm sao) của Trẻ em, AI phải BẮT BUỘC sử dụng `$transaction` của Prisma để tránh lỗi đồng thời (Race condition).
+### C. Gamification (Hệ thống phần thưởng)
+- **Star Balance**: Bé làm việc nhà nhận được Sao (`starBalance`) lưu trực tiếp trong bảng `User`.
+- `Transaction`: Bảng Sổ cái (Ledger) ghi nhật ký mọi giao dịch biến động Sao (Earn, Spend, Penalty, Transfer). Dùng để đối soát và chống gian lận.
+- `ShopItem` & `Inventory`: Cửa hàng các vật phẩm có thể đổi bằng Sao. Bé mua thành công thì ghi vào `Inventory`.
+- `Achievement`: Bảng ghi nhận huy hiệu/thành tích của bé (Ví dụ: Chăm chỉ 7 ngày liên tục).
 
-## 4. Tình trạng (TODOs)
+## 4. Những lưu ý kỹ thuật (Gotchas/Security)
+1. **Lệnh Migration**: 
+   - Không được dùng `prisma migrate dev` nếu có cảnh báo dữ liệu (trên môi trường non-interactive).
+   - Trong quá trình code tính năng mới chưa ổn định, hãy dùng `npx prisma db push`.
+   - Bất cứ khi nào đổi file `schema.prisma`, phải chạy `npx prisma generate` và Restart TypeScript Server trên IDE để tránh lỗi Type Definition.
+2. **ACID Transactions**:
+   - Khi cộng/trừ Sao cho bé, LUÔN LUÔN phải dùng Prisma Transaction (`$transaction`) bọc lại cả thao tác update `User.starBalance` và `Transaction.create`. Không bao giờ ghi dữ liệu một cách rời rạc.
+3. **Cascading**:
+   - Khai báo `onDelete: Cascade` cẩn thận để khi xóa `Family`, toàn bộ dữ liệu của gia đình đó (User, Chore, Transaction) bay màu sạch sẽ, không để lại rác (Orphan data).
 
-- Mới chỉ có Cấu trúc Bảng. Chưa có dữ liệu hạt giống (Seed Data).
-- Cần viết `AuthModule` và `AuthController` để cung cấp API đăng nhập dựa trên `joinCode` và `password`.
+## 5. Tình trạng (TODOs)
+- Cần lập lịch Cronjob tự động để xử lý thuộc tính `repeatSchedule` (JSON) sinh ra AssignedChore tự động mỗi ngày.
+- Bảng `Transaction` cần được làm thêm tính năng thống kê (Analytics) theo tuần/tháng.
+- Hệ thống Mua vật phẩm thật (`REAL_REWARD`) cần lưu vết trạng thái nhận thưởng (Chờ Bố Mẹ duyệt trao quà).
