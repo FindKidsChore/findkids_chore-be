@@ -32,7 +32,7 @@ describe('Chore Flow (e2e)', () => {
       .post('/api/v1/auth/parent/social-login')
       .send({
         provider: 'GOOGLE',
-        token: 'test-token',
+        token: 'test-token-chore',
         deviceToken: 'parent-device-123',
       });
     parentToken = parentRes.body.accessToken;

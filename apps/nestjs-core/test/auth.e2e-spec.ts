@@ -29,7 +29,8 @@ describe('Authentication & Family Flow (e2e)', () => {
       .post('/api/v1/auth/parent/social-login')
       .send({
         provider: 'GOOGLE',
-        token: 'test-token', // Bỏ qua Google verify ở mode Dev
+        token: 'test-token-auth',
+        deviceToken: 'test-device-123',
       })
       .expect(201); // Created (hoặc 200 tùy NestJS trả về)
 

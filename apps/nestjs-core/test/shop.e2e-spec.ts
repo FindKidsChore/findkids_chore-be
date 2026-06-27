@@ -43,7 +43,7 @@ describe('Shop & Inventory Flow (e2e)', () => {
       .post('/api/v1/auth/parent/social-login')
       .send({
         provider: 'GOOGLE',
-        token: 'test-token', 
+        token: 'test-token-shop', 
       })
       .expect(201); // 201 Created or 200 OK
 

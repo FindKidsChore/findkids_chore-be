@@ -47,9 +47,9 @@ export class AuthService {
         avatarUrl: payload.picture,
       };
     } catch {
-      // FOR DEV MODE: if token is "test-token", allow mock login
-      if (token === 'test-token' && process.env.NODE_ENV !== 'production') {
-        return { email: 'testparent@example.com', name: 'Test Parent' };
+      // FOR DEV MODE: if token starts with "test-token", allow mock login with isolated email
+      if (token.startsWith('test-token') && process.env.NODE_ENV !== 'production') {
+        return { email: `${token}@example.com`, name: 'Test Parent' };
       }
       throw new UnauthorizedException('Google authentication failed');
     }
