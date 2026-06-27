@@ -54,3 +54,10 @@
   - Khởi tạo package riêng biệt `@findkids/grpc-protos` chứa các file định nghĩa `.proto` (VD: `ai.proto`).
   - Nhúng `@nestjs/microservices` vào `app.module.ts` dưới vai trò `AI_SERVICE` Client, kết nối tới `fastapi-ai` qua cổng `50051`.
 - Cập nhật quy tắc `.agents/skills/FINDKIDS_BE_SKILL.md` để áp dụng bắt buộc các kiến trúc Microservices này cho mọi luồng code AI tạo ra sau này.
+
+## 7. Cập nhật Google Login & Kid Join
+
+- Tích hợp `google-auth-library` để xác thực token từ Google.
+- Tự động tạo Family mới khi phụ huynh (Parent) đăng nhập lần đầu.
+- Hỗ trợ tạo mã mời 6 số (Invite Code) cho bé đăng nhập (Kid Join) với thời hạn 24h.
+- Cập nhật Auth Guard để phân quyền Role linh hoạt.

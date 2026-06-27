@@ -1,8 +1,4 @@
-import { z } from 'zod';
 import { createZodDto } from 'nestjs-zod';
+import { UpdateKidProfileSchema } from '@findkids/ts-types';
 
-const UpdateKidProfileSchema = z.object({
-  fullName: z.string().optional(),
-  avatarUrl: z.string().optional(),
-});
 export class UpdateKidProfileDto extends createZodDto(UpdateKidProfileSchema) {}
