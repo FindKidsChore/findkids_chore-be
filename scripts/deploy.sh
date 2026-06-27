@@ -1,6 +1,9 @@
 #!/bin/bash
 # Script hỗ trợ Deploy nhanh trên Server/VPS
 
+# Đảm bảo script luôn chạy từ thư mục gốc của Backend
+cd "$(dirname "$0")/.."
+
 ENV_TYPE=$1
 
 if [ "$ENV_TYPE" == "staging" ]; then
