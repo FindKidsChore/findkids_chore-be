@@ -16,7 +16,19 @@ Module này chịu trách nhiệm nạp (load) và kiểm duyệt (validate) t�
 - File `.env` chứa mật khẩu tuyệt đối không được phép commit lên Git.
 - Module này đã được đặt là `isGlobal: true` trong `app.module.ts`, nên các module khác có thể gọi `ConfigService` ở bất kỳ đâu mà không cần import lại.
 
-## 4. Tình trạng (TODOs)
+## 4. Hệ thống Logging (Winston)
 
-- Đã thiết lập xong và hoạt động ổn định.
+- Đã tích hợp `winston` và `winston-daily-rotate-file` thay cho logger mặc định của NestJS.
+- Tự động thay đổi Log Level dựa trên môi trường (NODE_ENV):
+  - **Dev:** `debug` (hiển thị thông tin debug và các log trên).
+  - **Prod:** `info` (chỉ hiển thị các logs cần thiết).
+- Tự động xoay vòng file mỗi ngày (chỉ giữ log 14 ngày) với giới hạn kích thước tối đa 10MB (`maxSize: '10m'`).
+- Tách riêng `error-%DATE%.log` và `combined-%DATE%.log`.
+- Thư mục lưu trữ: `logs/` (đã được ignore qua Git).
+- **Middleware Log Request:** Đã tích hợp `LoggerMiddleware` ghi lại mọi request tới API với định dạng (HTTP Method, URL, Status Code, Thời gian xử lý ms).
+
+## 5. Tình trạng (TODOs)
+
+- Config validation (Zod) đã thiết lập xong và hoạt động ổn định.
+- Logging (Winston) đã hoàn thành và áp dụng ở cấp độ toàn cục (`main.ts`).
 - Chưa có hàm custom để load cấu hình từ các nguồn ngoài (VD: AWS Parameter Store), tạm thời dùng file `.env` chuẩn.
