@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package ai;
+
+service AiService {
+  rpc AnalyzeChoreImage (AnalyzeRequest) returns (AnalyzeResponse);
+}
+
+message AnalyzeRequest {
+  string image_url = 1;
+  string chore_type = 2;
+}
+
+message AnalyzeResponse {
+  bool success = 1;
+  double score = 2;
+  string feedback = 3;
+}
