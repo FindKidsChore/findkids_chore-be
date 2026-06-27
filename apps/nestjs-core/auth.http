@@ -1,0 +1,52 @@
+@baseUrl = http://localhost:3000
+@authToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJmNzQ0MjA2Yy05ZDU3LTRmYjQtOGYzNS1mZThlNzJhMjY2ZmUiLCJmYW1pbHlJZCI6ImViMjQwODRiLTUzNzUtNGFiNS1hYjM1LWY1YjZjYjhkZGY1MCIsImlhdCI6MTc4MjU4NzE4MCwiZXhwIjoxNzgzMTkxOTgwfQ.518UNewT69f-jxDcMv5TYcek2_m54T-fxGZWo1PAylA
+@targetUserId = <TARGET_USER_ID_HERE>
+@loginCode = <GENERATED_LOGIN_CODE_HERE>
+
+### 1. Đăng ký tài khoản mới (Parent)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "testparent@example.com",
+  "password": "password123",
+  "name": "Nguyen Van A",
+  "familyName": "Gia đình nhà A"
+}
+
+### 2. Đăng nhập bằng Email/Password
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "testparent@example.com",
+  "password": "password123"
+}
+
+### 3. Đăng nhập bằng Google Token
+POST {{baseUrl}}/auth/google
+Content-Type: application/json
+
+{
+  "token": "YOUR_GOOGLE_ID_TOKEN"
+}
+
+### 4. Lấy thông tin User hiện tại & Test Sliding Session (Renew Token)
+# Gắn token lấy từ bước 2 vào biến @authToken ở trên cùng
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{authToken}}
+
+### 5. Tạo mã Login Code 24h cho thành viên khác (Chỉ Parent mới được tạo)
+# Yêu cầu: Gắn token của Parent vào header, đổi @targetUserId thành ID của user con
+POST {{baseUrl}}/auth/code/generate/{{targetUserId}}
+Authorization: Bearer {{authToken}}
+
+### 6. Đăng nhập bằng mã Login Code (Dành cho trẻ em)
+# Lấy mã code sinh ra từ API trên gắn vào biến @loginCode ở trên cùng
+POST {{baseUrl}}/auth/code/login
+Content-Type: application/json
+
+{
+  "code": "{{loginCode}}"
+}

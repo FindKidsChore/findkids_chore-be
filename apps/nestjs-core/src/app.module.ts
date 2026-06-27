@@ -6,7 +6,8 @@ import { winstonConfig } from './config/logger.config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { LoggerMiddleware } from './common/middleware/logger.middleware';
-
+import { PrismaModule } from './common/prisma/prisma.module';
+import { AuthModule } from './modules/auth/auth.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -14,6 +15,8 @@ import { LoggerMiddleware } from './common/middleware/logger.middleware';
       validate: validateEnv, // Ép Zod kiểm duyệt
     }),
     WinstonModule.forRoot(winstonConfig),
+    PrismaModule,
+    AuthModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -3,6 +3,8 @@ version: '3.8'
 services:
   postgres:
     image: postgres:15-alpine
+    ports:
+      - "5432:5432"
     environment:
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
@@ -33,6 +35,8 @@ services:
     build:
       context: .
       dockerfile: apps/nestjs-core/Dockerfile
+    env_file:
+      - apps/nestjs-core/.env
     environment:
       - DATABASE_URL=postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-findkids_chore}?schema=public
       - REDIS_HOST=redis

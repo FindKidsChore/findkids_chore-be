@@ -36,13 +36,16 @@ model User {
   familyId  String
   role      Role
   name      String
+  email     String?  @unique
+  googleId  String?  @unique
   password  String? // Bỏ bắt buộc vì trẻ em không cần mật khẩu
   avatarUrl String?
   stars     Int      @default(0) // Ví tiền (điểm sao) của trẻ em
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  family    Family     @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  loginCode LoginCode?
 
   assignedChores Chore[] @relation("ChoreAssignee")
   createdChores  Chore[] @relation("ChoreAssigner")
@@ -72,4 +75,16 @@ model Chore {
   @@index([familyId])
   @@index([assigneeId])
   @@index([status])
+}
+
+model LoginCode {
+  id        String   @id @default(uuid())
+  code      String   @unique
+  userId    String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([code])
 }
