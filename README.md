@@ -8,13 +8,13 @@ Dự án áp dụng mô hình **Polyglot Persistence** (Chia để trị cơ s�
 
 1. **`nestjs-core` (Node.js / TypeScript)**:
    - Đóng vai trò là Gateway & Core API giao tiếp với Client (Mobile/Web) thông qua REST API (Swagger).
-   - Đảm nhiệm xử lý: Xác thực (Auth), Quản lý người dùng, Ledger (Giao dịch/Phần thưởng) và Socket.io (Realtime).
-   - Cơ sở dữ liệu: **PostgreSQL** (thông qua Prisma ORM).
+   - Đảm nhiệm xử lý: Xác thực (Auth), Quản lý người dùng, Ledger (Giao dịch/Phần thưởng), Socket.io (Realtime) và Điều phối Job (BullMQ).
+   - Cơ sở dữ liệu: **PostgreSQL** (thông qua Prisma ORM) và **MongoDB** (thông qua Mongoose).
 
 2. **`fastapi-ai` (Python)**:
    - Microservice chuyên biệt xử lý các tác vụ AI / Machine Learning.
    - Đảm nhiệm xử lý: Phân tích hình ảnh (YOLO), Nhận diện công việc nhà và Xử lý ngôn ngữ tự nhiên (NLP).
-   - Cơ sở dữ liệu: **MongoDB** (thông qua Beanie/Mongoose) dùng để lưu trữ dữ liệu phi cấu trúc (Vector, Logs, AI Results).
+   - Cơ sở dữ liệu: Dùng chung **MongoDB** với Core (lưu trữ Dữ liệu phi cấu trúc, Logs, AI Results, Tin nhắn Chat, Feeds).
 
 ## 🚀 Tính năng nổi bật đã triển khai
 
@@ -23,6 +23,11 @@ Dự án áp dụng mô hình **Polyglot Persistence** (Chia để trị cơ s�
   - Tích hợp **Google Login**.
   - **Mã Code 6 số (Code Login)** dành riêng cho trẻ em (có hiệu lực trong 24h), giúp các bé dễ dàng sử dụng app mà không cần nhớ mật khẩu phức tạp.
   - Cơ chế **Sliding Session** tự động gia hạn Token.
+- **Kiến trúc Microservices Vận hành (Core Architecture)**:
+  - Tích hợp **BullMQ + Redis** để xử lý hàng đợi (Background Jobs).
+  - Giám sát tiến trình trực quan với **Bull-Board** UI tại `http://localhost:3000/api/queues`.
+  - Tích hợp **Mongoose (MongoDB)** phân chia dữ liệu phi cấu trúc song song cùng Postgres.
+  - Sẵn sàng module kết nối **gRPC Client** (`@findkids/grpc-protos`).
 - **Tài liệu API (Swagger) & Validation (Zod)**:
   - Tự động sinh tài liệu API siêu chuẩn xác từ Zod schema (thông qua `nestjs-zod`).
   - Giao diện tài liệu trực quan tại `http://localhost:3000/api/docs`.
@@ -37,7 +42,7 @@ Dự án áp dụng mô hình **Polyglot Persistence** (Chia để trị cơ s�
 │   └── fastapi-ai/          # AI Service (FastAPI)
 ├── packages/
 │   ├── ts-types/            # Nơi chia sẻ các Zod Schemas và Types chung cho toàn bộ dự án
-│   └── grpc-protos/         # (Dự kiến) Chứa các file .proto định nghĩa giao thức gRPC
+│   └── grpc-protos/         # Chứa các file .proto định nghĩa giao thức gRPC nội bộ
 ├── scripts/                 # Các script hỗ trợ CI/CD và Deploy bằng Docker
 ├── docker-compose.yml       # Cấu hình Docker chung
 └── turbo.json               # Cấu hình Turborepo
