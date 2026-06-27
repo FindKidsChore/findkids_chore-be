@@ -1,0 +1,28 @@
+version: '3.8'
+
+# MÔI TRƯỜNG STAGING (Kiểm thử thực tế)
+services:
+  postgres:
+    # KHÔNG mở port ra ngoài để bảo mật
+    restart: always
+  
+  redis:
+    restart: always
+
+  mongodb:
+    restart: always
+
+  nestjs-core:
+    ports:
+      - "3000:3000"
+    restart: always
+    environment:
+      - NODE_ENV=staging
+      - JWT_SECRET=${JWT_SECRET_STAGING}
+
+  fastapi-ai:
+    ports:
+      - "8000:8000"
+    restart: always
+    environment:
+      - ENV=staging
