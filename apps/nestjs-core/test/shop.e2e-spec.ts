@@ -35,6 +35,8 @@ describe('Shop & Inventory Flow (e2e)', () => {
   // BUT to be safe and independent, we should create a new parent/kid here or just use a mock login.
   // Actually, we can use a new parent email to ensure isolation.
   
+  // Thiết lập: Đăng nhập phụ huynh (Parent), tạo mã mời, đăng nhập trẻ (Kid).
+  // Chạy độc lập hoàn toàn bằng việc dùng token khác (test-token-shop).
   it('/api/v1/auth/parent/social-login (POST) - Parent Login (Shop)', async () => {
     // We can mock Google Token logic by passing a special token if we modify verifyGoogleToken 
     // Or we just use the same "testparent@example.com" if we don't care about isolation.
@@ -72,6 +74,9 @@ describe('Shop & Inventory Flow (e2e)', () => {
     kidId = kidRes.body.user.id;
   });
 
+  // Tạo sẵn dữ liệu mẫu bằng Prisma (Không qua API):
+  // Tạo 1 vật phẩm Global (familyId: null) đại diện cho vật phẩm hệ thống tạo sẵn
+  // Đồng thời nạp cho bé 50 Sao (starBalance = 50) và level 2 để đủ điều kiện mua hàng
   it('Setup: Admin creates a global item directly via Prisma', async () => {
     // In a real scenario, we might have an admin API. 
     // Here we can use PrismaService to seed a global item.
@@ -93,6 +98,8 @@ describe('Shop & Inventory Flow (e2e)', () => {
     });
   });
 
+  // Kiểm tra chức năng Tạo phần thưởng thực tế (Custom Reward)
+  // Phụ huynh tự tạo phần thưởng riêng cho gia đình (VD: Đi sở thú), loại REAL_REWARD
   it('/api/v1/shop (POST) - Parent creates custom REAL_REWARD', async () => {
     const response = await request(app.getHttpServer())
       .post('/api/v1/shop')
@@ -109,6 +116,8 @@ describe('Shop & Inventory Flow (e2e)', () => {
     customRewardId = response.body.id;
   });
 
+  // Kiểm tra hiển thị Cửa hàng với Kid
+  // Bé lấy danh sách cửa hàng: Phải thấy ĐỒNG THỜI vật phẩm Global (Mũ) và vật phẩm của riêng nhà mình (Đi sở thú)
   it('/api/v1/shop (GET) - Fetch all shop items (Kid)', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/v1/shop')
@@ -122,6 +131,8 @@ describe('Shop & Inventory Flow (e2e)', () => {
     expect(names).toContain('Go to the zoo');
   });
 
+  // Kiểm tra luồng Mua hàng của trẻ em (Buy Item)
+  // Bé mua phần thưởng thực tế (Đi sở thú). Hệ thống phải xử lý Transaction (trừ sao, cấp Inventory, lưu lịch sử)
   it('/api/v1/shop/:itemId/buy (POST) - Kid buys custom reward', async () => {
     const response = await request(app.getHttpServer())
       .post(`/api/v1/shop/${customRewardId}/buy`)
@@ -133,6 +144,8 @@ describe('Shop & Inventory Flow (e2e)', () => {
     inventoryId = response.body.id;
   });
 
+  // Xác minh số dư Sao (Gamification / Transaction)
+  // Trước khi mua bé có 50 sao, mua vật phẩm 20 sao -> Phải còn đúng 30 sao
   it('Verify Kid stars were deducted', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/v1/auth/me')
@@ -143,6 +156,8 @@ describe('Shop & Inventory Flow (e2e)', () => {
     expect(response.body.starBalance).toBe(30);
   });
 
+  // Kiểm tra Túi đồ (Inventory)
+  // Sau khi mua thành công, vật phẩm (Đi sở thú) phải xuất hiện trong túi đồ của bé
   it('/api/v1/shop/inventory (GET) - Kid views inventory', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/v1/shop/inventory')
@@ -154,6 +169,9 @@ describe('Shop & Inventory Flow (e2e)', () => {
     expect(response.body[0].item.name).toBe('Go to the zoo');
   });
 
+  // Kiểm tra chức năng Đánh dấu đã sử dụng (Consume Reward)
+  // Phụ huynh dắt bé đi sở thú xong, vào xác nhận hoàn thành phần thưởng thực tế.
+  // Trạng thái isConsumed trong Inventory chuyển thành true.
   it('/api/v1/shop/inventory/:id/consume (PUT) - Parent consumes reward', async () => {
     await request(app.getHttpServer())
       .put(`/api/v1/shop/inventory/${inventoryId}/consume`)

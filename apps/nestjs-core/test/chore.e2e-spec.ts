@@ -26,6 +26,7 @@ describe('Chore Flow (e2e)', () => {
   });
 
   // --- PREPARE DATA ---
+  // Thiết lập dữ liệu nền: Tạo tài khoản Parent, xin mã mời, tạo tài khoản Kid và lấy Access Tokens tương ứng.
   it('Setup: Create Parent, Kid, and Tokens', async () => {
     // 1. Parent Login -> auto creates Family
     const parentRes = await request(app.getHttpServer())
@@ -53,6 +54,8 @@ describe('Chore Flow (e2e)', () => {
   });
 
   // --- CHORE TESTS ---
+  // Kiểm tra luồng Tạo việc nhà (Chore)
+  // Bố/mẹ tạo một việc nhà và gán cho bé, yêu cầu phải nộp bằng chứng (requireProof: true)
   it('/api/v1/chores (POST) - Parent creates a chore requiring proof', async () => {
     const response = await request(app.getHttpServer())
       .post('/api/v1/chores')
@@ -75,6 +78,8 @@ describe('Chore Flow (e2e)', () => {
     choreId = response.body.id;
   });
 
+  // Kiểm tra chức năng lấy danh sách việc nhà của gia đình
+  // Đảm bảo việc nhà vừa tạo xuất hiện trong danh sách khi dùng token của Parent
   it('/api/v1/chores/family (GET) - Fetch family chores', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/v1/chores/family')
@@ -86,6 +91,9 @@ describe('Chore Flow (e2e)', () => {
     expect(response.body.find((c: any) => c.id === choreId)).toBeDefined();
   });
 
+  // Kiểm tra luồng nộp bằng chứng của trẻ em (Submit Chore)
+  // Bé gửi URL hình ảnh chụp bằng chứng hoàn thành công việc.
+  // Trạng thái của việc nhà phải chuyển từ PENDING sang WAITING_APPROVAL (chờ duyệt).
   it('/api/v1/chores/:id/submit (PUT) - Kid submits chore with proof', async () => {
     const response = await request(app.getHttpServer())
       .put(`/api/v1/chores/${choreId}/submit`)
@@ -98,6 +106,9 @@ describe('Chore Flow (e2e)', () => {
     expect(response.body.status).toBe('WAITING_APPROVAL');
   });
 
+  // Kiểm tra luồng phê duyệt việc nhà của phụ huynh (Review Chore)
+  // Bố/mẹ xem xét bằng chứng và đồng ý (APPROVED). Hệ thống sẽ cập nhật trạng thái việc nhà
+  // và ngầm định thực hiện Transaction cộng sao cho bé.
   it('/api/v1/chores/:id/review (PUT) - Parent approves chore', async () => {
     const response = await request(app.getHttpServer())
       .put(`/api/v1/chores/${choreId}/review`)
@@ -110,6 +121,8 @@ describe('Chore Flow (e2e)', () => {
     expect(response.body.status).toBe('APPROVED');
   });
 
+  // Kiểm tra việc cộng sao tự động sau khi duyệt (Gamification)
+  // Xác minh rằng số dư sao (starBalance) của bé đã tăng lên khớp với phần thưởng của việc nhà
   it('Verify Kid Stars increased', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/v1/auth/me')
