@@ -18,6 +18,7 @@ import { PrismaModule } from './common/prisma/prisma.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { FamilyModule } from './modules/family/family.module';
 import { ChoreModule } from './modules/chore/chore.module';
+import { ShopModule } from './modules/shop/shop.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -70,6 +71,7 @@ import { ChoreModule } from './modules/chore/chore.module';
     AuthModule,
     FamilyModule,
     ChoreModule,
+    ShopModule,
   ],
   controllers: [AppController],
   providers: [AppService],

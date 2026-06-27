@@ -24,6 +24,7 @@ model Family {
   users          User[]
   assignedChores AssignedChore[]
   transactions   Transaction[]
+  shopItems      ShopItem[]
 }
 
 model User {
@@ -151,6 +152,9 @@ enum ItemType {
 
 model ShopItem {
   id          String   @id @default(uuid())
+  familyId    String?  // Thuộc về gia đình nào (Nếu null thì là vật phẩm Global của hệ thống)
+  family      Family?  @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
   name        String   // Tên vật phẩm
   type        ItemType // Loại vật phẩm
   priceStars  Int      // Giá mua (bằng sao)
@@ -159,6 +163,8 @@ model ShopItem {
   imageUrl    String?  // Hình ảnh vật phẩm
 
   inventory Inventory[]
+
+  @@index([familyId])
 }
 
 model Inventory {
@@ -170,6 +176,7 @@ model Inventory {
   item   ShopItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
 
   isEquipped Boolean @default(false) // Vật phẩm này có đang được mặc/trang bị lên Avatar không?
+  isConsumed Boolean @default(false) // Đã được sử dụng/nhận thưởng chưa (Dành cho REAL_REWARD)
 
   createdAt DateTime @default(now())
 
