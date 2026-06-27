@@ -13,8 +13,10 @@ Trước khi viết hoặc sửa đổi bất cứ dòng code nào trong dự á
 
 1. **[Kỹ năng Cốt lõi - BẮT BUỘC ĐỌC](file://./.agents/skills/FINDKIDS_BE_SKILL.md)**
    Tài liệu cực kỳ quan trọng về thiết lập Microservices (gRPC), Đa cơ sở dữ liệu (Prisma, Mongoose) và Background Jobs (BullMQ).
-2. **Quy tắc Kiểm thử**: Xem `file://./.agents/rules/testing-standards.md`.
-3. **Quy trình Code (Workflows)**: Xem các file trong `file://./.agents/workflows/` (NestJS Test, K6 Load Test).
-4. **Quy tắc Mã nguồn (Git Flow)**: Xem `file://./.agents/rules/git-standards.md`.
+2. **Quy tắc Lập Trình & API**: Xem các file trong thư mục `file://./.agents/rules/` (bao gồm `coding-standards.md`, `api-standards.md`, `env-standards.md`).
+3. **Quy tắc Kiểm thử**: Xem `file://./.agents/rules/testing-standards.md`.
+4. **Quy trình Phát triển (AI Workflow)**: ĐỌC KỸ `file://./.agents/workflows/ai-development-workflow.md` về quy trình lập kế hoạch và chuyển nhánh trước khi code.
+5. **Quy trình Code (Workflows khác)**: Xem các file trong `file://./.agents/workflows/` (NestJS Test, K6 Load Test).
+6. **Quy tắc Mã nguồn (Git Flow)**: Xem `file://./.agents/rules/git-standards.md`.
 
 Tuyệt đối tuân thủ **Polyglot Persistence** (chia để trị CSDL) và không code theo kiến trúc Monolithic. Mọi thiết kế phải dựa vào `.agents/`.
