@@ -1,0 +1,75 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PARENT
+  CHILD
+}
+
+enum ChoreStatus {
+  TODO
+  IN_PROGRESS
+  PENDING_APPROVAL
+  COMPLETED
+  REJECTED
+}
+
+model Family {
+  id        String   @id @default(uuid())
+  name      String
+  joinCode  String   @unique // Mã mời của phụ huynh để con cái đăng nhập
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users  User[]
+  chores Chore[]
+}
+
+model User {
+  id        String   @id @default(uuid())
+  familyId  String
+  role      Role
+  name      String
+  password  String? // Bỏ bắt buộc vì trẻ em không cần mật khẩu
+  avatarUrl String?
+  stars     Int      @default(0) // Ví tiền (điểm sao) của trẻ em
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  assignedChores Chore[] @relation("ChoreAssignee")
+  createdChores  Chore[] @relation("ChoreAssigner")
+
+  @@index([familyId])
+}
+
+model Chore {
+  id          String      @id @default(uuid())
+  familyId    String
+  assignerId  String // Phụ huynh giao việc
+  assigneeId  String? // Trẻ em nhận việc
+  title       String
+  description String?
+  rewardStars Int         @default(0)
+  status      ChoreStatus @default(TODO)
+  imageUrl    String? // Ảnh minh chứng nộp cho Bot AI
+  dueDate     DateTime?
+  completedAt DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  family   Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  assigner User   @relation("ChoreAssigner", fields: [assignerId], references: [id])
+  assignee User?  @relation("ChoreAssignee", fields: [assigneeId], references: [id])
+
+  @@index([familyId])
+  @@index([assigneeId])
+  @@index([status])
+}

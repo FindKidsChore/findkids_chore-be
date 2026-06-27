@@ -1,0 +1,37 @@
+version: '3.8'
+
+# MÔI TRƯỜNG PRODUCTION (Môi trường Thật)
+services:
+  postgres:
+    # Bắt buộc ẩn port ra ngoài, chỉ các Container nội bộ mới thấy nhau
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+  
+  redis:
+    restart: unless-stopped
+
+  mongodb:
+    restart: unless-stopped
+
+  nestjs-core:
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - JWT_SECRET=${JWT_SECRET_PROD}
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+
+  fastapi-ai:
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+    environment:
+      - ENV=production
