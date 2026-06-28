@@ -25,7 +25,7 @@ if _version_not_supported:
     )
 
 
-class AiServiceStub:
+class AIServiceStub:
     """Missing associated documentation comment in .proto file."""
 
     def __init__(self, channel):
@@ -34,43 +34,43 @@ class AiServiceStub:
         Args:
             channel: A grpc.Channel.
         """
-        self.AnalyzeChoreImage = channel.unary_unary(
-                '/ai.AiService/AnalyzeChoreImage',
-                request_serializer=ai__pb2.AnalyzeRequest.SerializeToString,
-                response_deserializer=ai__pb2.AnalyzeResponse.FromString,
+        self.AnalyzeImage = channel.unary_unary(
+                '/ai.AIService/AnalyzeImage',
+                request_serializer=ai__pb2.AnalyzeImageRequest.SerializeToString,
+                response_deserializer=ai__pb2.AnalyzeImageResponse.FromString,
                 _registered_method=True)
 
 
-class AiServiceServicer:
+class AIServiceServicer:
     """Missing associated documentation comment in .proto file."""
 
-    def AnalyzeChoreImage(self, request, context):
+    def AnalyzeImage(self, request, context):
         """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
 
-def add_AiServiceServicer_to_server(servicer, server):
+def add_AIServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
-            'AnalyzeChoreImage': grpc.unary_unary_rpc_method_handler(
-                    servicer.AnalyzeChoreImage,
-                    request_deserializer=ai__pb2.AnalyzeRequest.FromString,
-                    response_serializer=ai__pb2.AnalyzeResponse.SerializeToString,
+            'AnalyzeImage': grpc.unary_unary_rpc_method_handler(
+                    servicer.AnalyzeImage,
+                    request_deserializer=ai__pb2.AnalyzeImageRequest.FromString,
+                    response_serializer=ai__pb2.AnalyzeImageResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
-            'ai.AiService', rpc_method_handlers)
+            'ai.AIService', rpc_method_handlers)
     server.add_generic_rpc_handlers((generic_handler,))
-    server.add_registered_method_handlers('ai.AiService', rpc_method_handlers)
+    server.add_registered_method_handlers('ai.AIService', rpc_method_handlers)
 
 
  # This class is part of an EXPERIMENTAL API.
-class AiService:
+class AIService:
     """Missing associated documentation comment in .proto file."""
 
     @staticmethod
-    def AnalyzeChoreImage(request,
+    def AnalyzeImage(request,
             target,
             options=(),
             channel_credentials=None,
@@ -83,9 +83,9 @@ class AiService:
         return grpc.experimental.unary_unary(
             request,
             target,
-            '/ai.AiService/AnalyzeChoreImage',
-            ai__pb2.AnalyzeRequest.SerializeToString,
-            ai__pb2.AnalyzeResponse.FromString,
+            '/ai.AIService/AnalyzeImage',
+            ai__pb2.AnalyzeImageRequest.SerializeToString,
+            ai__pb2.AnalyzeImageResponse.FromString,
             options,
             channel_credentials,
             insecure,

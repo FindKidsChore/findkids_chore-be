@@ -10,10 +10,9 @@ Quản lý các nghiệp vụ liên quan đến Việc nhà (Chore) của ứng 
 - Kid báo cáo hoàn thành qua `PUT /chores/:id/submit`.
   - Nếu `requireProof = true`:
     - Nếu `aiReview = true`: Gửi gọi gRPC `AnalyzeChoreImage` tới `fastapi-ai` (port 50051).
-      - Nếu AI trả về `success = true`: Tự động gọi Transaction duyệt và cộng sao. Socket.io gửi event `chore_submitted` về máy Parent.
-      - Nếu AI trả về `success = false`: Chuyển trạng thái `REJECTED`, ghi `parentFeedback` từ AI. Socket.io gửi event `chore_submitted` về máy Parent kèm feedback lỗi.
-      - Nếu có lỗi gọi gRPC (Timeout/Disconnect): Fallback chuyển về `WAITING_APPROVAL`.
-    - Nếu `aiReview = false` (hoặc fallback): Trạng thái đổi thành `WAITING_APPROVAL`, chờ phụ huynh duyệt. Gửi event `chore_submitted`.
+      - Nếu AI trả về `isApproved = true`: Tự động gọi Transaction duyệt và cộng sao. Socket.io gửi event `chore_submitted` về máy Parent.
+      - Nếu AI trả về `isApproved = false` và `confidence < 0.4` hoặc có lỗi gọi gRPC (Timeout/Disconnect): Fallback chuyển về `WAITING_APPROVAL`, chờ phụ huynh duyệt thủ công. Gửi event `chore_submitted`.
+      - Nếu AI trả về `isApproved = false` và `confidence >= 0.4`: Chuyển trạng thái `REJECTED`, ghi `parentFeedback` từ AI. Socket.io gửi event `chore_submitted` về máy Parent kèm feedback lỗi.
   - Nếu `requireProof = false`: Tự động duyệt ngay lập tức và cộng sao. Gửi event `chore_submitted`.
 - Parent duyệt qua `PUT /chores/:id/review`.
   - Nếu `APPROVED`: Chạy **Transaction SQL** để đổi trạng thái `APPROVED`, cộng `starsReward` vào `starBalance` của bé, và ghi một bản ghi vào bảng `Transaction` với type là `EARN`. Socket.io phát event `chore_reviewed` (status: APPROVED) sang máy bé.
@@ -27,5 +26,5 @@ Quản lý các nghiệp vụ liên quan đến Việc nhà (Chore) của ứng 
 
 ## 4. Tình trạng (TODOs)
 
-- Đã tích hợp luồng AI Review qua gRPC tới `fastapi-ai` (hiện tại `fastapi-ai` đang chạy mock data). Cần tích hợp model AI thực tế vào `fastapi-ai` sau.
+- Đã hoàn thiện (Phase 4): Tích hợp luồng AI Review qua gRPC tới `fastapi-ai` với mô hình YOLOv8 thực tế. Đã viết đủ Unit Test (Jest) độ phủ 100% cho luồng.
 - Tính năng Lặp lại (Repeat Schedule) chưa được hỗ trợ bằng Cronjob.

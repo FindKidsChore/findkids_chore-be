@@ -21,6 +21,7 @@ import { ChoreModule } from './modules/chore/chore.module';
 import { ShopModule } from './modules/shop/shop.module';
 import { LedgerModule } from './modules/ledger/ledger.module';
 import { EventsModule } from './modules/events/events.module';
+import { AiModule } from './modules/ai/ai.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -76,6 +77,7 @@ import { EventsModule } from './modules/events/events.module';
     ShopModule,
     LedgerModule,
     EventsModule,
+    AiModule,
   ],
   controllers: [AppController],
   providers: [AppService],

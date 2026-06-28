@@ -7,11 +7,11 @@ Module này chịu trách nhiệm chạy một gRPC Server song song với ứng
 ## 2. Luồng Dữ liệu (Data Flow)
 
 - Nhận request gRPC từ `nestjs-core` (thông qua hàm `AnalyzeChoreImage`). Payload bao gồm `image_url` và `chore_type`.
-- (Hiện tại) Sử dụng logic Mock (giả lập) để sinh kết quả ngẫu nhiên (80% pass).
+- Sử dụng thư viện `ultralytics` (YOLOv8) để dự đoán (predict) trên hình ảnh được tải về. Nếu detect được đối tượng có độ tin cậy > 0.6 thì trả về Approved.
 - Trả về response gRPC bao gồm:
-  - `success`: boolean (Đạt hay không đạt)
-  - `score`: float (Điểm số độ tin cậy)
-  - `feedback`: string (Lời nhận xét để báo lại cho người dùng)
+  - `isApproved`: boolean (Đạt hay không đạt)
+  - `confidence`: float (Điểm số độ tin cậy của YOLO)
+  - `message`: string (Lời nhận xét để báo lại cho người dùng)
 
 ## 3. Những lưu ý kỹ thuật (Gotchas/Security)
 
@@ -20,4 +20,5 @@ Module này chịu trách nhiệm chạy một gRPC Server song song với ứng
 
 ## 4. Tình trạng (TODOs)
 
-- **Technical Debt**: Logic hiện tại chỉ là random mock. Cần tích hợp model Vision AI (ví dụ YOLO, ResNet, hoặc gọi API của OpenAI/Gemini) thực sự để tải ảnh từ `image_url` về, phân tích `chore_type`, và trả về kết quả chính xác.
+- Đã hoàn thành tích hợp YOLOv8n (n model) để nhận diện nhanh vật thể trong ảnh chứng minh việc nhà.
+- Cần tối ưu thêm dataset và fine-tune YOLO model cho các nghiệp vụ đặc thù (rửa bát, lau nhà...) trong tương lai thay vì dùng pre-trained model chung chung.

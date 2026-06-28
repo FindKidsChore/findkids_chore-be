@@ -5,3 +5,4 @@ grpcio-tools
 pydantic-settings
 loguru
 gunicorn
+ultralytics

@@ -24,17 +24,17 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x08\x61i.proto\x12\x02\x61i\"7\n\x0e\x41nalyzeRequest\x12\x11\n\timage_url\x18\x01 \x01(\t\x12\x12\n\nchore_type\x18\x02 \x01(\t\"C\n\x0f\x41nalyzeResponse\x12\x0f\n\x07success\x18\x01 \x01(\x08\x12\r\n\x05score\x18\x02 \x01(\x01\x12\x10\n\x08\x66\x65\x65\x64\x62\x61\x63k\x18\x03 \x01(\t2I\n\tAiService\x12<\n\x11\x41nalyzeChoreImage\x12\x12.ai.AnalyzeRequest\x1a\x13.ai.AnalyzeResponseb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x08\x61i.proto\x12\x02\x61i\":\n\x13\x41nalyzeImageRequest\x12\x10\n\x08imageUrl\x18\x01 \x01(\t\x12\x11\n\tchoreType\x18\x02 \x01(\t\"O\n\x14\x41nalyzeImageResponse\x12\x12\n\nisApproved\x18\x01 \x01(\x08\x12\x12\n\nconfidence\x18\x02 \x01(\x02\x12\x0f\n\x07message\x18\x03 \x01(\t2N\n\tAIService\x12\x41\n\x0c\x41nalyzeImage\x12\x17.ai.AnalyzeImageRequest\x1a\x18.ai.AnalyzeImageResponseb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
 _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'ai_pb2', _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
   DESCRIPTOR._loaded_options = None
-  _globals['_ANALYZEREQUEST']._serialized_start=16
-  _globals['_ANALYZEREQUEST']._serialized_end=71
-  _globals['_ANALYZERESPONSE']._serialized_start=73
-  _globals['_ANALYZERESPONSE']._serialized_end=140
-  _globals['_AISERVICE']._serialized_start=142
-  _globals['_AISERVICE']._serialized_end=215
+  _globals['_ANALYZEIMAGEREQUEST']._serialized_start=16
+  _globals['_ANALYZEIMAGEREQUEST']._serialized_end=74
+  _globals['_ANALYZEIMAGERESPONSE']._serialized_start=76
+  _globals['_ANALYZEIMAGERESPONSE']._serialized_end=155
+  _globals['_AISERVICE']._serialized_start=157
+  _globals['_AISERVICE']._serialized_end=235
 # @@protoc_insertion_point(module_scope)

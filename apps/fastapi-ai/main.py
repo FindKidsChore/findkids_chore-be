@@ -1,6 +1,10 @@
 import time
 import sys
 import os
+
+# Fix cho PyTorch khi chạy qua Turbo/NodeJS bị mất biến môi trường (gây lỗi getuser)
+if "USERNAME" not in os.environ and "USER" not in os.environ:
+    os.environ["USERNAME"] = "fastapi_user"
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'app', 'grpc_server'))
 
 import asyncio
@@ -39,7 +43,7 @@ async def startup_event():
     
     # Bật gRPC server chạy ngầm
     server = grpc.aio.server()
-    ai_pb2_grpc.add_AiServiceServicer_to_server(AiServiceServicer(), server)
+    ai_pb2_grpc.add_AIServiceServicer_to_server(AiServiceServicer(), server)
     listen_addr = '[::]:50051'
     server.add_insecure_port(listen_addr)
     logger.info(f"Starting gRPC server on {listen_addr}")

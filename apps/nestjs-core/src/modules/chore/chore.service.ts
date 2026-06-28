@@ -3,13 +3,9 @@ import {
   NotFoundException,
   UnauthorizedException,
   BadRequestException,
-  Inject,
-  OnModuleInit,
   Logger,
 } from '@nestjs/common';
-import type { ClientGrpc } from '@nestjs/microservices';
-import { firstValueFrom } from 'rxjs';
-import { AiService } from './interfaces/ai-service.interface';
+import { AiService } from '../ai/ai.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { EventsGateway } from '../events/events.gateway';
 import {
@@ -20,20 +16,14 @@ import {
 import { ChoreStatus, TransactionType, Role } from '@prisma/client';
 
 @Injectable()
-export class ChoreService implements OnModuleInit {
-  private aiService: AiService;
+export class ChoreService {
   private readonly logger = new Logger(ChoreService.name);
 
   constructor(
     private prisma: PrismaService,
-    @Inject('AI_PACKAGE') private client: ClientGrpc,
+    private aiService: AiService,
     private eventsGateway: EventsGateway,
   ) {}
-
-  onModuleInit() {
-    // Khởi tạo gRPC Client kết nối tới service fastapi-ai
-    this.aiService = this.client.getService<AiService>('AiService');
-  }
 
   /**
    * Phụ huynh tạo mới một công việc nhà (Chore) và giao cho Trẻ.
@@ -191,14 +181,12 @@ export class ChoreService implements OnModuleInit {
       if (chore.aiReview) {
         try {
           // 1. Gửi request gRPC đồng bộ đến fastapi-ai để phân tích ảnh
-          const response = await firstValueFrom(
-            this.aiService.analyzeChoreImage({
-              image_url: dto.proofImageUrl,
-              chore_type: chore.title,
-            }),
+          const response = await this.aiService.analyzeChoreImage(
+            dto.proofImageUrl,
+            chore.title,
           );
 
-          if (response.success) {
+          if (response.isApproved) {
             // 2a. AI đánh giá đạt: Cập nhật ảnh chứng minh trước khi duyệt
             await this.prisma.assignedChore.update({
               where: { id: choreId },
@@ -214,14 +202,37 @@ export class ChoreService implements OnModuleInit {
               starsAwarded: chore.starsReward,
             });
             return result;
+          } else if (
+            response.confidence < 0.4 ||
+            response.message.includes('unavailable')
+          ) {
+            // 2b. AI không chắc chắn (Confidence thấp) hoặc Service lỗi: Fallback về WAITING_APPROVAL để mẹ duyệt
+            this.logger.warn(
+              `AI is unsure or unavailable, falling back to manual review. Confidence: ${response.confidence}`,
+            );
+            const result = await this.prisma.assignedChore.update({
+              where: { id: choreId },
+              data: {
+                status: ChoreStatus.WAITING_APPROVAL,
+                proofImageUrl: dto.proofImageUrl,
+                parentFeedback:
+                  'Hệ thống AI không thể tự động duyệt, vui lòng kiểm tra thủ công.',
+              },
+            });
+            this.eventsGateway.emitToFamily(familyId, 'chore_submitted', {
+              choreId,
+              title: chore.title,
+              kidId,
+              status: ChoreStatus.WAITING_APPROVAL,
+            });
+            return result;
           } else {
-            // 2b. AI đánh giá KHÔNG đạt: Chuyển trạng thái REJECTED và ghi lại feedback từ AI
+            // 2c. AI đánh giá KHÔNG đạt (Chắc chắn sai): Chuyển trạng thái REJECTED
             const result = await this.prisma.assignedChore.update({
               where: { id: choreId },
               data: {
                 status: ChoreStatus.REJECTED,
-                parentFeedback:
-                  response.feedback || 'AI đã từ chối ảnh của bạn',
+                parentFeedback: response.message || 'AI đã từ chối ảnh của bạn',
                 proofImageUrl: dto.proofImageUrl,
               },
             });
@@ -230,7 +241,7 @@ export class ChoreService implements OnModuleInit {
               title: chore.title,
               kidId,
               status: ChoreStatus.REJECTED,
-              feedback: response.feedback,
+              feedback: response.message,
             });
             return result;
           }
