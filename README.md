@@ -11,7 +11,12 @@ Dự án áp dụng mô hình **Polyglot Persistence** (Chia để trị cơ s�
    - Đảm nhiệm xử lý: Xác thực (Auth), Quản lý người dùng, Ledger (Giao dịch/Phần thưởng), Socket.io (Realtime) và Điều phối Job (BullMQ).
    - Cơ sở dữ liệu: **PostgreSQL** (thông qua Prisma ORM) và **MongoDB** (thông qua Mongoose).
 
-2. **`fastapi-ai` (Python)**:
+2. **`nestjs-worker` (Node.js / TypeScript)**:
+   - Microservice chạy ngầm (Background Worker) độc lập đóng vai trò xử lý các tác vụ nặng (Asynchronous Background Jobs).
+   - Chịu trách nhiệm chính: Gửi Email OTP (Resend) và Push Notifications (Firebase FCM).
+   - Kiến trúc tách rời hoàn toàn giúp API Core không bị nghẽn (bottleneck) khi gọi các API mạng chậm chạp.
+
+3. **`fastapi-ai` (Python)**:
    - Microservice chuyên biệt xử lý các tác vụ AI / Machine Learning.
    - Phân tích hình ảnh (YOLO), Nhận diện công việc nhà và Xử lý ngôn ngữ tự nhiên (NLP).
    - Cơ sở dữ liệu: Dùng chung **MongoDB** với Core (lưu trữ Dữ liệu phi cấu trúc, Logs, AI Results, Tin nhắn Chat, Feeds).
@@ -23,7 +28,7 @@ graph TD
     subgraph Microservices
         NestJS[NestJS Core API<br/>Auth, Ledger, Logic]
         FastAPI[FastAPI AI Engine<br/>YOLOv8 Vision]
-        Worker[BullMQ Worker<br/>Background Jobs]
+        Worker[NestJS Worker<br/>Background Jobs]
     end
 
     NestJS <-->|gRPC Protocol<br/>High Speed Binary| FastAPI
@@ -50,8 +55,8 @@ graph TD
   - Mã Code 6 số (Code Login) dành riêng cho trẻ em (có hiệu lực trong 24h), giúp các bé dễ dàng sử dụng app mà không cần nhớ mật khẩu phức tạp.
   - Cơ chế Sliding Session tự động gia hạn Token.
   - Gửi mã OTP xác thực qua Email bằng dịch vụ **Resend**.
-- **Hệ thống Thông báo Trung tâm (Centralized Notifications)**:
-  - Áp dụng kiến trúc Asynchronous Queue bằng **BullMQ + Redis** để đảm bảo Server không bị "đứng hình" (Non-blocking) khi gọi các API mạng chậm chạp.
+- **Hệ thống Thông báo Trung tâm (Centralized Notifications - Worker Microservice)**:
+  - Áp dụng kiến trúc Microservice tách rời (`nestjs-worker`) cùng cơ chế Asynchronous Queue bằng **BullMQ + Redis** để đảm bảo API Server không bị "đứng hình" (Non-blocking) khi gọi các API mạng chậm chạp.
   - Tích hợp **Firebase Admin SDK** (Modular) để gửi Push Notification theo thời gian thực (Real-time).
   - Tích hợp cơ chế **Exponential Backoff** tự động thử lại (Retry) khi Google hoặc Resend bị lỗi mạng, đảm bảo không rớt tin nhắn (Zero Data Loss).
 - **Kiến trúc Microservices Vận hành (Core Architecture)**:
@@ -70,6 +75,7 @@ graph TD
 ├── .agents/                 # 🤖 CHÚ Ý: Chứa toàn bộ Quy tắc, Hướng dẫn & Workflows bắt buộc dành cho AI Assistants
 ├── apps/
 │   ├── nestjs-core/         # Core API Service (NestJS)
+│   ├── nestjs-worker/       # Background Task Worker (NestJS)
 │   └── fastapi-ai/          # AI Service (FastAPI)
 ├── packages/
 │   ├── ts-types/            # Nơi chia sẻ các Zod Schemas và Types chung cho toàn bộ dự án
