@@ -7,10 +7,11 @@
 - Ngay sau khi một tính năng hoàn chỉnh đã được code xong, test thành công và người dùng (User) xác nhận hoàn tất.
 - Trước khi chuyển sang một Task/Feature hoàn toàn mới.
 
-## 2. Vị trí Lưu trữ
+## 2. Vị trí Lưu trữ và Naming Convention
 
-- AI sẽ tự động tạo một file `.md` với tên gọi mô tả đúng tính năng (ví dụ: `auth_presentation.md`, `chore_presentation.md`).
-- File này sẽ được lưu vào một thư mục hợp lý trong source code dự án, ưu tiên đặt trong thư mục `docs/presentations/` hoặc `docs/features/` để dễ dàng tra cứu.
+- AI sẽ lưu (hoặc cập nhật) file báo cáo tại đúng thư mục: `docs/presentations/`
+- Tên file bắt buộc phải trùng với tên của Module đang thực hiện. Ví dụ: `auth.md`, `chore.md`, `ledger.md`.
+- Nếu file đã tồn tại trong thư mục, AI BẮT BUỘC phải **cập nhật/gộp (merge)** nội dung mới vào file cũ, không được ghi đè làm mất lịch sử hoặc tạo ra các file trùng lặp (như `auth_presentation.md`).
 
 ## 3. Nội dung Bắt buộc của Bản Tổng Kết
 
@@ -25,7 +26,7 @@ Bản tổng kết tính năng **BẮT BUỘC** phải bao gồm 3 phần chính
 
 - Trình bày chi tiết cách các file/module vừa tạo gọi nhau như thế nào.
 - Dữ liệu đi từ đâu, qua những lớp (layers) nào (ví dụ: Controller -> Service -> gRPC Client -> FastAPI -> DB), và kết quả trả về ra sao.
-- (Tùy chọn) Khuyến khích sử dụng Mermaid class diagram hoặc sequence diagram để biểu diễn nếu luồng quá phức tạp.
+- **BẮT BUỘC** sử dụng **Mermaid sequence diagram** (hoặc class diagram) để biểu diễn luồng dữ liệu một cách trực quan nhất. Không bao giờ được phép bỏ qua sơ đồ Mermaid.
 
 ### Phần 3: Kịch bản Thuyết trình trước Hội đồng (Presentation Pitch)
 
