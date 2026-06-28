@@ -34,7 +34,7 @@ export class AnalyticsService {
       // Lấy ngày thứ 2 đầu tuần (now.getDate() - now.getDay() + 1)
       start.setDate(now.getDate() - now.getDay() + 1 - 7 * offsetMultiplier);
       start.setHours(0, 0, 0, 0);
-      
+
       // Ngày kết thúc là chủ nhật của tuần đó (cộng thêm 6 ngày từ thứ 2)
       end.setDate(start.getDate() + 6);
       end.setHours(23, 59, 59, 999);
@@ -59,7 +59,10 @@ export class AnalyticsService {
    * @param timeframe - Khung thời gian cần thống kê
    * @returns Tỷ lệ trung bình (Happiness Index) và danh sách chi tiết của từng bé.
    */
-  async getProductivity(familyId: string, timeframe: Timeframe = Timeframe.WEEK) {
+  async getProductivity(
+    familyId: string,
+    timeframe: Timeframe = Timeframe.WEEK,
+  ) {
     // 1. Tính toán mốc thời gian cho kỳ hiện tại và kỳ trước (để so sánh Trend)
     const currentBounds = this.getTimeBounds(timeframe, 0);
     const previousBounds = this.getTimeBounds(timeframe, 1);
@@ -82,9 +85,12 @@ export class AnalyticsService {
           },
         });
 
-        const currentCompleted = currentChores.filter((c) => c.status === ChoreStatus.APPROVED).length;
+        const currentCompleted = currentChores.filter(
+          (c) => c.status === ChoreStatus.APPROVED,
+        ).length;
         const currentTotal = currentChores.length;
-        const currentRate = currentTotal > 0 ? (currentCompleted / currentTotal) * 100 : 0;
+        const currentRate =
+          currentTotal > 0 ? (currentCompleted / currentTotal) * 100 : 0;
         const currentMissed = currentTotal - currentCompleted;
 
         // --- B. Thống kê kỳ trước (để đối chiếu) ---
@@ -96,13 +102,16 @@ export class AnalyticsService {
           },
         });
 
-        const prevCompleted = previousChores.filter((c) => c.status === ChoreStatus.APPROVED).length;
+        const prevCompleted = previousChores.filter(
+          (c) => c.status === ChoreStatus.APPROVED,
+        ).length;
         const prevTotal = previousChores.length;
         const prevRate = prevTotal > 0 ? (prevCompleted / prevTotal) * 100 : 0;
 
         // --- C. Tính xu hướng (Trend) ---
         const trendPercentage = currentRate - prevRate; // Dương là tiến bộ, Âm là lùi bước
-        const trendDirection = trendPercentage > 0 ? 'UP' : trendPercentage < 0 ? 'DOWN' : 'FLAT';
+        const trendDirection =
+          trendPercentage > 0 ? 'UP' : trendPercentage < 0 ? 'DOWN' : 'FLAT';
 
         return {
           childId: kid.id,
@@ -117,9 +126,13 @@ export class AnalyticsService {
     );
 
     // 4. Chỉ số chung của gia đình bằng trung bình cộng tỷ lệ hoàn thành của các bé
-    const familyHappinessIndex = childrenStats.length > 0
-      ? Math.round(childrenStats.reduce((sum, stat) => sum + stat.completionRate, 0) / childrenStats.length)
-      : 0;
+    const familyHappinessIndex =
+      childrenStats.length > 0
+        ? Math.round(
+            childrenStats.reduce((sum, stat) => sum + stat.completionRate, 0) /
+              childrenStats.length,
+          )
+        : 0;
 
     return {
       familyHappinessIndex,
@@ -147,12 +160,18 @@ export class AnalyticsService {
 
     let totalStarsEarned = 0;
     let totalStarsSpent = 0;
-    
+
     // Hash map để track tổng số sao đã tiêu của từng bé
-    const spendersMap: Record<string, { childId: string; childName: string; spent: number }> = {};
-    
+    const spendersMap: Record<
+      string,
+      { childId: string; childName: string; spent: number }
+    > = {};
+
     // Hash map để gom nhóm dữ liệu theo từng ngày (phục vụ vẽ biểu đồ Line/Bar chart)
-    const chartMap: Record<string, { date: string; earned: number; spent: number }> = {};
+    const chartMap: Record<
+      string,
+      { date: string; earned: number; spent: number }
+    > = {};
 
     for (const tx of transactions) {
       // Ép kiểu thời gian về chuỗi định dạng YYYY-MM-DD làm key
@@ -164,14 +183,21 @@ export class AnalyticsService {
       if (tx.type === TransactionType.EARN) {
         totalStarsEarned += tx.amount;
         chartMap[dateKey].earned += tx.amount;
-      } else if (tx.type === TransactionType.SPEND || tx.type === TransactionType.PENALTY) {
+      } else if (
+        tx.type === TransactionType.SPEND ||
+        tx.type === TransactionType.PENALTY
+      ) {
         const absAmount = Math.abs(tx.amount); // Giao dịch trừ sao có thể lưu giá trị âm, cần chuyển thành trị tuyệt đối
         totalStarsSpent += absAmount;
         chartMap[dateKey].spent += absAmount;
 
         // Cộng dồn vào danh sách Spenders
         if (!spendersMap[tx.userId]) {
-          spendersMap[tx.userId] = { childId: tx.userId, childName: tx.user.name, spent: 0 };
+          spendersMap[tx.userId] = {
+            childId: tx.userId,
+            childName: tx.user.name,
+            spent: 0,
+          };
         }
         spendersMap[tx.userId].spent += absAmount;
       }
@@ -188,7 +214,9 @@ export class AnalyticsService {
       netStars: totalStarsEarned - totalStarsSpent,
       topSpenders,
       // Trả về mảng dữ liệu biểu đồ đã được sắp xếp ngày tăng dần
-      chartData: Object.values(chartMap).sort((a, b) => a.date.localeCompare(b.date)),
+      chartData: Object.values(chartMap).sort((a, b) =>
+        a.date.localeCompare(b.date),
+      ),
     };
   }
 
@@ -205,12 +233,14 @@ export class AnalyticsService {
   }
 
   /**
-   * Hàm phục vụ "Cập nhật nhanh" từ phía Client. 
+   * Hàm phục vụ "Cập nhật nhanh" từ phía Client.
    * Cho phép Phụ huynh ép hệ thống sinh nhận xét AI ngay lập tức thay vì chờ 2:00 sáng.
    * @param familyId - ID gia đình
    */
   async triggerQuickInsightsUpdate(familyId: string) {
-    this.logger.log(`[Quick Update] Triggering AI insights for family ${familyId}`);
+    this.logger.log(
+      `[Quick Update] Triggering AI insights for family ${familyId}`,
+    );
     await this.generateInsightsForFamily(familyId);
     return { success: true, message: 'Đã cập nhật nhận xét thành công' };
   }
@@ -222,15 +252,20 @@ export class AnalyticsService {
   @Cron(CronExpression.EVERY_DAY_AT_2AM)
   async generateDailyInsights() {
     this.logger.log('Running daily AI insights generation cronjob...');
-    
+
     // Lấy ID toàn bộ gia đình (Trong thực tế nên dùng phân trang / queue để tránh timeout nếu dữ liệu quá lớn)
-    const families = await this.prisma.family.findMany({ select: { id: true } });
-    
+    const families = await this.prisma.family.findMany({
+      select: { id: true },
+    });
+
     for (const family of families) {
       try {
         await this.generateInsightsForFamily(family.id);
       } catch (error) {
-        this.logger.error(`Failed to generate insights for family ${family.id}`, error);
+        this.logger.error(
+          `Failed to generate insights for family ${family.id}`,
+          error,
+        );
       }
     }
     this.logger.log('Finished daily AI insights generation.');
@@ -244,10 +279,10 @@ export class AnalyticsService {
   private async generateInsightsForFamily(familyId: string) {
     // 1. Thu thập dữ liệu tóm tắt công việc trong 7 ngày qua
     const bounds = this.getTimeBounds(Timeframe.WEEK, 0);
-    
+
     const chores = await this.prisma.assignedChore.findMany({
       where: { familyId, dueDate: { gte: bounds.start, lte: bounds.end } },
-      include: { kid: { select: { id: true, name: true } } }
+      include: { kid: { select: { id: true, name: true } } },
     });
 
     if (chores.length === 0) return; // Nếu gia đình không có hoạt động nào thì bỏ qua để tiết kiệm chi phí gọi AI
@@ -255,19 +290,20 @@ export class AnalyticsService {
     // 2. Chuẩn bị payload data thô dạng JSON để đưa vào Prompt cho AI
     const promptData = JSON.stringify({
       timeframe: 'Last 7 days',
-      chores: chores.map(c => ({
+      chores: chores.map((c) => ({
         id: c.id,
         childName: c.kid.name,
         title: c.title,
         status: c.status,
-      }))
+      })),
     });
 
     // 3. Gọi AI service (gRPC Client) để yêu cầu generate insights
     let insightsRaw: any[] = [];
     try {
       // AI Service gọi sang Python Server và trả về chuỗi JSON chứa mảng nhận xét
-      const aiResponse = await this.aiService.generateDashboardInsights(promptData);
+      const aiResponse =
+        await this.aiService.generateDashboardInsights(promptData);
       insightsRaw = JSON.parse(aiResponse);
     } catch (e) {
       this.logger.error(`AI Service error: ${e.message}`);
@@ -285,7 +321,7 @@ export class AnalyticsService {
           type: insight.type || 'SUGGESTION', // Mặc định là SUGGESTION nếu AI trả về sai format
           message: insight.message,
           relatedChoreId: insight.relatedChoreId, // Gắn kèm công việc cụ thể nếu nhận xét đó nhắm vào 1 công việc
-        }
+        },
       });
     }
   }

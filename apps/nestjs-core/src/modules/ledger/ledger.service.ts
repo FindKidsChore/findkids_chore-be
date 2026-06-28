@@ -10,7 +10,7 @@ export class LedgerService {
    * CỘNG SAO (Internal Service Method)
    * Hàm này được thiết kế để chạy an toàn bên trong hoặc bên ngoài một Prisma Transaction.
    * Chức năng: Cộng số dư sao (`starBalance`) và tổng sao tích luỹ (`totalStarsEarned`) cho User, đồng thời ghi log vào bảng `Transaction`.
-   * 
+   *
    * @param tx Prisma Client (hoặc Transaction Client nếu đang nằm trong 1 phiên transaction lớn hơn)
    * @param familyId ID của Gia đình
    * @param userId ID của Bé nhận sao
@@ -56,7 +56,7 @@ export class LedgerService {
    * TRỪ SAO (Internal Service Method)
    * Hàm này được thiết kế để chạy an toàn bên trong hoặc bên ngoài một Prisma Transaction.
    * Chức năng: Kiểm tra số dư, nếu đủ sẽ trừ số dư sao (`starBalance`) của User và ghi log vào bảng `Transaction` với amount âm.
-   * 
+   *
    * @param tx Prisma Client (hoặc Transaction Client)
    * @param familyId ID của Gia đình
    * @param userId ID của Bé bị trừ sao

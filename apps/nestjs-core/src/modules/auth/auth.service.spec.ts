@@ -11,6 +11,7 @@ import {
 import { Role } from '@prisma/client';
 import { OAuth2Client } from 'google-auth-library';
 import { Resend } from 'resend';
+import { NotificationService } from '../notifications/notification.service';
 
 // Mock third-party libraries
 jest.mock('google-auth-library');
@@ -47,6 +48,11 @@ describe('AuthService', () => {
     }),
   };
 
+  const mockNotification = {
+    queueEmail: jest.fn().mockResolvedValue(undefined),
+    queuePush: jest.fn().mockResolvedValue(undefined),
+  };
+
   let mockVerifyIdToken: jest.Mock;
   let mockSendEmail: jest.Mock;
 
@@ -67,6 +73,7 @@ describe('AuthService', () => {
         { provide: PrismaService, useValue: mockPrisma },
         { provide: JwtService, useValue: mockJwtService },
         { provide: ConfigService, useValue: mockConfigService },
+        { provide: NotificationService, useValue: mockNotification },
       ],
     }).compile();
 
@@ -211,7 +218,7 @@ describe('AuthService', () => {
 
       const result = await service.sendOtp({ email: 'test@example.com' });
       expect(result.success).toBe(true);
-      expect(mockSendEmail).toHaveBeenCalled();
+      expect(mockNotification.queueEmail).toHaveBeenCalled();
       expect(prisma.user.update).toHaveBeenCalled();
     });
 

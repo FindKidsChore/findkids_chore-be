@@ -24,6 +24,7 @@
 
 - Ngay sau khi hoàn thành code, hoặc có bất kỳ cập nhật thay đổi nào về cấu trúc/logic, AI **BẮT BUỘC** phải cập nhật lại file `context.md` một cách đàng hoàng và chi tiết cho module vừa xử lý (tham khảo quy trình tại file `feature-context.md`).
 - File `context.md` là "bộ não" bảo toàn bối cảnh kỹ thuật cho các lần làm việc sau, do đó phải luôn phản ánh đúng nhất tình trạng mã nguồn ở thời điểm hiện tại.
+- **Tài liệu Công nghệ (Concept Docs):** Nếu trong quá trình thực thi có sử dụng một kiến trúc/công nghệ/thư viện mới, AI **BẮT BUỘC** phải tự động sinh ra một file giải thích nguyên lý hoạt động lưu vào `docs/concepts/` (tuân thủ tuyệt đối quy trình tại `concept-documentation.md`).
 
 ## 5. Tổng Kết và Thuyết Trình (Feature Presentation)
 

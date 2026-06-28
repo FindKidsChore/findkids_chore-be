@@ -23,7 +23,9 @@ export interface GenerateInsightsResponse {
 
 interface AiGrpcService {
   analyzeImage(data: AnalyzeImageRequest): Observable<AnalyzeImageResponse>;
-  generateInsights(data: GenerateInsightsRequest): Observable<GenerateInsightsResponse>;
+  generateInsights(
+    data: GenerateInsightsRequest,
+  ): Observable<GenerateInsightsResponse>;
 }
 
 @Injectable()
@@ -70,14 +72,16 @@ export class AiService implements OnModuleInit {
       this.logger.log(`AI Insights generated successfully`);
       return result.insightsJson;
     } catch (error) {
-      this.logger.error(`Failed to generate insights via gRPC: ${error.message}`);
+      this.logger.error(
+        `Failed to generate insights via gRPC: ${error.message}`,
+      );
       // Fallback mocked response
       return JSON.stringify([
         {
-          childId: "mock",
-          type: "SUGGESTION",
-          message: "AI Service is unavailable. This is a fallback insight.",
-        }
+          childId: 'mock',
+          type: 'SUGGESTION',
+          message: 'AI Service is unavailable. This is a fallback insight.',
+        },
       ]);
     }
   }
