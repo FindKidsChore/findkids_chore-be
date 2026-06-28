@@ -21,8 +21,13 @@ Dự án áp dụng mô hình **Polyglot Persistence** (Chia để trị cơ s�
 - **Hệ thống Authentication linh hoạt**:
   - Đăng nhập bằng Email/Password cho phụ huynh.
   - Tích hợp **Google Login**.
-  - **Mã Code 6 số (Code Login)** dành riêng cho trẻ em (có hiệu lực trong 24h), giúp các bé dễ dàng sử dụng app mà không cần nhớ mật khẩu phức tạp.
-  - Cơ chế **Sliding Session** tự động gia hạn Token.
+  - Mã Code 6 số (Code Login) dành riêng cho trẻ em (có hiệu lực trong 24h), giúp các bé dễ dàng sử dụng app mà không cần nhớ mật khẩu phức tạp.
+  - Cơ chế Sliding Session tự động gia hạn Token.
+  - Gửi mã OTP xác thực qua Email bằng dịch vụ **Resend**.
+- **Hệ thống Thông báo Trung tâm (Centralized Notifications)**:
+  - Áp dụng kiến trúc Asynchronous Queue bằng **BullMQ + Redis** để đảm bảo Server không bị "đứng hình" (Non-blocking) khi gọi các API mạng chậm chạp.
+  - Tích hợp **Firebase Admin SDK** (Modular) để gửi Push Notification theo thời gian thực (Real-time).
+  - Tích hợp cơ chế **Exponential Backoff** tự động thử lại (Retry) khi Google hoặc Resend bị lỗi mạng, đảm bảo không rớt tin nhắn (Zero Data Loss).
 - **Kiến trúc Microservices Vận hành (Core Architecture)**:
   - Tích hợp **BullMQ + Redis** để xử lý hàng đợi (Background Jobs).
   - Giám sát tiến trình trực quan với **Bull-Board** UI tại `http://localhost:3000/api/queues`.
