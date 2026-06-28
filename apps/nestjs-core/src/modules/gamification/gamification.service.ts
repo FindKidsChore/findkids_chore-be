@@ -87,6 +87,14 @@ export class GamificationService {
     private eventsGateway: EventsGateway,
   ) {}
 
+  /**
+   * Điểm danh hàng ngày cho bé. Hỗ trợ điểm danh bù nếu dùng vé.
+   * @param kidId ID của trẻ (User có role KID).
+   * @param isRetroactive Trạng thái có sử dụng điểm danh bù hay không.
+   * @returns Thông tin kết quả cộng sao và streak mới.
+   * @throws NotFoundException Nếu kidId không hợp lệ.
+   * @throws BadRequestException Nếu dùng vé bù nhưng tài khoản đã hết vé.
+   */
   async checkIn(kidId: string, isRetroactive: boolean) {
     const kid = await this.prisma.user.findUnique({ where: { id: kidId } });
     if (!kid || kid.role !== Role.KID)
@@ -123,6 +131,12 @@ export class GamificationService {
     };
   }
 
+  /**
+   * Tính toán và tự động thăng cấp nếu đạt điều kiện (Sao và Ngày hoạt động).
+   * Kích hoạt broadcast event Websocket nếu thăng cấp thành công.
+   * @param kidId ID của trẻ.
+   * @returns Kết quả kiểm tra thăng cấp (có thăng hay không, cấp độ mới).
+   */
   async checkLevel(kidId: string) {
     const kid = await this.prisma.user.findUnique({ where: { id: kidId } });
     if (!kid) return { leveledUp: false };
@@ -166,6 +180,10 @@ export class GamificationService {
     return { leveledUp: false };
   }
 
+  /**
+   * Lấy Lộ trình Danh hiệu (Level 1-10) để hiển thị trên UI.
+   * @returns Mảng các cấu hình Title và Perks.
+   */
   getTitlesRoadmap() {
     return TITLES_ROADMAP;
   }
