@@ -22,6 +22,6 @@ Nhiệm vụ chính của module này là tiếp nhận các yêu cầu gửi ti
 
 ## 4. Tình trạng (TODOs)
 
-- **Firebase Key:** Hiện tại dự án chưa cấu hình Key Firebase Admin, do đó `PushService` đang hoạt động ở chế độ [MOCK PUSH] (chỉ in ra console).
+- **Firebase Key (Chưa cấu hình):** Hiện tại dự án chưa cấu hình Key Firebase Admin cũng như các biến môi trường cấu hình liên quan đến Firebase vì dự án Firebase chưa được tạo. Do đó, `PushService` tạm thời đang hoạt động ở chế độ [MOCK PUSH] (chỉ in log ra console).
 - **Quản lý Token (Token Management):** Cần bắt lỗi các thiết bị có `deviceToken` đã bị vô hiệu hóa (từ phản hồi của Firebase) để xóa chúng khỏi DB, tránh việc spam gọi API vô ích.
 - **Email Templates:** Nên xây dựng một engine render HTML xịn xò (như EJS hoặc Handlebars) thay vì nhúng chuỗi HTML thô (raw string) vào code.
