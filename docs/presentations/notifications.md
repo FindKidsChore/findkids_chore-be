@@ -1,59 +1,89 @@
-# TỔNG KẾT VÀ THUYẾT TRÌNH: HỆ THỐNG THÔNG BÁO (NOTIFICATIONS MODULE)
+# TỔNG KẾT VÀ THUYẾT TRÌNH: HỆ THỐNG THÔNG BÁO (NOTIFICATIONS MODULE & WORKER)
 
-## Phần 1: Danh sách các File đã tạo/chỉnh sửa
+## Phần 1: Kiến trúc Microservices Mới
 
-- **[NEW] `src/modules/notifications/notifications.module.ts`**: Cấu hình khởi tạo Module, đăng ký Hàng đợi (Queue) BullMQ.
-- **[NEW] `src/modules/notifications/notification.service.ts`**: Lớp Facade, cung cấp các hàm `queueEmail` và `queuePush` để các module khác gọi vào.
-- **[NEW] `src/modules/notifications/notification.processor.ts`**: Worker ngầm lắng nghe Queue, bốc Job ra và gọi đến dịch vụ tương ứng.
-- **[NEW] `src/modules/notifications/email.service.ts`**: Tích hợp thư viện `resend` để thực hiện gọi API gửi Email.
-- **[NEW] `src/modules/notifications/push.service.ts`**: Tích hợp `firebase-admin` (phiên bản chuẩn v12+ modular) để gửi Push Notification.
-- **[NEW] `src/modules/notifications/context.md`**: Ghi chú bối cảnh kiến trúc của hệ thống thông báo.
-- **[MODIFY] `src/shared/shared.module.ts`**: Bổ sung `NotificationsModule` vào danh sách tài nguyên dùng chung toàn cục.
-- **[MODIFY] `src/modules/auth/auth.service.ts`**: Refactor cơ chế gửi OTP giả vờ sang cơ chế đẩy vào Hàng đợi của hệ thống thông báo mới.
+Hệ thống thông báo ban đầu được gắn liền với `nestjs-core`, tuy nhiên sau quá trình nâng cấp kiến trúc, nhóm đã tiến hành **tách biệt hoàn toàn (Decoupling)** phần xử lý nền nặng nề ra thành một Microservice độc lập có tên là `nestjs-worker`.
+
+- **`nestjs-core`**: Đóng vai trò là API Gateway (Publisher), chỉ duy trì `NotificationService` để tiếp nhận các yêu cầu gửi thông báo từ nội bộ và ném thẳng vào Hàng đợi (Queue).
+- **`nestjs-worker`**: Đóng vai trò là Consumer / Background Service, chạy ngầm không cần HTTP Server. Nó chứa `NotificationProcessor`, `EmailService`, và `PushService` để lấy dữ liệu từ Queue và thực thi giao tiếp với Google Firebase / Resend.
+- **`@findkids/ts-types`**: Một Monorepo Package chứa các Data Transfer Object (như `SendEmailPayload`) được biên dịch sẵn, đảm bảo cả Core và Worker đều hiểu chung một cấu trúc dữ liệu khi giao tiếp qua Redis (Type Safety in Distributed Systems).
 
 ## Phần 2: Luồng tương tác (Flow & Architecture)
 
-Hệ thống được thiết kế theo mô hình **Event-driven Asynchronous (Bất đồng bộ qua Hàng đợi)** nhằm tối đa hóa hiệu năng (Non-blocking).
+Hệ thống được thiết kế theo mô hình **Event-driven Asynchronous (Bất đồng bộ qua Hàng đợi)** nhằm tối đa hóa hiệu năng.
 
 ```mermaid
 sequenceDiagram
-    participant C as Client (App)
-    participant Auth as AuthModule
-    participant NS as NotificationService
-    participant Redis as Redis Queue (BullMQ)
-    participant Worker as NotificationProcessor
-    participant Resend as Resend API
-    participant FCM as Firebase FCM
+    autonumber
+    participant C as Client (Mobile/Web)
+    
+    box rgb(240, 248, 255) API Gateway (nestjs-core)
+    participant C_Module as notifications.module.ts<br/>(BullModule.registerQueue)
+    participant C_Service as notification.service.ts<br/>(NotificationService)
+    end
+    
+    participant Redis as Redis Queue<br/>(Queue: 'notifications')
+    
+    box rgb(255, 240, 245) Background Worker (nestjs-worker)
+    participant W_Module as notifications.module.ts<br/>(BullModule)
+    participant W_Processor as notification.processor.ts<br/>(@Processor('notifications'))
+    participant W_Services as email/push.service.ts<br/>(EmailService / PushService)
+    end
+    
+    participant ThirdParty as 3rd Party APIs<br/>(Resend / Firebase FCM)
 
-    C->>Auth: Request gửi mã OTP
-    Auth->>NS: queueEmail({ email, html })
-    NS->>Redis: Đẩy Job 'send-email'
-    Redis-->>NS: Trả về JobID
-    NS-->>Auth: Accepted
-    Auth-->>C: 200 OK (OTP Sent to Queue)
+    Note over C_Module, W_Module: Bước 1: Khởi tạo hệ thống
+    C_Module->>Redis: Đăng ký kết nối đẩy Job (Publisher)
+    W_Module->>Redis: Đăng ký kết nối lắng nghe Job (Consumer)
 
-    Note over Redis, Worker: Chạy ngầm dưới Background
-    Worker->>Redis: Lấy Job 'send-email'
-    Worker->>Resend: Gọi API gửi Email thực sự
-    Resend-->>Worker: HTTP 200
-    Worker->>Redis: Đánh dấu Job DONE
+    Note over C, Redis: Bước 2: Quá trình Giao việc (Publisher Flow)
+    C->>C_Service: Gọi API kích hoạt thông báo (vd: Đăng ký user)
+    C_Service->>C_Service: Build Payload: SendEmailPayload
+    C_Service->>Redis: notificationQueue.add('send-email', payload)<br/>(Đẩy Job vào RAM mất ~2ms)
+    Redis-->>C_Service: Trả về JobID
+    C_Service-->>C: HTTP 200 OK (User không phải đợi)
+
+    Note over Redis, ThirdParty: Bước 3: Quá trình Nhận việc (Consumer Flow)
+    Redis-->>W_Processor: Kích hoạt sự kiện có Job mới (Pub/Sub)
+    W_Processor->>Redis: Kéo Job (Pull) khỏi Queue
+    W_Processor->>W_Processor: process() -> switch(job.name)
+    W_Processor->>W_Services: Gọi EmailService.sendEmail()
+    W_Services->>ThirdParty: Gọi API thực tế (Network I/O mất 2-3s)
+    ThirdParty-->>W_Services: HTTP 200 Success
+    W_Services-->>W_Processor: Return Result
+    W_Processor->>Redis: Đánh dấu Job DONE (Completed)
 ```
+
+**Giải thích chi tiết luồng chạy ở mức Mã nguồn (Code-level):**
+
+**1. Khai báo và Đăng ký (Bootstrapping):**
+- **Tại `nestjs-core`**: Trong file `apps/nestjs-core/src/modules/notifications/notifications.module.ts`, hệ thống gọi `BullModule.registerQueue({ name: 'notifications' })`. Lúc này Core được Redis ghi nhận là một Publisher (Kẻ phân phát công việc).
+- **Tại `nestjs-worker`**: File `apps/nestjs-worker/src/modules/notifications/notifications.module.ts` cũng nạp BullMQ nhưng đóng vai trò là Consumer.
+> **📌 Lưu ý phân biệt:** `'notifications'` là tên của **Hàng đợi (Queue Name)** (giống như "Hòm thư" chung). Còn `'send-email'` hay `'send-push'` là tên của **Sự kiện/Công việc (Job Name)** (giống như "Tiêu đề" của từng bức thư thả vào hòm).
+
+**2. Giao tiếp qua Contract chung (DTOs):**
+Cả hai ứng dụng không gọi hàm của nhau trực tiếp. Chúng "nói chuyện" bằng các Interface được định nghĩa trong file `packages/ts-types/src/notifications.schema.ts` (ví dụ `SendEmailPayload`). Thư viện này được import vào cả Core và Worker để đảm bảo tính an toàn kiểu dữ liệu (Type-safety) khi truyền tải JSON qua Redis.
+
+**3. Quá trình Giao việc (Bên Core):**
+Khi cần gửi Email, `NotificationService` (tại `apps/nestjs-core/src/modules/notifications/notification.service.ts`) sẽ inject hàng đợi bằng `@InjectQueue('notifications')`. Sau đó, nó gọi hàm `this.notificationQueue.add('send-email', payload)`. Hành động này đơn thuần là việc "ghi" một đoạn JSON vào bộ nhớ RAM siêu tốc của Redis (chỉ mất khoảng 1-2 mili-giây) rồi kết thúc ngay.
+
+**4. Quá trình Nhận việc (Bên Worker):**
+Tại `apps/nestjs-worker/src/modules/notifications/notification.processor.ts`, Class `NotificationProcessor` được trang bị Decorator `@Processor('notifications')`. Decorator này biến Class thành một thợ săn (Worker), liên tục mở một luồng kết nối lắng nghe kênh 'notifications' trên Redis.
+Ngay khi Redis báo có Job mới, hàm `process(job: Job)` sẽ tự động được kích hoạt. Tùy theo `job.name` là `'send-email'` hay `'send-push'`, nó sẽ chuyển tiếp (switch-case) đến `EmailService` hoặc `PushService` để giao tiếp với API bên ngoài. Toàn bộ chuỗi sự kiện này chạy ngầm độc lập dưới background. Mạng mẽo có lag hay Google có sập thì API của người dùng bên `nestjs-core` vẫn mượt mà không độ trễ.
 
 ## Phần 3: Kịch bản Thuyết trình trước Hội đồng (Presentation Pitch)
 
 **1. Vấn đề đặt ra (Problem):**
-Thưa Hội đồng, trong bất kỳ hệ thống phân tán hay ứng dụng thực tế nào, việc tương tác real-time với người dùng là sống còn. Dự án FindKids Chore đòi hỏi hệ thống phải gửi mã OTP bảo mật, cũng như bắn Push Notifications liên tục (khi bé nộp việc nhà, ba mẹ thưởng sao). Tuy nhiên, các tác vụ Network I/O như gọi API bên thứ ba (Google Firebase, Resend) thường tốn từ 1 đến 3 giây. Nếu chúng ta để Backend chờ phản hồi từ Google rồi mới trả kết quả cho người dùng, ứng dụng sẽ trở nên cực kỳ giật lag, gây trải nghiệm thảm họa (Bad UX).
+Thưa Hội đồng, hệ thống FindKids Chore gửi mã OTP bảo mật, cũng như bắn Push Notifications liên tục (khi bé nộp việc nhà, ba mẹ duyệt việc). Ban đầu, nếu để API Server chính gọi tới API của Google Firebase hoặc Resend, server sẽ bị chặn (block) mất từ 1 đến 3 giây chờ phản hồi. Nếu số lượng gia đình sử dụng tăng vọt, các API khác sẽ bị kẹt cứng (Bottleneck) làm chậm toàn bộ hệ thống.
 
-**2. Cách giải quyết (Solution):**
-Để giải quyết bài toán nút thắt cổ chai này, nhóm đã xây dựng **NotificationsModule** hoàn toàn riêng biệt. Khi hệ thống muốn gửi thông báo, nó không gửi ngay, mà chỉ "đóng gói" lời nhắn và ném vào một Hàng đợi (Queue). Ngay lập tức, Server báo về cho người dùng thao tác thành công. Trải nghiệm người dùng sẽ mượt mà tức thời (đạt độ trễ mili-giây).
+**2. Cách giải quyết (Solution) - "Chia để trị":**
+Để giải bài toán này, nhóm đã tái thiết kế hệ thống theo chuẩn **Microservices** thông qua việc xây dựng một `nestjs-worker` độc lập. API chính (`nestjs-core`) sẽ không tự gửi Email nữa, mà chỉ viết "Thư tay" ném vào Hòm thư (Redis Queue) rồi trả kết quả ngay lập tức cho điện thoại. Còn anh chàng đưa thư (`nestjs-worker`) sẽ hì hục đi giao thật sự ở dưới background. Do đó, người dùng sẽ thấy App phản hồi lập tức (độ trễ bằng 0).
 
 **3. Điểm nhấn Công nghệ (Technical Highlights):**
-Về mặt kiến trúc, chúng em áp dụng mô hình **Asynchronous Background Processing**.
-
-- **BullMQ & Redis:** Được sử dụng làm trái tim của hệ thống hàng đợi.
-- **Worker (Processor):** Chạy âm thầm dưới background để bốc các lá thư từ Queue ra gửi.
-- **Retry Mechanism (Cơ chế chịu lỗi):** Nếu hệ thống của Google hoặc Resend bị sập tạm thời, Worker của chúng em được cấu hình thuật toán `Exponential Backoff` để tự động thử lại 3 lần (sau 2s, 4s, 8s). Đảm bảo tin nhắn không bao giờ bị rớt (Zero Data Loss).
-- **Firebase Admin v12 Modular:** Sử dụng kiến trúc import mới nhất của Google giúp giảm dung lượng bundle và tối ưu memory.
+- **Decoupled Architecture (Kiến trúc lỏng lẻo):** Core và Worker nằm riêng biệt trong Monorepo, có thể triển khai (Deploy) lên các server khác nhau.
+- **Type-safe Monorepo:** Dữ liệu nhắn qua Redis được ràng buộc chặt chẽ bởi thư viện chung `@findkids/ts-types`.
+- **BullMQ & Redis:** Đảm bảo không mất dữ liệu. Nếu hệ thống Google lỗi, Worker tự động áp dụng thuật toán `Exponential Backoff` để thử lại (Retry) 3 lần mà không làm sập server chính.
+- **Firebase Admin v12 Modular:** Sử dụng kiến trúc import mới nhất của Google giúp giảm dung lượng bundle.
 
 **4. Kết quả & Tương lai (Outcome & Future work):**
-Kết quả là hệ thống đã hoàn toàn tách biệt được Business Logic và Notification Logic (Loose Coupling). Trong tương lai, khi lượng người dùng đạt hàng trăm ngàn, chúng em hoàn toàn có thể tách `NotificationProcessor` ra thành một Microservice Worker chạy trên server riêng biệt để scale-out độc lập mà không cần đụng chạm tới Core API.
+Kết quả là hệ thống đã giải phóng hoàn toàn gánh nặng khỏi API Server. Trong tương lai, con `nestjs-worker` này có thể "gánh" thêm hàng loạt các tác vụ nặng khác như xử lý video tải lên, tính toán điểm số cuối tháng (cron jobs),... và có thể tự động nhân bản (Scale-out) độc lập khi hệ thống có hàng ngàn user.
