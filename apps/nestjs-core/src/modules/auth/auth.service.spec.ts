@@ -52,12 +52,12 @@ describe('AuthService', () => {
 
   beforeEach(async () => {
     mockVerifyIdToken = jest.fn();
-    (OAuth2Client as jest.Mock).mockImplementation(() => ({
+    (OAuth2Client as unknown as jest.Mock).mockImplementation(() => ({
       verifyIdToken: mockVerifyIdToken,
     }));
 
     mockSendEmail = jest.fn().mockResolvedValue({ id: 'resend-id' });
-    (Resend as jest.Mock).mockImplementation(() => ({
+    (Resend as unknown as jest.Mock).mockImplementation(() => ({
       emails: { send: mockSendEmail },
     }));
 
