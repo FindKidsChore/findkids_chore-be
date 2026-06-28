@@ -19,6 +19,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { FamilyModule } from './modules/family/family.module';
 import { ChoreModule } from './modules/chore/chore.module';
 import { ShopModule } from './modules/shop/shop.module';
+import { LedgerModule } from './modules/ledger/ledger.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -72,6 +73,7 @@ import { ShopModule } from './modules/shop/shop.module';
     FamilyModule,
     ChoreModule,
     ShopModule,
+    LedgerModule,
   ],
   controllers: [AppController],
   providers: [AppService],

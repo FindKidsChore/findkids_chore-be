@@ -1,0 +1,185 @@
+import { Injectable, BadRequestException } from '@nestjs/common';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { TransactionType, Prisma } from '@prisma/client';
+
+@Injectable()
+export class LedgerService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * CỘNG SAO (Internal Service Method)
+   * Hàm này được thiết kế để chạy an toàn bên trong hoặc bên ngoài một Prisma Transaction.
+   * Chức năng: Cộng số dư sao (`starBalance`) và tổng sao tích luỹ (`totalStarsEarned`) cho User, đồng thời ghi log vào bảng `Transaction`.
+   * 
+   * @param tx Prisma Client (hoặc Transaction Client nếu đang nằm trong 1 phiên transaction lớn hơn)
+   * @param familyId ID của Gia đình
+   * @param userId ID của Bé nhận sao
+   * @param amount Số lượng sao cần cộng
+   * @param description Mô tả lý do nhận sao (VD: "Làm xong việc nhà")
+   * @param referenceId ID tham chiếu (VD: ID của Chore) để truy vết
+   * @param type Loại giao dịch (Mặc định: 'EARN')
+   */
+  async awardStars(
+    tx: Prisma.TransactionClient | PrismaService,
+    familyId: string,
+    userId: string,
+    amount: number,
+    description?: string,
+    referenceId?: string,
+    type: TransactionType = 'EARN',
+  ) {
+    if (amount <= 0) throw new BadRequestException('Amount must be positive');
+
+    const user = await tx.user.update({
+      where: { id: userId, familyId },
+      data: {
+        starBalance: { increment: amount },
+        totalStarsEarned: type === 'EARN' ? { increment: amount } : undefined,
+      },
+    });
+
+    const transaction = await tx.transaction.create({
+      data: {
+        familyId,
+        userId,
+        type,
+        amount: amount, // Positive
+        description,
+        referenceId,
+      },
+    });
+
+    return { user, transaction };
+  }
+
+  /**
+   * TRỪ SAO (Internal Service Method)
+   * Hàm này được thiết kế để chạy an toàn bên trong hoặc bên ngoài một Prisma Transaction.
+   * Chức năng: Kiểm tra số dư, nếu đủ sẽ trừ số dư sao (`starBalance`) của User và ghi log vào bảng `Transaction` với amount âm.
+   * 
+   * @param tx Prisma Client (hoặc Transaction Client)
+   * @param familyId ID của Gia đình
+   * @param userId ID của Bé bị trừ sao
+   * @param amount Số lượng sao cần trừ
+   * @param description Mô tả lý do (VD: "Đổi quà xem phim", "Bị phạt")
+   * @param referenceId ID tham chiếu (VD: ID của ShopItem)
+   * @param type Loại giao dịch (Mặc định: 'SPEND')
+   * @throws BadRequestException nếu số lượng <= 0 hoặc số dư không đủ.
+   */
+  async spendStars(
+    tx: Prisma.TransactionClient | PrismaService,
+    familyId: string,
+    userId: string,
+    amount: number,
+    description?: string,
+    referenceId?: string,
+    type: TransactionType = 'SPEND',
+  ) {
+    if (amount <= 0) throw new BadRequestException('Amount must be positive');
+
+    // Need to read first to prevent negative balance
+    const user = await tx.user.findUnique({ where: { id: userId, familyId } });
+    if (!user) throw new BadRequestException('User not found');
+    if (user.starBalance < amount) {
+      throw new BadRequestException('Insufficient star balance');
+    }
+
+    const updatedUser = await tx.user.update({
+      where: { id: userId, familyId },
+      data: {
+        starBalance: { decrement: amount },
+      },
+    });
+
+    const transaction = await tx.transaction.create({
+      data: {
+        familyId,
+        userId,
+        type,
+        amount: -amount, // Negative
+        description,
+        referenceId,
+      },
+    });
+
+    return { user: updatedUser, transaction };
+  }
+
+  /**
+   * TẠO GIAO DỊCH THỦ CÔNG (Dành cho Phụ huynh)
+   * Được gọi từ API `POST /ledger/manual-transaction`.
+   * Bọc toàn bộ quá trình xác thực và cộng/trừ trong 1 `$transaction` để đảm bảo ACID.
+   */
+  async createManualTransaction(
+    familyId: string,
+    childId: string,
+    type: 'EARN' | 'PENALTY',
+    amount: number,
+    description?: string,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const child = await tx.user.findFirst({
+        where: { id: childId, familyId, role: 'KID' },
+      });
+      if (!child)
+        throw new BadRequestException('Child not found in this family');
+
+      if (type === 'EARN') {
+        return this.awardStars(
+          tx,
+          familyId,
+          childId,
+          amount,
+          description,
+          undefined,
+          'EARN',
+        );
+      } else {
+        return this.spendStars(
+          tx,
+          familyId,
+          childId,
+          amount,
+          description,
+          undefined,
+          'PENALTY',
+        );
+      }
+    });
+  }
+
+  /**
+   * XEM LỊCH SỬ GIAO DỊCH (Có phân trang)
+   * Được gọi từ API `GET /ledger/history/:childId`.
+   * Truy vấn song song (Promise.all) danh sách giao dịch và tổng số bản ghi để tối ưu tốc độ.
+   */
+  async getHistory(
+    familyId: string,
+    childId: string,
+    page: number,
+    limit: number,
+  ) {
+    const skip = (page - 1) * limit;
+    const [transactions, total] = await Promise.all([
+      this.prisma.transaction.findMany({
+        where: { familyId, userId: childId },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.transaction.count({
+        where: { familyId, userId: childId },
+      }),
+    ]);
+
+    return {
+      data: transactions,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+}

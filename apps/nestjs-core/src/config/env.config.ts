@@ -11,6 +11,7 @@ export const envSchema = z.object({
     ),
   REDIS_HOST: z.string().default('localhost'),
   REDIS_PORT: z.coerce.number().default(6379),
+  RESEND_API_KEY: z.string().default(''),
   JWT_SECRET: z
     .string()
     .min(10, 'JWT Secret must be at least 10 characters long'),
