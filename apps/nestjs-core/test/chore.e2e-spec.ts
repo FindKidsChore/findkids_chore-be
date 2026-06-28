@@ -91,6 +91,16 @@ describe('Chore Flow (e2e)', () => {
     expect(response.body.find((c: any) => c.id === choreId)).toBeDefined();
   });
 
+  // Kiểm tra chức năng lấy danh sách mẫu việc nhà (Task Templates)
+  it('/api/v1/chores/templates (GET) - Fetch task templates', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/chores/templates')
+      .set('Authorization', `Bearer ${parentToken}`)
+      .expect(200);
+
+    expect(Array.isArray(response.body)).toBe(true);
+  });
+
   // Kiểm tra luồng nộp bằng chứng của trẻ em (Submit Chore)
   // Bé gửi URL hình ảnh chụp bằng chứng hoàn thành công việc.
   // Trạng thái của việc nhà phải chuyển từ PENDING sang WAITING_APPROVAL (chờ duyệt).

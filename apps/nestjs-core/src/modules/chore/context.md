@@ -10,19 +10,20 @@ Quản lý các nghiệp vụ liên quan đến Việc nhà (Chore) của ứng 
 - Kid báo cáo hoàn thành qua `PUT /chores/:id/submit`.
   - Nếu `requireProof = true`:
     - Nếu `aiReview = true`: Gửi gọi gRPC `AnalyzeChoreImage` tới `fastapi-ai` (port 50051).
-      - Nếu AI trả về `success = true`: Tự động gọi Transaction duyệt và cộng sao.
-      - Nếu AI trả về `success = false`: Chuyển trạng thái `REJECTED`, ghi `parentFeedback` từ AI.
+      - Nếu AI trả về `success = true`: Tự động gọi Transaction duyệt và cộng sao. Socket.io gửi event `chore_submitted` về máy Parent.
+      - Nếu AI trả về `success = false`: Chuyển trạng thái `REJECTED`, ghi `parentFeedback` từ AI. Socket.io gửi event `chore_submitted` về máy Parent kèm feedback lỗi.
       - Nếu có lỗi gọi gRPC (Timeout/Disconnect): Fallback chuyển về `WAITING_APPROVAL`.
-    - Nếu `aiReview = false` (hoặc fallback): Trạng thái đổi thành `WAITING_APPROVAL`, chờ phụ huynh duyệt.
-  - Nếu `requireProof = false`: Tự động duyệt ngay lập tức và cộng sao.
+    - Nếu `aiReview = false` (hoặc fallback): Trạng thái đổi thành `WAITING_APPROVAL`, chờ phụ huynh duyệt. Gửi event `chore_submitted`.
+  - Nếu `requireProof = false`: Tự động duyệt ngay lập tức và cộng sao. Gửi event `chore_submitted`.
 - Parent duyệt qua `PUT /chores/:id/review`.
-  - Nếu `APPROVED`: Chạy **Transaction SQL** để đổi trạng thái `APPROVED`, cộng `starsReward` vào `starBalance` của bé, và ghi một bản ghi vào bảng `Transaction` với type là `EARN`.
-  - Nếu `REJECTED`: Đổi trạng thái thành `REJECTED`, cập nhật `parentFeedback`.
+  - Nếu `APPROVED`: Chạy **Transaction SQL** để đổi trạng thái `APPROVED`, cộng `starsReward` vào `starBalance` của bé, và ghi một bản ghi vào bảng `Transaction` với type là `EARN`. Socket.io phát event `chore_reviewed` (status: APPROVED) sang máy bé.
+  - Nếu `REJECTED`: Đổi trạng thái thành `REJECTED`, cập nhật `parentFeedback`. Socket.io phát event `chore_reviewed` (status: REJECTED).
 
 ## 3. Những lưu ý kỹ thuật (Gotchas/Security)
 
 - Quá trình cộng sao (Tặng điểm thưởng) bắt buộc phải nằm trong một **Prisma $transaction** (`executeApproveChoreTransaction`) để đảm bảo tính toàn vẹn dữ liệu: Tiền không bị cộng mà chore chưa được update, hoặc ngược lại.
 - Dữ liệu Chore thuộc về một `familyId`. Phải query bằng `familyId` trong mọi API để tránh lộ dữ liệu nhà khác (Multi-tenant isolation).
+- **Socket.io Gateway** (`EventsGateway`) được cấu hình để gửi notification theo room là `familyId`. Khi connect, client bắt buộc gửi JWT Token hợp lệ thì mới được join vào Room tương ứng.
 
 ## 4. Tình trạng (TODOs)
 

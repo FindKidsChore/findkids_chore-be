@@ -44,6 +44,18 @@ export class ChoreController {
     return this.choreService.createChore(user.id, user.familyId, dto);
   }
 
+  @Get('templates')
+  @ApiOperation({
+    summary: 'Get list of task templates for quick chore creation',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns an array of chore templates',
+  })
+  async getTemplates() {
+    return this.choreService.getTemplates();
+  }
+
   @Get('family')
   @ApiOperation({ summary: 'Get all chores for the family' })
   @ApiQuery({

@@ -11,6 +11,7 @@ import type { ClientGrpc } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 import { AiService } from './interfaces/ai-service.interface';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { EventsGateway } from '../events/events.gateway';
 import {
   CreateChoreDto,
   SubmitChoreDto,
@@ -26,6 +27,7 @@ export class ChoreService implements OnModuleInit {
   constructor(
     private prisma: PrismaService,
     @Inject('AI_PACKAGE') private client: ClientGrpc,
+    private eventsGateway: EventsGateway,
   ) {}
 
   onModuleInit() {
@@ -106,6 +108,16 @@ export class ChoreService implements OnModuleInit {
     return this.prisma.assignedChore.findMany({
       where: { familyId, kidId },
       orderBy: { dueDate: 'asc' },
+    });
+  }
+
+  /**
+   * Lấy danh sách mẫu việc nhà (Task Templates).
+   * Cung cấp gợi ý nhanh cho phụ huynh khi tạo mới việc nhà.
+   */
+  async getTemplates() {
+    return this.prisma.taskTemplate.findMany({
+      orderBy: { createdAt: 'desc' },
     });
   }
 
@@ -193,10 +205,18 @@ export class ChoreService implements OnModuleInit {
               data: { proofImageUrl: dto.proofImageUrl },
             });
             // Tự động gọi Transaction để duyệt và cộng sao cho bé
-            return this.executeApproveChoreTransaction(chore);
+            const result = await this.executeApproveChoreTransaction(chore);
+            this.eventsGateway.emitToFamily(familyId, 'chore_submitted', {
+              choreId,
+              title: chore.title,
+              kidId,
+              status: ChoreStatus.APPROVED,
+              starsAwarded: chore.starsReward,
+            });
+            return result;
           } else {
             // 2b. AI đánh giá KHÔNG đạt: Chuyển trạng thái REJECTED và ghi lại feedback từ AI
-            return this.prisma.assignedChore.update({
+            const result = await this.prisma.assignedChore.update({
               where: { id: choreId },
               data: {
                 status: ChoreStatus.REJECTED,
@@ -205,6 +225,14 @@ export class ChoreService implements OnModuleInit {
                 proofImageUrl: dto.proofImageUrl,
               },
             });
+            this.eventsGateway.emitToFamily(familyId, 'chore_submitted', {
+              choreId,
+              title: chore.title,
+              kidId,
+              status: ChoreStatus.REJECTED,
+              feedback: response.feedback,
+            });
+            return result;
           }
         } catch (error) {
           this.logger.error('Failed to call AI Service', error);
@@ -213,17 +241,32 @@ export class ChoreService implements OnModuleInit {
         }
       }
 
-      return this.prisma.assignedChore.update({
+      const result = await this.prisma.assignedChore.update({
         where: { id: choreId },
         data: {
           status: ChoreStatus.WAITING_APPROVAL,
           proofImageUrl: dto.proofImageUrl,
         },
       });
+      this.eventsGateway.emitToFamily(familyId, 'chore_submitted', {
+        choreId,
+        title: chore.title,
+        kidId,
+        status: ChoreStatus.WAITING_APPROVAL,
+      });
+      return result;
     }
 
     // Nếu không yêu cầu ảnh chứng minh -> Tự động duyệt ngay lập tức
-    return this.executeApproveChoreTransaction(chore);
+    const result = await this.executeApproveChoreTransaction(chore);
+    this.eventsGateway.emitToFamily(familyId, 'chore_submitted', {
+      choreId,
+      title: chore.title,
+      kidId,
+      status: ChoreStatus.APPROVED,
+      starsAwarded: chore.starsReward,
+    });
+    return result;
   }
 
   /**
@@ -250,15 +293,31 @@ export class ChoreService implements OnModuleInit {
     }
 
     if (dto.status === 'APPROVED') {
-      return this.executeApproveChoreTransaction(chore);
+      const result = await this.executeApproveChoreTransaction(chore);
+      this.eventsGateway.emitToFamily(familyId, 'chore_reviewed', {
+        choreId,
+        title: chore.title,
+        kidId: chore.kidId,
+        status: 'APPROVED',
+        starsAwarded: chore.starsReward,
+      });
+      return result;
     } else {
-      return this.prisma.assignedChore.update({
+      const result = await this.prisma.assignedChore.update({
         where: { id: choreId },
         data: {
           status: ChoreStatus.REJECTED,
           parentFeedback: dto.parentFeedback,
         },
       });
+      this.eventsGateway.emitToFamily(familyId, 'chore_reviewed', {
+        choreId,
+        title: chore.title,
+        kidId: chore.kidId,
+        status: 'REJECTED',
+        feedback: dto.parentFeedback,
+      });
+      return result;
     }
   }
 

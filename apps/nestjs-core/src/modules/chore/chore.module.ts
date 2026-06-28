@@ -3,9 +3,11 @@ import { ClientsModule, Transport } from '@nestjs/microservices';
 import { join } from 'path';
 import { ChoreService } from './chore.service';
 import { ChoreController } from './chore.controller';
+import { EventsModule } from '../events/events.module';
 
 @Module({
   imports: [
+    EventsModule,
     ClientsModule.register([
       {
         name: 'AI_PACKAGE',

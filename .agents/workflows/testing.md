@@ -1,24 +1,43 @@
+---
+description:
+---
+
 # WORKFLOW: QUY TRÌNH VIẾT TEST & KIỂM THỬ API (BE TESTING)
 
-Kiến trúc Microservices cực kỳ nhạy cảm với các thay đổi (Breaking Changes) giữa các API. Để đảm bảo Tiền/Sao (Ledger) của gia đình không bao giờ bị tính toán sai, AI và Lập trình viên phải tuân thủ nghiêm ngặt quy trình kiểm thử hệ thống Backend.
+Kiến trúc Microservices cực kỳ nhạy cảm với các thay đổi (Breaking Changes) giữa các API. Để đảm bảo Tiền/Sao (Ledger) của gia đình không bao giờ bị tính toán sai, AI và Lập trình viên phải tuân thủ nghiêm ngặt quy trình kiểm thử hệ thống Backend dựa trên chuẩn mực đã đề ra.
 
 ## 1. Công Nghệ Kiểm Thử (Testing Stack)
 
-- **NestJS Core:** Bắt buộc dùng **Jest** cho Unit Test và **Supertest** cho End-to-End (E2E) Test API.
+- **NestJS Core:**
+  - **Unit Test (Kiểm thử mức hàm/lớp):** Bắt buộc dùng **Jest**.
+  - **Integration/E2E Test (Kiểm thử toàn luồng HTTP):** Bắt buộc dùng **Supertest** kết hợp với **Jest**.
 - **FastAPI (Python AI):** Dùng **PyTest** để kiểm thử các Model AI hoặc xử lý logic NLP.
-- **Quy tắc đặt tên file:** File test phải kết thúc bằng `.spec.ts` (Unit Test) hoặc `.e2e-spec.ts` (E2E Test).
 
-## 2. Các Khu Vực BẮT BUỘC Phải Có Test (Critical Areas)
+## 2. Quy Ước Đặt Tên & Vị Trí File (Naming Conventions)
 
-- **Logic Tài chính (Ledger):** Mọi Service liên quan đến cộng trừ số Sao (`star_balance`), Mua vật phẩm (Shop), Tính lãi suất (Interest) BẮT BUỘC phải đạt 100% Test Coverage. Phải viết test cho mọi luồng ngoại lệ (Edge cases): Mua đồ khi thiếu sao, Trừ sao số âm, v.v.
-- **Bảo mật (Guards):** Phải viết Test giả lập (Mock) JWT Token của tài khoản Kid để đảm bảo chúng không bao giờ lách luật gọi được API dành cho Parent.
+- **Unit Test:** File test phải nằm **cùng thư mục** với file logic mà nó kiểm thử. File test phải kết thúc bằng `.spec.ts`.
+  - _Ví dụ:_ `chores.service.ts` -> File test phải là `chores.service.spec.ts`.
+- **E2E Test:** File test phải được đặt trong thư mục `test/` ở gốc của service. File test phải kết thúc bằng `.e2e-spec.ts`.
+  - _Ví dụ:_ `chores.e2e-spec.ts`.
+
+## 3. Độ Phủ Mã (Test Coverage) & Các Khu Vực Trọng Yếu
+
+- **Core (Ledger, Auth, Yolo):** Các nghiệp vụ liên quan đến cộng/trừ tiền tệ (Sao) và bảo mật dữ liệu trẻ em yêu cầu độ phủ **100%**. Phải viết test cho mọi luồng ngoại lệ (Edge cases): Mua đồ khi thiếu sao, Trừ sao số âm, v.v.
+- **Các tính năng khác (Locket, Chat):** Yêu cầu độ phủ tối thiểu **80%**.
 - **Giao tiếp gRPC:** Viết integration test để đảm bảo NestJS gửi và nhận dữ liệu chính xác từ FastAPI.
+- **Bảo mật (Guards):** Phải viết Test giả lập (Mock) JWT Token của tài khoản Kid để đảm bảo chúng không bao giờ lách luật gọi được API dành cho Parent.
 
-## 3. Quy tắc Mocking Database
+## 4. Bắt Buộc: Xử Lý Lỗi (Error Cases)
 
-- TRONG UNIT TEST, tuyệt đối không được kết nối (Hit) vào CSDL thật. Bắt buộc phải dùng cơ chế Dependency Injection của NestJS để **Mock Prisma Service** hoặc **Mongoose Models**. Việc này giúp Test chạy siêu tốc (< 1s).
-- Trong E2E TEST (Test API tổng thể), có thể dùng một Database trống cục bộ (Test DB trong Docker) để insert dữ liệu mẫu, gọi API và kiểm tra dữ liệu đầu ra có vào DB chuẩn không. Sau mỗi lần test xong phải có lệnh xóa sạch (Teardown) DB.
+- Bất cứ khi nào viết một Unit Test cho luồng "Thành công" (Happy path), BẮT BUỘC phải viết ít nhất một luồng "Thất bại" (Sad path) đi kèm.
+- _Ví dụ:_ Trẻ em mua đồ không đủ sao, gửi ảnh không đúng định dạng.
 
-## 4. Quy trình chạy Test (CI/CD Rule)
+## 5. Quy Tắc Mocking Database
 
-- Trước khi tạo Pull Request (PR), lệnh `npm run test` và `npm run test:e2e` phải báo Xanh (Pass) toàn bộ. Nếu AI tự code hỏng Test, AI phải tự tìm ra file Test đó và sửa lại cho đúng logic mới.
+- **TRONG UNIT TEST:** Tuyệt đối không được kết nối (Hit) vào CSDL thật. Bắt buộc phải dùng cơ chế Dependency Injection của NestJS để **Mock Prisma Service** hoặc **Mongoose Models**. Việc này giúp Test chạy siêu tốc (< 1s).
+- **Trong E2E TEST:** Dùng một Database trống cục bộ (Test DB) để insert dữ liệu mẫu, gọi API và kiểm tra dữ liệu đầu ra. Sau mỗi lần test xong phải có lệnh xóa sạch (Teardown) DB.
+
+## 6. Quy Trình Chạy Test (CI/CD Rule)
+
+- Trước khi tạo Pull Request (PR) hay gộp code, lệnh `npm run test` và `npm run test:e2e` phải báo Xanh (Pass) toàn bộ.
+- Nếu AI tự code hỏng Test, AI phải tự tìm ra file Test đó và sửa lại cho đúng logic mới trước khi được yêu cầu người dùng nghiệm thu.
