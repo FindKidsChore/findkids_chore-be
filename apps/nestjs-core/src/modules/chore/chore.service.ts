@@ -14,6 +14,7 @@ import {
   ReviewChoreDto,
 } from './dto/chore.dto';
 import { ChoreStatus, TransactionType, Role } from '@prisma/client';
+import { NotificationService } from '../notifications/notification.service';
 
 @Injectable()
 export class ChoreService {
@@ -23,6 +24,7 @@ export class ChoreService {
     private prisma: PrismaService,
     private aiService: AiService,
     private eventsGateway: EventsGateway,
+    private notificationService: NotificationService,
   ) {}
 
   /**
@@ -43,7 +45,7 @@ export class ChoreService {
     });
     if (!kid) throw new NotFoundException('Kid not found in this family');
 
-    return this.prisma.assignedChore.create({
+    const chore = await this.prisma.assignedChore.create({
       data: {
         familyId,
         parentId,
@@ -58,6 +60,16 @@ export class ChoreService {
         status: ChoreStatus.PENDING,
       },
     });
+
+    // Notify Kid
+    this.notificationService.queuePush({
+      userId: dto.kidId,
+      title: 'Việc nhà mới! 🧹',
+      body: `Bố/mẹ vừa giao cho con việc: ${chore.title}`,
+      data: { choreId: chore.id, type: 'CHORE_ASSIGNED' },
+    });
+
+    return chore;
   }
 
   /**
@@ -201,6 +213,12 @@ export class ChoreService {
               status: ChoreStatus.APPROVED,
               starsAwarded: chore.starsReward,
             });
+            this.notificationService.queuePush({
+              userId: chore.parentId,
+              title: 'Bé đã hoàn thành! 🌟',
+              body: `Bé vừa hoàn thành việc ${chore.title} và tự động được AI chấm đạt!`,
+              data: { choreId, type: 'CHORE_AUTO_APPROVED' },
+            });
             return result;
           } else if (
             response.confidence < 0.4 ||
@@ -224,6 +242,12 @@ export class ChoreService {
               title: chore.title,
               kidId,
               status: ChoreStatus.WAITING_APPROVAL,
+            });
+            this.notificationService.queuePush({
+              userId: chore.parentId,
+              title: 'Bé đã nộp bài! 📸',
+              body: `Bé vừa hoàn thành việc ${chore.title} (AI cần hỗ trợ). Bố/mẹ vào kiểm tra nhé!`,
+              data: { choreId, type: 'CHORE_WAITING_APPROVAL' },
             });
             return result;
           } else {
@@ -265,6 +289,12 @@ export class ChoreService {
         kidId,
         status: ChoreStatus.WAITING_APPROVAL,
       });
+      this.notificationService.queuePush({
+        userId: chore.parentId,
+        title: 'Bé đã nộp bài! 📸',
+        body: `Bé vừa hoàn thành việc ${chore.title}. Bố/mẹ vào kiểm tra nhé!`,
+        data: { choreId, type: 'CHORE_WAITING_APPROVAL' },
+      });
       return result;
     }
 
@@ -276,6 +306,12 @@ export class ChoreService {
       kidId,
       status: ChoreStatus.APPROVED,
       starsAwarded: chore.starsReward,
+    });
+    this.notificationService.queuePush({
+      userId: chore.parentId,
+      title: 'Bé đã hoàn thành! 🌟',
+      body: `Bé vừa hoàn thành việc ${chore.title} (Không yêu cầu minh chứng).`,
+      data: { choreId, type: 'CHORE_AUTO_APPROVED' },
     });
     return result;
   }
@@ -312,6 +348,12 @@ export class ChoreService {
         status: 'APPROVED',
         starsAwarded: chore.starsReward,
       });
+      this.notificationService.queuePush({
+        userId: chore.kidId,
+        title: 'Tuyệt vời! 🎉',
+        body: `Con đã được cộng ${chore.starsReward} sao cho việc ${chore.title}.`,
+        data: { choreId, type: 'CHORE_APPROVED' },
+      });
       return result;
     } else {
       const result = await this.prisma.assignedChore.update({
@@ -327,6 +369,12 @@ export class ChoreService {
         kidId: chore.kidId,
         status: 'REJECTED',
         feedback: dto.parentFeedback,
+      });
+      this.notificationService.queuePush({
+        userId: chore.kidId,
+        title: 'Cố lên nào! 💪',
+        body: `Việc ${chore.title} chưa đạt, bố mẹ có để lại lời nhắn cho con đó.`,
+        data: { choreId, type: 'CHORE_REJECTED' },
       });
       return result;
     }

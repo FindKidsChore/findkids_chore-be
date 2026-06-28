@@ -6,17 +6,17 @@ Quản lý các nghiệp vụ liên quan đến Việc nhà (Chore) của ứng 
 
 ## 2. Luồng Dữ liệu (Data Flow)
 
-- Parent (Phụ huynh) giao việc cho Kid thông qua `POST /chores`. Dữ liệu ghi vào bảng `AssignedChore`.
+- Parent (Phụ huynh) giao việc cho Kid thông qua `POST /chores`. Dữ liệu ghi vào bảng `AssignedChore`. Đồng thời đẩy tin nhắn vào BullMQ (`NotificationService.queuePush`) để gửi Push về máy bé.
 - Kid báo cáo hoàn thành qua `PUT /chores/:id/submit`.
   - Nếu `requireProof = true`:
     - Nếu `aiReview = true`: Gửi gọi gRPC `AnalyzeChoreImage` tới `fastapi-ai` (port 50051).
-      - Nếu AI trả về `isApproved = true`: Tự động gọi Transaction duyệt và cộng sao. Socket.io gửi event `chore_submitted` về máy Parent.
-      - Nếu AI trả về `isApproved = false` và `confidence < 0.4` hoặc có lỗi gọi gRPC (Timeout/Disconnect): Fallback chuyển về `WAITING_APPROVAL`, chờ phụ huynh duyệt thủ công. Gửi event `chore_submitted`.
+      - Nếu AI trả về `isApproved = true`: Tự động gọi Transaction duyệt và cộng sao. Socket.io gửi event `chore_submitted` về máy Parent. Đẩy Push Notification báo cho Parent biết AI đã tự động duyệt.
+      - Nếu AI trả về `isApproved = false` và `confidence < 0.4` hoặc có lỗi gọi gRPC (Timeout/Disconnect): Fallback chuyển về `WAITING_APPROVAL`, chờ phụ huynh duyệt thủ công. Gửi event `chore_submitted` và đẩy Push báo Parent vào kiểm tra.
       - Nếu AI trả về `isApproved = false` và `confidence >= 0.4`: Chuyển trạng thái `REJECTED`, ghi `parentFeedback` từ AI. Socket.io gửi event `chore_submitted` về máy Parent kèm feedback lỗi.
-  - Nếu `requireProof = false`: Tự động duyệt ngay lập tức và cộng sao. Gửi event `chore_submitted`.
+  - Nếu `requireProof = false`: Tự động duyệt ngay lập tức và cộng sao. Gửi event `chore_submitted` và đẩy Push báo cho Parent.
 - Parent duyệt qua `PUT /chores/:id/review`.
-  - Nếu `APPROVED`: Chạy **Transaction SQL** để đổi trạng thái `APPROVED`, cộng `starsReward` vào `starBalance` của bé, và ghi một bản ghi vào bảng `Transaction` với type là `EARN`. Socket.io phát event `chore_reviewed` (status: APPROVED) sang máy bé.
-  - Nếu `REJECTED`: Đổi trạng thái thành `REJECTED`, cập nhật `parentFeedback`. Socket.io phát event `chore_reviewed` (status: REJECTED).
+  - Nếu `APPROVED`: Chạy **Transaction SQL** để đổi trạng thái `APPROVED`, cộng `starsReward` vào `starBalance` của bé, và ghi một bản ghi vào bảng `Transaction` với type là `EARN`. Socket.io phát event `chore_reviewed` (status: APPROVED) sang máy bé. Đẩy Push Notification báo tin vui cho bé.
+  - Nếu `REJECTED`: Đổi trạng thái thành `REJECTED`, cập nhật `parentFeedback`. Socket.io phát event `chore_reviewed` (status: REJECTED). Đẩy Push báo bé làm lại.
 
 ## 3. Những lưu ý kỹ thuật (Gotchas/Security)
 
