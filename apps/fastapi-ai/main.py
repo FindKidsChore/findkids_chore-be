@@ -1,4 +1,13 @@
 import time
+import sys
+import os
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'app', 'grpc_server'))
+
+import asyncio
+import grpc
+from app.grpc_server import ai_pb2_grpc
+from app.grpc_server.ai_service import AiServiceServicer
+
 from fastapi import FastAPI, Request
 from app.core.logger import setup_logging
 
@@ -27,6 +36,23 @@ async def log_requests(request: Request, call_next):
 @app.on_event("startup")
 async def startup_event():
     logger.info("FastAPI AI Service is starting up...")
+    
+    # Bật gRPC server chạy ngầm
+    server = grpc.aio.server()
+    ai_pb2_grpc.add_AiServiceServicer_to_server(AiServiceServicer(), server)
+    listen_addr = '[::]:50051'
+    server.add_insecure_port(listen_addr)
+    logger.info(f"Starting gRPC server on {listen_addr}")
+    
+    # Không await wait_for_termination() để FastAPI vẫn khởi động bình thường
+    await server.start()
+    app.state.grpc_server = server
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    logger.info("Shutting down gRPC server...")
+    if hasattr(app.state, 'grpc_server'):
+        await app.state.grpc_server.stop(0)
 
 @app.get("/")
 def read_root():

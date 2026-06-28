@@ -11,6 +11,11 @@ import { Role } from '@prisma/client';
 export class FamilyService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * Truy xuất toàn bộ thông tin của Gia đình kèm theo danh sách các thành viên.
+   * Chỉ lấy các thông tin an toàn (ẩn mật khẩu, pin).
+   * @param familyId ID của gia đình cần lấy thông tin.
+   */
   async getFamilyDetails(familyId: string) {
     const family = await this.prisma.family.findUnique({
       where: { id: familyId },
@@ -33,6 +38,13 @@ export class FamilyService {
     return family;
   }
 
+  /**
+   * Phụ huynh cập nhật hồ sơ của Trẻ (Tên, Ảnh đại diện).
+   * @param parentId ID của phụ huynh (để kiểm tra quyền).
+   * @param familyId ID của gia đình.
+   * @param kidId ID của trẻ cần cập nhật.
+   * @param dto Dữ liệu cập nhật.
+   */
   async updateKidProfile(
     parentId: string,
     familyId: string,
@@ -60,6 +72,13 @@ export class FamilyService {
     });
   }
 
+  /**
+   * Phụ huynh xóa hoàn toàn tài khoản của một Trẻ khỏi hệ thống.
+   * Quá trình này sẽ trigger "Cascading Delete" trong DB, xóa sạch mọi dữ liệu liên quan.
+   * @param parentId ID của phụ huynh (để kiểm tra quyền).
+   * @param familyId ID của gia đình.
+   * @param kidId ID của trẻ cần xóa.
+   */
   async deleteKid(parentId: string, familyId: string, kidId: string) {
     // Check authorization
     const parent = await this.prisma.user.findFirst({
