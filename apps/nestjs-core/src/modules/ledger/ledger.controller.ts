@@ -1,0 +1,66 @@
+import {
+  Controller,
+  Post,
+  Get,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+  Req,
+} from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { LedgerService } from './ledger.service';
+import { JwtAuthGuard } from '../auth/strategies/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
+import {
+  ManualTransactionDto,
+  TransactionHistoryQueryDto,
+} from './dto/ledger.dto';
+import { Role } from '@prisma/client';
+
+@ApiTags('Ledger')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Controller('ledger')
+export class LedgerController {
+  constructor(private readonly ledgerService: LedgerService) {}
+
+  @Post('manual-transaction')
+  @Roles(Role.PARENT)
+  @ApiOperation({
+    summary:
+      'Parent manually adds or deducts stars for a kid (EARN or PENALTY)',
+  })
+  async createManualTransaction(
+    @Req() req: any,
+    @Body() dto: ManualTransactionDto,
+  ) {
+    const familyId = req.user.familyId;
+    return this.ledgerService.createManualTransaction(
+      familyId,
+      dto.childId,
+      dto.type,
+      dto.amount,
+      dto.description,
+    );
+  }
+
+  @Get('history/:childId')
+  @ApiOperation({
+    summary: 'Get transaction history of a kid (Both Parent and Kid can view)',
+  })
+  async getHistory(
+    @Req() req: any,
+    @Param('childId') childId: string,
+    @Query() query: TransactionHistoryQueryDto,
+  ) {
+    const familyId = req.user.familyId;
+    return this.ledgerService.getHistory(
+      familyId,
+      childId,
+      query.page,
+      query.limit,
+    );
+  }
+}
