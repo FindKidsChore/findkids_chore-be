@@ -31,21 +31,21 @@ describe('Shop & Inventory Flow (e2e)', () => {
     await app.close();
   });
 
-  // Since we runInBand, we can rely on the DB created in auth.e2e or chore.e2e, 
+  // Since we runInBand, we can rely on the DB created in auth.e2e or chore.e2e,
   // BUT to be safe and independent, we should create a new parent/kid here or just use a mock login.
   // Actually, we can use a new parent email to ensure isolation.
-  
+
   // Thiết lập: Đăng nhập phụ huynh (Parent), tạo mã mời, đăng nhập trẻ (Kid).
   // Chạy độc lập hoàn toàn bằng việc dùng token khác (test-token-shop).
   it('/api/v1/auth/parent/social-login (POST) - Parent Login (Shop)', async () => {
-    // We can mock Google Token logic by passing a special token if we modify verifyGoogleToken 
+    // We can mock Google Token logic by passing a special token if we modify verifyGoogleToken
     // Or we just use the same "testparent@example.com" if we don't care about isolation.
     // For now, let's just use the mock from auth.service that returns "testparent@example.com".
     const response = await request(app.getHttpServer())
       .post('/api/v1/auth/parent/social-login')
       .send({
         provider: 'GOOGLE',
-        token: 'test-token-shop', 
+        token: 'test-token-shop',
       })
       .expect(201); // 201 Created or 200 OK
 
@@ -78,7 +78,7 @@ describe('Shop & Inventory Flow (e2e)', () => {
   // Tạo 1 vật phẩm Global (familyId: null) đại diện cho vật phẩm hệ thống tạo sẵn
   // Đồng thời nạp cho bé 50 Sao (starBalance = 50) và level 2 để đủ điều kiện mua hàng
   it('Setup: Admin creates a global item directly via Prisma', async () => {
-    // In a real scenario, we might have an admin API. 
+    // In a real scenario, we might have an admin API.
     // Here we can use PrismaService to seed a global item.
     const prisma = app.get(PrismaService);
     const item = await prisma.shopItem.create({
@@ -87,14 +87,14 @@ describe('Shop & Inventory Flow (e2e)', () => {
         type: 'AVATAR_HEAD',
         priceStars: 10,
         unlockLevel: 1,
-      }
+      },
     });
     globalItemId = item.id;
-    
+
     // Also give kid some stars
     await prisma.user.update({
       where: { id: kidId },
-      data: { starBalance: 50, level: 2 }
+      data: { starBalance: 50, level: 2 },
     });
   });
 
@@ -126,7 +126,7 @@ describe('Shop & Inventory Flow (e2e)', () => {
 
     expect(Array.isArray(response.body)).toBe(true);
     // Should see both global and custom reward
-    const names = response.body.map(i => i.name);
+    const names = response.body.map((i) => i.name);
     expect(names).toContain('Cool Hat');
     expect(names).toContain('Go to the zoo');
   });
@@ -177,12 +177,13 @@ describe('Shop & Inventory Flow (e2e)', () => {
       .put(`/api/v1/shop/inventory/${inventoryId}/consume`)
       .set('Authorization', `Bearer ${parentToken}`)
       .expect(200);
-      
+
     // Verify it is consumed
     const prisma = app.get(PrismaService);
-    const inv = await prisma.inventory.findUnique({ where: { id: inventoryId } });
+    const inv = await prisma.inventory.findUnique({
+      where: { id: inventoryId },
+    });
     expect(inv).not.toBeNull();
     expect(inv!.isConsumed).toBe(true);
   });
-
 });

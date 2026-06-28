@@ -5,7 +5,7 @@ import { AppModule } from './../src/app.module';
 
 describe('Chore Flow (e2e)', () => {
   let app: INestApplication;
-  
+
   let parentToken: string;
   let kidToken: string;
   let inviteCode: string;
@@ -74,7 +74,7 @@ describe('Chore Flow (e2e)', () => {
     expect(response.body).toHaveProperty('id');
     expect(response.body.title).toBe('Clean the room');
     expect(response.body.requireProof).toBe(true);
-    
+
     choreId = response.body.id;
   });
 

@@ -5,7 +5,6 @@ import { WINSTON_MODULE_NEST_PROVIDER } from 'nest-winston';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 async function bootstrap() {
-
   const app = await NestFactory.create(AppModule);
 
   // Gắn Winston làm logger mặc định của NestJS
@@ -24,7 +23,9 @@ async function bootstrap() {
   await app.listen(port);
 
   console.log(`🚀 Application is running on: http://localhost:${port}`);
-  console.log(`📚 Swagger documentation is running on: http://localhost:${port}/api/docs`);
+  console.log(
+    `📚 Swagger documentation is running on: http://localhost:${port}/api/docs`,
+  );
 }
 bootstrap().catch((err) => {
   console.error(err);

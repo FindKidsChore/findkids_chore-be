@@ -1,6 +1,27 @@
 # FINDKIDS CHORE - Lịch sử cập nhật (Context)
 
-## 1. Triển khai Authentication & Sliding Session
+## 🎯 Mô tả Module (Module Description)
+Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thực và phân quyền của hệ thống. Bao gồm: Đăng nhập Google, cấp phát JWT, xác minh mã OTP (qua Email), phân quyền RBAC (Parent/Kid), và luồng đăng nhập nhanh bằng mã PIN 6 số dành cho bé.
+
+## 🔄 Luồng Dữ liệu (Data Flow)
+- Nhận dữ liệu từ REST API Endpoint (Frontend).
+- Tương tác trực tiếp với **PostgreSQL** qua Prisma để tạo/cập nhật `User`, `Family`.
+- Giao tiếp với **Resend API** (Bên thứ ba) để gửi thư chứa mã OTP.
+- Trả kết quả (Token/Profile) về cho Client thông qua chuẩn REST JSON.
+
+## ⚠️ Những lưu ý kỹ thuật (Gotchas/Security)
+- Hệ thống hỗ trợ Sliding Session: API `GET /auth/me` sẽ kiểm tra nếu Token hiện tại còn dưới 24h thì sẽ cấp Token mới ở Header `x-token`.
+- Các API nội bộ đều được bảo vệ bằng `@UseGuards(JwtAuthGuard)` nhằm chống rò rỉ dữ liệu.
+- Phân quyền nghiêm ngặt với `@Roles(Role.PARENT)` hoặc `@Roles(Role.KID)` thông qua `RolesGuard`. Trẻ em tuyệt đối không thể gọi các API quản lý của Phụ huynh.
+
+## 📝 Tình trạng (TODOs)
+- Cần bổ sung Unit Tests cho luồng tạo và xác minh mã OTP bằng Resend.
+- Tối ưu hóa lại cấu hình `tsconfig.json` và Jest để khắc phục triệt để lỗi đường dẫn `baseUrl` bị deprecate.
+
+---
+## LỊCH SỬ CẬP NHẬT CHI TIẾT
+
+### 1. Triển khai Authentication, Sliding Session & OTP/RBAC
 
 - **JWT & Passport**: Đã cấu hình `AuthModule` thành công với chiến lược JWT.
 - **Sliding Session (Kiểu Facebook)**:
@@ -8,8 +29,13 @@
   - API `GET /auth/me` sẽ kiểm tra nếu Token hiện tại còn dưới 24h thì sẽ tự động sinh Token mới và gắn vào header `x-token`.
   - Frontend sẽ có nhiệm vụ bắt lấy `x-token` này và lưu đè lên Token cũ.
 - **Tính năng Đăng nhập Code cho trẻ em**:
-  - `POST /auth/code/generate/:userId`: Phụ huynh có thể tạo mã login 24h cho các bé.
-  - `POST /auth/code/login`: Trẻ em dùng mã code này để đăng nhập thay vì dùng email/password.
+  - `POST /auth/invite-code`: Phụ huynh có thể tạo mã login 24h cho các bé.
+  - `POST /auth/kid/join`: Trẻ em dùng mã code này để đăng nhập thay vì dùng email/password.
+- **OTP Verification (Resend API)**:
+  - Tích hợp package `resend` để gửi mã OTP 6 số (hạn dùng 15 phút) qua Email.
+  - API `POST /auth/otp/send` và `POST /auth/otp/verify`.
+- **Role-Based Access Control (RBAC)**:
+  - Cung cấp `@Roles(Role.PARENT, Role.KID)` Decorator và `RolesGuard` để phân quyền cụ thể từng API.
 
 ## 2. Bảo mật Dữ liệu (Security)
 

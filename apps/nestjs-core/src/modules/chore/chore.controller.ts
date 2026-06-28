@@ -9,7 +9,13 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery, ApiResponse } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiQuery,
+  ApiResponse,
+} from '@nestjs/swagger';
 import { ChoreService } from './chore.service';
 import {
   CreateChoreDto,
@@ -30,14 +36,22 @@ export class ChoreController {
   @ApiOperation({ summary: 'Create a new chore for a kid (Parent only)' })
   @ApiResponse({ status: 201, description: 'Chore created successfully' })
   @ApiResponse({ status: 400, description: 'Bad Request (Validation failed)' })
-  @ApiResponse({ status: 401, description: 'Unauthorized (Only parents can create)' })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized (Only parents can create)',
+  })
   async createChore(@CurrentUser() user: any, @Body() dto: CreateChoreDto) {
     return this.choreService.createChore(user.id, user.familyId, dto);
   }
 
   @Get('family')
   @ApiOperation({ summary: 'Get all chores for the family' })
-  @ApiQuery({ name: 'date', required: false, type: String, description: 'Filter by date (YYYY-MM-DD)' })
+  @ApiQuery({
+    name: 'date',
+    required: false,
+    type: String,
+    description: 'Filter by date (YYYY-MM-DD)',
+  })
   @ApiResponse({ status: 200, description: 'Returns an array of chores' })
   async getFamilyChores(
     @CurrentUser() user: any,
@@ -48,18 +62,25 @@ export class ChoreController {
 
   @Get('kid/:kidId')
   @ApiOperation({ summary: 'Get all chores for a specific kid' })
-  @ApiResponse({ status: 200, description: 'Returns an array of chores assigned to the kid' })
-  async getKidChores(
-    @CurrentUser() user: any,
-    @Param('kidId') kidId: string,
-  ) {
+  @ApiResponse({
+    status: 200,
+    description: 'Returns an array of chores assigned to the kid',
+  })
+  async getKidChores(@CurrentUser() user: any, @Param('kidId') kidId: string) {
     return this.choreService.getKidChores(user.familyId, kidId);
   }
 
   @Put(':id/submit')
   @ApiOperation({ summary: 'Kid submits a chore (Kid only)' })
-  @ApiResponse({ status: 200, description: 'Chore submitted successfully (Waiting for approval or auto-approved)' })
-  @ApiResponse({ status: 400, description: 'Bad Request (e.g., proof required but missing)' })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Chore submitted successfully (Waiting for approval or auto-approved)',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request (e.g., proof required but missing)',
+  })
   async submitChore(
     @CurrentUser() user: any,
     @Param('id') choreId: string,
@@ -70,7 +91,10 @@ export class ChoreController {
 
   @Put(':id/review')
   @ApiOperation({ summary: 'Parent reviews a chore (Parent only)' })
-  @ApiResponse({ status: 200, description: 'Chore reviewed successfully (Stars awarded if approved)' })
+  @ApiResponse({
+    status: 200,
+    description: 'Chore reviewed successfully (Stars awarded if approved)',
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async reviewChore(
     @CurrentUser() user: any,

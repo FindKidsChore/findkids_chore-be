@@ -12,6 +12,8 @@ import {
   KidJoinDto,
   ParentJoinDto,
   ParentPinDto,
+  SendOtpDto,
+  VerifyOtpDto,
 } from './dto/auth.dto';
 import { JwtAuthGuard } from './strategies/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -101,5 +103,21 @@ export class AuthController {
     res.setHeader('x-token', tokens.accessToken);
 
     return profile;
+  }
+
+  @Post('otp/send')
+  @ApiOperation({ summary: 'Send OTP to email' })
+  @ApiResponse({ status: 200, description: 'OTP sent successfully' })
+  @ApiResponse({ status: 404, description: 'User not found' })
+  async sendOtp(@Body() dto: SendOtpDto) {
+    return this.authService.sendOtp(dto);
+  }
+
+  @Post('otp/verify')
+  @ApiOperation({ summary: 'Verify OTP and get JWT tokens' })
+  @ApiResponse({ status: 200, description: 'Returns access token and profile' })
+  @ApiResponse({ status: 400, description: 'Invalid or expired OTP' })
+  async verifyOtp(@Body() dto: VerifyOtpDto) {
+    return this.authService.verifyOtp(dto);
   }
 }

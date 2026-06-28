@@ -7,7 +7,12 @@ import {
   Param,
   UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiResponse,
+} from '@nestjs/swagger';
 import { ShopService } from './shop.service';
 import { CreateShopItemDto, EquipItemDto } from './dto/shop.dto';
 import { JwtAuthGuard } from '../auth/strategies/jwt-auth.guard';
@@ -40,19 +45,28 @@ export class ShopController {
 
   @Post(':itemId/buy')
   @ApiOperation({ summary: 'Kid buys an item from the shop (Kid only)' })
-  @ApiResponse({ status: 201, description: 'Item bought successfully, added to inventory' })
-  @ApiResponse({ status: 400, description: 'Bad Request (Not enough stars or low level)' })
+  @ApiResponse({
+    status: 201,
+    description: 'Item bought successfully, added to inventory',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request (Not enough stars or low level)',
+  })
   async buyItem(@CurrentUser() user: any, @Param('itemId') itemId: string) {
     return this.shopService.buyItem(user.id, user.familyId, itemId);
   }
 
   @Get('inventory')
   @ApiOperation({ summary: 'Get kid inventory items' })
-  @ApiResponse({ status: 200, description: 'Returns an array of inventory items' })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns an array of inventory items',
+  })
   async getInventory(@CurrentUser() user: any) {
-    // Both Parent and Kid can view Kid's inventory? 
-    // Wait, if parent calls this, it will view parent's inventory (which is empty). 
-    // We should probably allow parent to view kid's inventory by passing kidId, 
+    // Both Parent and Kid can view Kid's inventory?
+    // Wait, if parent calls this, it will view parent's inventory (which is empty).
+    // We should probably allow parent to view kid's inventory by passing kidId,
     // but for now let's just use user.id (Kid views own inventory).
     return this.shopService.getInventory(user.id);
   }

@@ -14,11 +14,15 @@ import {
   KidJoinDto,
   ParentJoinDto,
   ParentPinDto,
+  SendOtpDto,
+  VerifyOtpDto,
 } from './dto/auth.dto';
+import { Resend } from 'resend';
 
 @Injectable()
 export class AuthService {
   private googleClient: OAuth2Client;
+  private resend: Resend;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -27,6 +31,9 @@ export class AuthService {
   ) {
     const clientId = this.configService.get<string>('GOOGLE_CLIENT_ID');
     this.googleClient = new OAuth2Client(clientId);
+
+    const resendApiKey = this.configService.get<string>('RESEND_API_KEY');
+    this.resend = new Resend(resendApiKey || 're_dummy_key_for_dev');
   }
 
   /**
@@ -345,5 +352,85 @@ export class AuthService {
     });
     if (!user) throw new NotFoundException('User not found');
     return user;
+  }
+
+  /**
+   * Send OTP to parent's email using Resend
+   */
+  async sendOtp(dto: SendOtpDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+    });
+
+    if (!user) {
+      throw new NotFoundException('User with this email not found');
+    }
+
+    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+    const otpExpiresAt = new Date();
+    otpExpiresAt.setMinutes(otpExpiresAt.getMinutes() + 15); // Valid for 15 mins
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        otpCode,
+        otpExpiresAt,
+      },
+    });
+
+    try {
+      await this.resend.emails.send({
+        from: 'FindKids Chore <onboarding@resend.dev>',
+        to: dto.email,
+        subject: 'Your OTP Code',
+        html: `<p>Your OTP code is: <strong>${otpCode}</strong>. It expires in 15 minutes.</p>`,
+      });
+      return { success: true, message: 'OTP sent successfully' };
+    } catch (error) {
+      throw new BadRequestException('Failed to send OTP email');
+    }
+  }
+
+  /**
+   * Verify the provided OTP code
+   */
+  async verifyOtp(dto: VerifyOtpDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    if (
+      !user.otpCode ||
+      user.otpCode !== dto.otpCode ||
+      !user.otpExpiresAt ||
+      user.otpExpiresAt < new Date()
+    ) {
+      throw new BadRequestException('Invalid or expired OTP code');
+    }
+
+    // OTP is valid. Clear it and issue tokens.
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        otpCode: null,
+        otpExpiresAt: null,
+      },
+    });
+
+    const tokens = this.generateToken(user);
+    return {
+      ...tokens,
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.name,
+        role: user.role,
+        familyId: user.familyId,
+      },
+    };
   }
 }

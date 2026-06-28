@@ -38,6 +38,15 @@ export const ParentPinSchema = z.object({
     .regex(/^\d+$/, 'PIN must contain only numbers'),
 });
 
+export const SendOtpSchema = z.object({
+  email: z.string().email('Invalid email format'),
+});
+
+export const VerifyOtpSchema = z.object({
+  email: z.string().email(),
+  otpCode: z.string().length(6, 'OTP must be exactly 6 digits'),
+});
+
 export type RegisterDtoType = z.infer<typeof RegisterSchema>;
 export type LoginDtoType = z.infer<typeof LoginSchema>;
 export type SocialLoginDtoType = z.infer<typeof SocialLoginSchema>;
@@ -45,3 +54,5 @@ export type CreateInviteCodeDtoType = z.infer<typeof CreateInviteCodeSchema>;
 export type ParentJoinDtoType = z.infer<typeof ParentJoinSchema>;
 export type KidJoinDtoType = z.infer<typeof KidJoinSchema>;
 export type ParentPinDtoType = z.infer<typeof ParentPinSchema>;
+export type SendOtpDtoType = z.infer<typeof SendOtpSchema>;
+export type VerifyOtpDtoType = z.infer<typeof VerifyOtpSchema>;
