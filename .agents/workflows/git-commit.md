@@ -2,16 +2,18 @@
 
 Để giữ cho lịch sử mã nguồn của hệ thống Backend Microservices luôn sạch sẽ, dễ bảo trì và dò lỗi, AI và Lập trình viên phải tuân thủ chuẩn Conventional Commits.
 
+**⚠️ QUAN TRỌNG: Workflow này BẮT BUỘC PHẢI TUÂN THỦ NGHIÊM NGẶT các quy tắc được định nghĩa trong file `../rules/git-standards.md` (bao gồm Git Flow, Tiêu chuẩn Commit bằng tiếng Anh, và Tiêu chuẩn Merge/PR). Bất cứ khi nào áp dụng quy trình này, AI và lập trình viên phải đọc và đối chiếu với `.agents/rules/git-standards.md`.**
+
 ## 1. Cấu trúc Commit Message
 
-Bắt buộc dùng định dạng: `<type>(<scope>): <mô tả tiếng Anh/Việt>`
+Bắt buộc dùng định dạng: `<type>(<scope>): <mô tả hoàn toàn bằng tiếng Anh và viết thường (lowercase)>`
 
 ### Các `type` hợp lệ:
 
-- `feat`: Thêm tính năng/API mới (Ví dụ: `feat(api): Thêm API nhận diện ảnh YOLO`).
-- `fix`: Sửa lỗi (Ví dụ: `fix(ledger): Sửa lỗi trừ sai số sao khi mua vật phẩm`).
-- `refactor`: Tái cấu trúc code nhưng không đổi logic (Ví dụ: `refactor(auth): Áp dụng Dependency Injection cho AuthGuard`).
-- `chore`: Cập nhật cấu hình, Docker, thư viện (Ví dụ: `chore(docker): Cập nhật version PostgreSQL lên 16`).
+- `feat`: Thêm tính năng/API mới (Ví dụ: `feat(api): add YOLO image recognition API`).
+- `fix`: Sửa lỗi (Ví dụ: `fix(ledger): fix incorrect star deduction when buying items`).
+- `refactor`: Tái cấu trúc code nhưng không đổi logic (Ví dụ: `refactor(auth): apply dependency injection for AuthGuard`).
+- `chore`: Cập nhật cấu hình, Docker, thư viện (Ví dụ: `chore(docker): update PostgreSQL version to 16`).
 - `test`: Viết Unit Test / E2E Test.
 - `docs`: Cập nhật tài liệu API (Swagger).
 

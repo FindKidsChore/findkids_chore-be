@@ -17,7 +17,7 @@ Trước khi viết hoặc sửa đổi bất cứ dòng code nào trong dự á
 3. **Quy tắc Kiểm thử**: Xem `file://./.agents/rules/testing-standards.md`.
 4. **Quy trình Phát triển (AI Workflow)**: ĐỌC KỸ `file://./.agents/workflows/ai-development-workflow.md` về quy trình lập kế hoạch và chuyển nhánh trước khi code.
 5. **Quy trình Code (Workflows khác)**: Xem các file trong `file://./.agents/workflows/` (NestJS Test, K6 Load Test).
-6. **Quy tắc Mã nguồn (Git Flow)**: Xem `file://./.agents/rules/git-standards.md`.
+6. **Quy tắc & Quy trình Mã nguồn (Git Flow & Commit)**: Bắt buộc tuân thủ `file://./.agents/rules/git-standards.md` và thực hiện theo `file://./.agents/workflows/git-commit.md`.
 7. **Quy tắc API & Tài liệu (Swagger, Zod)**: Đọc các file SKILL trong thư mục `file://./.agents/skills/api-and-interface-design/` và `file://./.agents/skills/swagger-documentation/` khi viết APIs.
 
 Tuyệt đối tuân thủ **Polyglot Persistence** (chia để trị CSDL) và không code theo kiến trúc Monolithic. Mọi thiết kế phải dựa vào `.agents/`.
