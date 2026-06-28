@@ -47,6 +47,22 @@ services:
       redis:
         condition: service_started
 
+  nestjs-worker:
+    build:
+      context: .
+      dockerfile: apps/nestjs-worker/Dockerfile
+    env_file:
+      - apps/nestjs-worker/.env
+    environment:
+      - DATABASE_URL=postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-findkids_chore}?schema=public
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
   fastapi-ai:
     build:
       context: apps/fastapi-ai
