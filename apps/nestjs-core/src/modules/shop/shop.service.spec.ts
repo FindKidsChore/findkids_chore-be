@@ -140,4 +140,54 @@ describe('ShopService', () => {
       expect(result).toEqual(mockInventory);
     });
   });
+
+  describe('equipItem', () => {
+    const kidId = 'kid-1';
+    const inventoryId = 'inv-1';
+
+    it('should unequip same type items when equipping new item (Mutually Exclusive)', async () => {
+      // Mock inventory item to equip
+      const mockInvItem = {
+        id: inventoryId,
+        userId: kidId,
+        item: { type: ItemType.AVATAR_HEAD },
+      };
+
+      // Mock currently equipped item of same type
+      const mockSameTypeItems = [{ id: 'old-inv' }];
+
+      mockPrisma.inventory.findFirst.mockResolvedValueOnce(mockInvItem);
+      mockPrisma.inventory.findMany.mockResolvedValueOnce(mockSameTypeItems);
+      mockPrisma.inventory.updateMany.mockResolvedValueOnce({ count: 1 });
+      mockPrisma.inventory.update.mockResolvedValueOnce({
+        id: inventoryId,
+        isEquipped: true,
+      });
+
+      const result = await service.equipItem(kidId, inventoryId, {
+        isEquipped: true,
+      });
+
+      // Ensure it finds same type items
+      expect(prisma.inventory.findMany).toHaveBeenCalledWith({
+        where: {
+          userId: kidId,
+          isEquipped: true,
+          item: { type: ItemType.AVATAR_HEAD },
+        },
+      });
+
+      // Ensure it updates (unequips) old items
+      expect(prisma.inventory.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['old-inv'] } },
+        data: { isEquipped: false },
+      });
+
+      // Ensure it equips new item
+      expect(prisma.inventory.update).toHaveBeenCalledWith({
+        where: { id: inventoryId },
+        data: { isEquipped: true },
+      });
+    });
+  });
 });
