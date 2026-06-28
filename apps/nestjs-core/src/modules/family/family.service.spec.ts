@@ -36,6 +36,8 @@ describe('FamilyService', () => {
   });
 
   describe('getFamilyDetails', () => {
+    // Kịch bản 1: Cố gắng lấy thông tin của một Family không tồn tại.
+    // Kỳ vọng: Bắn ra lỗi NotFoundException (Lỗi 404).
     it('should throw NotFoundException if family not found', async () => {
       mockPrisma.family.findUnique.mockResolvedValueOnce(null);
       await expect(service.getFamilyDetails('f1')).rejects.toThrow(
@@ -56,6 +58,8 @@ describe('FamilyService', () => {
   });
 
   describe('updateKidProfile', () => {
+    // Kịch bản 3: Một tài khoản không phải là Parent gọi API đổi tên bé.
+    // Kỳ vọng: Bắn ra lỗi UnauthorizedException (Cấm quyền truy cập).
     it('should throw UnauthorizedException if caller is not parent', async () => {
       mockPrisma.user.findFirst.mockResolvedValueOnce(null);
       await expect(
@@ -63,6 +67,8 @@ describe('FamilyService', () => {
       ).rejects.toThrow(UnauthorizedException);
     });
 
+    // Kịch bản 4: Phụ huynh muốn sửa profile cho một bé không tồn tại trong nhà.
+    // Kỳ vọng: Bắn ra lỗi NotFoundException.
     it('should throw NotFoundException if kid not found', async () => {
       mockPrisma.user.findFirst.mockResolvedValueOnce({
         id: 'p1',
@@ -74,6 +80,8 @@ describe('FamilyService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
+    // Kịch bản 5: Cập nhật thành công tên và ảnh đại diện cho trẻ.
+    // Kỳ vọng: Hàm Prisma update được gọi với đúng tham số tên mới.
     it('should update kid profile successfully', async () => {
       mockPrisma.user.findFirst.mockResolvedValueOnce({
         id: 'p1',
@@ -100,6 +108,8 @@ describe('FamilyService', () => {
   });
 
   describe('deleteKid', () => {
+    // Kịch bản 6: Một tài khoản không phải là Parent gọi API xóa tài khoản trẻ.
+    // Kỳ vọng: Chặn thao tác, báo lỗi UnauthorizedException.
     it('should throw UnauthorizedException if caller is not parent', async () => {
       mockPrisma.user.findFirst.mockResolvedValueOnce(null);
       await expect(service.deleteKid('p1', 'f1', 'k1')).rejects.toThrow(
@@ -118,6 +128,8 @@ describe('FamilyService', () => {
       );
     });
 
+    // Kịch bản 8: Xóa tài khoản của trẻ thành công.
+    // Kỳ vọng: Hàm xóa của Prisma được gọi chính xác với ID của trẻ.
     it('should successfully delete kid', async () => {
       mockPrisma.user.findFirst.mockResolvedValueOnce({
         id: 'p1',

@@ -71,6 +71,8 @@ describe('ChoreService - AI Integration', () => {
       starsReward: 10,
     };
 
+    // Kịch bản 1: Gửi bằng chứng hoàn thành cho một công việc không tồn tại.
+    // Kỳ vọng: Hệ thống báo lỗi NotFoundException.
     it('should throw NotFoundException if chore not found', async () => {
       mockPrisma.assignedChore.findFirst.mockResolvedValueOnce(null);
       await expect(
@@ -78,6 +80,8 @@ describe('ChoreService - AI Integration', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
+    // Kịch bản 2 (HAPPY PATH): Bức ảnh được AI tự động phân tích và tự động duyệt thành công.
+    // Kỳ vọng: Công việc chuyển sang trạng thái APPROVED, trẻ được cộng sao ngay lập tức, và bắn event.
     it('HAPPY PATH: should auto approve if AI returns isApproved = true', async () => {
       mockPrisma.assignedChore.findFirst.mockResolvedValueOnce(mockChore);
       mockAiService.analyzeChoreImage.mockResolvedValueOnce({
@@ -120,6 +124,8 @@ describe('ChoreService - AI Integration', () => {
       );
     });
 
+    // Kịch bản 3 (SAD PATH 1): AI không chắc chắn (độ tin cậy thấp).
+    // Kỳ vọng: Công việc chuyển sang trạng thái WAITING_APPROVAL, yêu cầu phụ huynh kiểm tra thủ công.
     it('SAD PATH: should fallback to WAITING_APPROVAL if AI confidence is low', async () => {
       mockPrisma.assignedChore.findFirst.mockResolvedValueOnce(mockChore);
       mockAiService.analyzeChoreImage.mockResolvedValueOnce({
@@ -152,6 +158,8 @@ describe('ChoreService - AI Integration', () => {
       );
     });
 
+    // Kịch bản 4 (SAD PATH 2): AI tự động từ chối.
+    // Kỳ vọng: Công việc bị chuyển sang trạng thái REJECTED (Ví dụ: chụp ảnh không liên quan, chụp linh tinh).
     it('SAD PATH: should reject if AI returns definitely not approved', async () => {
       mockPrisma.assignedChore.findFirst.mockResolvedValueOnce(mockChore);
       mockAiService.analyzeChoreImage.mockResolvedValueOnce({

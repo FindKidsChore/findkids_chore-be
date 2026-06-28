@@ -68,6 +68,8 @@ describe('ShopService', () => {
       unlockLevel: 1,
     };
 
+    // Kịch bản 1: Bé cố gắng mua một vật phẩm nhưng tài khoản bé không tồn tại.
+    // Kỳ vọng: Báo lỗi NotFoundException.
     it('should throw NotFoundException if kid not found', async () => {
       mockPrisma.user.findFirst.mockResolvedValueOnce(null);
       await expect(service.buyItem(kidId, familyId, itemId)).rejects.toThrow(
@@ -75,6 +77,8 @@ describe('ShopService', () => {
       );
     });
 
+    // Kịch bản 2: Bé cố mua một vật phẩm không tồn tại trong cửa hàng.
+    // Kỳ vọng: Báo lỗi NotFoundException.
     it('should throw NotFoundException if item not found', async () => {
       mockPrisma.user.findFirst.mockResolvedValueOnce(mockKid);
       mockPrisma.shopItem.findFirst.mockResolvedValueOnce(null);
@@ -83,6 +87,8 @@ describe('ShopService', () => {
       );
     });
 
+    // Kịch bản 3: Level của bé thấp hơn yêu cầu unlock của vật phẩm.
+    // Kỳ vọng: Cửa hàng từ chối bán, báo lỗi BadRequestException.
     it('should throw BadRequestException if kid level is too low', async () => {
       mockPrisma.user.findFirst.mockResolvedValueOnce(mockKid);
       mockPrisma.shopItem.findFirst.mockResolvedValueOnce({
@@ -94,6 +100,8 @@ describe('ShopService', () => {
       );
     });
 
+    // Kịch bản 4: Bé không có đủ số sao (starBalance) để mua vật phẩm.
+    // Kỳ vọng: Báo lỗi BadRequestException.
     it('should throw BadRequestException if kid does not have enough stars', async () => {
       mockPrisma.user.findFirst.mockResolvedValueOnce({
         ...mockKid,
@@ -105,6 +113,8 @@ describe('ShopService', () => {
       );
     });
 
+    // Kịch bản 5 (HAPPY PATH): Mua đồ thành công.
+    // Kỳ vọng: Trừ sao của bé, thêm vật phẩm vào kho đồ, và ghi nhận Transaction loại SPEND.
     it('HAPPY PATH: should successfully deduct stars and add item to inventory', async () => {
       mockPrisma.user.findFirst.mockResolvedValueOnce(mockKid);
       mockPrisma.shopItem.findFirst.mockResolvedValueOnce(mockItem);
@@ -145,6 +155,8 @@ describe('ShopService', () => {
     const kidId = 'kid-1';
     const inventoryId = 'inv-1';
 
+    // Kịch bản 6: Trang bị một vật phẩm mới.
+    // Kỳ vọng: Tự động tháo (unequip) tất cả các vật phẩm cùng loại (Mutually Exclusive), rồi trang bị vật phẩm mới.
     it('should unequip same type items when equipping new item (Mutually Exclusive)', async () => {
       // Mock inventory item to equip
       const mockInvItem = {

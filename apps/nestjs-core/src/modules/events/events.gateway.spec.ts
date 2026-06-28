@@ -32,6 +32,8 @@ describe('EventsGateway', () => {
   });
 
   describe('emitToFamily', () => {
+    // Kịch bản 1: Gửi tín hiệu WebSocket tới tất cả các thành viên trong cùng một gia đình.
+    // Kỳ vọng: Hàm server.to(familyId) được gọi để gom nhóm, và emit() gửi đúng payload.
     it('should emit event to specific family room', () => {
       const familyId = 'family-1';
       const eventName = 'new_chore';
