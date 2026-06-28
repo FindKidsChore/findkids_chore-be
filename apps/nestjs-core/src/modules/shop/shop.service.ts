@@ -160,6 +160,24 @@ export class ShopService {
       throw new BadRequestException('Cannot equip a real reward');
     }
 
+    if (dto.isEquipped) {
+      // Logic Mutually Exclusive: Tháo tất cả các món đồ cùng loại đang được mặc
+      const sameTypeItems = await this.prisma.inventory.findMany({
+        where: {
+          userId: kidId,
+          isEquipped: true,
+          item: { type: inv.item.type },
+        },
+      });
+
+      if (sameTypeItems.length > 0) {
+        await this.prisma.inventory.updateMany({
+          where: { id: { in: sameTypeItems.map((i) => i.id) } },
+          data: { isEquipped: false },
+        });
+      }
+    }
+
     return this.prisma.inventory.update({
       where: { id: inventoryId },
       data: { isEquipped: dto.isEquipped },

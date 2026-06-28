@@ -22,6 +22,7 @@ import { ShopModule } from './modules/shop/shop.module';
 import { LedgerModule } from './modules/ledger/ledger.module';
 import { EventsModule } from './modules/events/events.module';
 import { AiModule } from './modules/ai/ai.module';
+import { GamificationModule } from './modules/gamification/gamification.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -78,6 +79,7 @@ import { AiModule } from './modules/ai/ai.module';
     LedgerModule,
     EventsModule,
     AiModule,
+    GamificationModule,
   ],
   controllers: [AppController],
   providers: [AppService],

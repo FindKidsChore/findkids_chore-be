@@ -1,0 +1,143 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { ShopService } from './shop.service';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { Role, TransactionType, ItemType } from '@prisma/client';
+
+describe('ShopService', () => {
+  let service: ShopService;
+  let prisma: PrismaService;
+
+  const mockPrisma = {
+    user: {
+      findFirst: jest.fn(),
+      update: jest.fn(),
+    },
+    shopItem: {
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
+    },
+    inventory: {
+      create: jest.fn(),
+      findFirst: jest.fn(),
+      findMany: jest.fn(),
+      update: jest.fn(),
+      updateMany: jest.fn(),
+    },
+    transaction: {
+      create: jest.fn(),
+    },
+    $transaction: jest.fn(async (cb) => cb(mockPrisma)),
+  };
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        ShopService,
+        { provide: PrismaService, useValue: mockPrisma },
+      ],
+    }).compile();
+
+    service = module.get<ShopService>(ShopService);
+    prisma = module.get<PrismaService>(PrismaService);
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
+  describe('buyItem', () => {
+    const kidId = 'kid-1';
+    const familyId = 'family-1';
+    const itemId = 'item-1';
+
+    const mockKid = {
+      id: kidId,
+      familyId,
+      role: Role.KID,
+      level: 2,
+      starBalance: 100,
+    };
+
+    const mockItem = {
+      id: itemId,
+      familyId: null,
+      name: 'Magic Hat',
+      type: ItemType.AVATAR_HEAD,
+      priceStars: 50,
+      unlockLevel: 1,
+    };
+
+    it('should throw NotFoundException if kid not found', async () => {
+      mockPrisma.user.findFirst.mockResolvedValueOnce(null);
+      await expect(service.buyItem(kidId, familyId, itemId)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('should throw NotFoundException if item not found', async () => {
+      mockPrisma.user.findFirst.mockResolvedValueOnce(mockKid);
+      mockPrisma.shopItem.findFirst.mockResolvedValueOnce(null);
+      await expect(service.buyItem(kidId, familyId, itemId)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('should throw BadRequestException if kid level is too low', async () => {
+      mockPrisma.user.findFirst.mockResolvedValueOnce(mockKid);
+      mockPrisma.shopItem.findFirst.mockResolvedValueOnce({
+        ...mockItem,
+        unlockLevel: 3,
+      });
+      await expect(service.buyItem(kidId, familyId, itemId)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('should throw BadRequestException if kid does not have enough stars', async () => {
+      mockPrisma.user.findFirst.mockResolvedValueOnce({
+        ...mockKid,
+        starBalance: 10,
+      });
+      mockPrisma.shopItem.findFirst.mockResolvedValueOnce(mockItem);
+      await expect(service.buyItem(kidId, familyId, itemId)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('HAPPY PATH: should successfully deduct stars and add item to inventory', async () => {
+      mockPrisma.user.findFirst.mockResolvedValueOnce(mockKid);
+      mockPrisma.shopItem.findFirst.mockResolvedValueOnce(mockItem);
+
+      const mockUpdatedKid = { ...mockKid, starBalance: 50 };
+      mockPrisma.user.update.mockResolvedValueOnce(mockUpdatedKid);
+
+      const mockInventory = { id: 'inv-1', userId: kidId, itemId };
+      mockPrisma.inventory.create.mockResolvedValueOnce(mockInventory);
+
+      const result = await service.buyItem(kidId, familyId, itemId);
+
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: kidId },
+        data: { starBalance: { decrement: 50 } },
+      });
+
+      expect(prisma.inventory.create).toHaveBeenCalledWith({
+        data: { userId: kidId, itemId },
+      });
+
+      expect(prisma.transaction.create).toHaveBeenCalledWith({
+        data: {
+          familyId,
+          userId: kidId,
+          type: TransactionType.SPEND,
+          amount: 50,
+          description: `Bought item: Magic Hat`,
+          referenceId: itemId,
+        },
+      });
+
+      expect(result).toEqual(mockInventory);
+    });
+  });
+});
