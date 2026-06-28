@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/unbound-method, @typescript-eslint/no-unused-vars, @typescript-eslint/require-await */
 import { Test, TestingModule } from '@nestjs/testing';
 import { ChoreService } from './chore.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
