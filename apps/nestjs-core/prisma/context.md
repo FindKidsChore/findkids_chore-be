@@ -23,6 +23,9 @@ Thư mục này chứa cấu trúc cơ sở dữ liệu (Database Schema) cốt 
 - `ShopItem` & `Inventory`: Cửa hàng các vật phẩm có thể đổi bằng Sao. Bé mua thành công thì ghi vào `Inventory`.
 - `Achievement`: Bảng ghi nhận huy hiệu/thành tích của bé (Ví dụ: Chăm chỉ 7 ngày liên tục).
 
+### D. Analytics & AI Insights
+- `Insight`: Lưu trữ lịch sử nhận xét tự động từ AI (khen ngợi, cảnh báo, gợi ý) đối với thái độ làm việc nhà của trẻ (`User`). Bảng này liên kết với `familyId` và `childId`.
+
 ## 4. Những lưu ý kỹ thuật (Gotchas/Security)
 1. **Lệnh Migration**: 
    - Không được dùng `prisma migrate dev` nếu có cảnh báo dữ liệu (trên môi trường non-interactive).
@@ -35,5 +38,4 @@ Thư mục này chứa cấu trúc cơ sở dữ liệu (Database Schema) cốt 
 
 ## 5. Tình trạng (TODOs)
 - Cần lập lịch Cronjob tự động để xử lý thuộc tính `repeatSchedule` (JSON) sinh ra AssignedChore tự động mỗi ngày.
-- Bảng `Transaction` cần được làm thêm tính năng thống kê (Analytics) theo tuần/tháng.
 - Hệ thống Mua vật phẩm thật (`REAL_REWARD`) cần lưu vết trạng thái nhận thưởng (Chờ Bố Mẹ duyệt trao quà).

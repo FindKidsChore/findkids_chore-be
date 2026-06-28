@@ -13,8 +13,17 @@ export interface AnalyzeImageResponse {
   message: string;
 }
 
+export interface GenerateInsightsRequest {
+  data: string;
+}
+
+export interface GenerateInsightsResponse {
+  insightsJson: string;
+}
+
 interface AiGrpcService {
   analyzeImage(data: AnalyzeImageRequest): Observable<AnalyzeImageResponse>;
+  generateInsights(data: GenerateInsightsRequest): Observable<GenerateInsightsResponse>;
 }
 
 @Injectable()
@@ -49,6 +58,27 @@ export class AiService implements OnModuleInit {
         confidence: 0,
         message: 'AI Service is unavailable. Needs manual review.',
       };
+    }
+  }
+
+  async generateDashboardInsights(promptData: string): Promise<string> {
+    try {
+      this.logger.log(`Sending dashboard data to AI for insights generation`);
+      const result = await lastValueFrom(
+        this.aiGrpcService.generateInsights({ data: promptData }),
+      );
+      this.logger.log(`AI Insights generated successfully`);
+      return result.insightsJson;
+    } catch (error) {
+      this.logger.error(`Failed to generate insights via gRPC: ${error.message}`);
+      // Fallback mocked response
+      return JSON.stringify([
+        {
+          childId: "mock",
+          type: "SUGGESTION",
+          message: "AI Service is unavailable. This is a fallback insight.",
+        }
+      ]);
     }
   }
 }
