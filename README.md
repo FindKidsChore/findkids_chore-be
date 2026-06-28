@@ -13,8 +13,34 @@ Dự án áp dụng mô hình **Polyglot Persistence** (Chia để trị cơ s�
 
 2. **`fastapi-ai` (Python)**:
    - Microservice chuyên biệt xử lý các tác vụ AI / Machine Learning.
-   - Đảm nhiệm xử lý: Phân tích hình ảnh (YOLO), Nhận diện công việc nhà và Xử lý ngôn ngữ tự nhiên (NLP).
+   - Phân tích hình ảnh (YOLO), Nhận diện công việc nhà và Xử lý ngôn ngữ tự nhiên (NLP).
    - Cơ sở dữ liệu: Dùng chung **MongoDB** với Core (lưu trữ Dữ liệu phi cấu trúc, Logs, AI Results, Tin nhắn Chat, Feeds).
+
+```mermaid
+graph TD
+    Client([Client App: Mobile/Web]) -->|REST API / WebSockets| NestJS
+
+    subgraph Microservices
+        NestJS[NestJS Core API<br/>Auth, Ledger, Logic]
+        FastAPI[FastAPI AI Engine<br/>YOLOv8 Vision]
+        Worker[BullMQ Worker<br/>Background Jobs]
+    end
+
+    NestJS <-->|gRPC Protocol<br/>High Speed Binary| FastAPI
+    NestJS -->|Job Enqueue| Redis[(Redis Queue)]
+    Redis -->|Process Job| Worker
+
+    subgraph Persistence Layer
+        NestJS --> Postgres[(PostgreSQL<br/>Relational Data)]
+        NestJS --> Mongo[(MongoDB<br/>Unstructured Data)]
+        FastAPI --> Mongo
+    end
+
+    subgraph External Services
+        Worker -->|Push Notification| FCM[Firebase Cloud Messaging]
+        Worker -->|Email OTP| Resend[Resend API]
+    end
+```
 
 ## 🚀 Tính năng nổi bật đã triển khai
 
