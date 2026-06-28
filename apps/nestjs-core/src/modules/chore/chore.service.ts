@@ -3,7 +3,13 @@ import {
   NotFoundException,
   UnauthorizedException,
   BadRequestException,
+  Inject,
+  OnModuleInit,
+  Logger,
 } from '@nestjs/common';
+import type { ClientGrpc } from '@nestjs/microservices';
+import { firstValueFrom } from 'rxjs';
+import { AiService } from './interfaces/ai-service.interface';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import {
   CreateChoreDto,
@@ -13,14 +19,32 @@ import {
 import { ChoreStatus, TransactionType, Role } from '@prisma/client';
 
 @Injectable()
-export class ChoreService {
-  constructor(private prisma: PrismaService) {}
+export class ChoreService implements OnModuleInit {
+  private aiService: AiService;
+  private readonly logger = new Logger(ChoreService.name);
 
+  constructor(
+    private prisma: PrismaService,
+    @Inject('AI_PACKAGE') private client: ClientGrpc,
+  ) {}
+
+  onModuleInit() {
+    // Khởi tạo gRPC Client kết nối tới service fastapi-ai
+    this.aiService = this.client.getService<AiService>('AiService');
+  }
+
+  /**
+   * Phụ huynh tạo mới một công việc nhà (Chore) và giao cho Trẻ.
+   * @param parentId ID của phụ huynh tạo chore.
+   * @param familyId ID của gia đình.
+   * @param dto Thông tin chore (tiêu đề, phần thưởng, hạn chót, cấu hình AI...).
+   */
   async createChore(parentId: string, familyId: string, dto: CreateChoreDto) {
     const parent = await this.prisma.user.findFirst({
       where: { id: parentId, familyId, role: Role.PARENT },
     });
-    if (!parent) throw new UnauthorizedException('Only parents can create chores');
+    if (!parent)
+      throw new UnauthorizedException('Only parents can create chores');
 
     const kid = await this.prisma.user.findFirst({
       where: { id: dto.kidId, familyId, role: Role.KID },
@@ -44,15 +68,20 @@ export class ChoreService {
     });
   }
 
+  /**
+   * Lấy danh sách việc nhà của toàn bộ gia đình trong một ngày cụ thể.
+   * @param familyId ID của gia đình.
+   * @param date Ngày lọc dữ liệu (tùy chọn).
+   */
   async getFamilyChores(familyId: string, date?: string) {
-    let whereClause: any = { familyId };
-    
+    const whereClause: any = { familyId };
+
     if (date) {
       const startOfDay = new Date(date);
       startOfDay.setHours(0, 0, 0, 0);
       const endOfDay = new Date(date);
       endOfDay.setHours(23, 59, 59, 999);
-      
+
       whereClause.dueDate = {
         gte: startOfDay,
         lte: endOfDay,
@@ -68,6 +97,11 @@ export class ChoreService {
     });
   }
 
+  /**
+   * Lấy danh sách toàn bộ việc nhà của một trẻ cụ thể.
+   * @param familyId ID của gia đình.
+   * @param kidId ID của trẻ.
+   */
   async getKidChores(familyId: string, kidId: string) {
     return this.prisma.assignedChore.findMany({
       where: { familyId, kidId },
@@ -75,6 +109,12 @@ export class ChoreService {
     });
   }
 
+  /**
+   * Hàm cốt lõi thực thi Database Transaction khi một việc nhà được Duyệt (Approved).
+   * Đảm bảo tính toàn vẹn (ACID): Cập nhật trạng thái Chore, Cộng sao thưởng cho bé, và Ghi log giao dịch.
+   * Nếu 1 trong 3 bước lỗi, toàn bộ thao tác sẽ bị Rollback.
+   * @param chore Đối tượng Chore đã được tìm thấy trong DB.
+   */
   private async executeApproveChoreTransaction(chore: any) {
     return this.prisma.$transaction(async (tx) => {
       // 1. Cập nhật status
@@ -108,7 +148,20 @@ export class ChoreService {
     });
   }
 
-  async submitChore(kidId: string, familyId: string, choreId: string, dto: SubmitChoreDto) {
+  /**
+   * Trẻ em báo cáo hoàn thành việc nhà (Kèm ảnh minh chứng nếu có yêu cầu).
+   * Luồng đặc biệt: Nếu chore có cờ aiReview = true, hệ thống gọi gRPC sang FastAPI để chấm điểm AI tự động.
+   * @param kidId ID của trẻ báo cáo.
+   * @param familyId ID của gia đình.
+   * @param choreId ID của việc nhà.
+   * @param dto Chứa đường dẫn ảnh minh chứng (proofImageUrl).
+   */
+  async submitChore(
+    kidId: string,
+    familyId: string,
+    choreId: string,
+    dto: SubmitChoreDto,
+  ) {
     const chore = await this.prisma.assignedChore.findFirst({
       where: { id: choreId, familyId, kidId },
     });
@@ -122,10 +175,42 @@ export class ChoreService {
       if (!dto.proofImageUrl) {
         throw new BadRequestException('Proof image is required for this chore');
       }
-      
+
       if (chore.aiReview) {
-        // TODO: Gắn luồng AI Review (Gọi AI Service) ở đây sau này
-        // Tạm thời nếu aiReview bật nhưng chưa có AI thì chuyển chờ phụ huynh duyệt
+        try {
+          // 1. Gửi request gRPC đồng bộ đến fastapi-ai để phân tích ảnh
+          const response = await firstValueFrom(
+            this.aiService.analyzeChoreImage({
+              image_url: dto.proofImageUrl,
+              chore_type: chore.title,
+            }),
+          );
+
+          if (response.success) {
+            // 2a. AI đánh giá đạt: Cập nhật ảnh chứng minh trước khi duyệt
+            await this.prisma.assignedChore.update({
+              where: { id: choreId },
+              data: { proofImageUrl: dto.proofImageUrl },
+            });
+            // Tự động gọi Transaction để duyệt và cộng sao cho bé
+            return this.executeApproveChoreTransaction(chore);
+          } else {
+            // 2b. AI đánh giá KHÔNG đạt: Chuyển trạng thái REJECTED và ghi lại feedback từ AI
+            return this.prisma.assignedChore.update({
+              where: { id: choreId },
+              data: {
+                status: ChoreStatus.REJECTED,
+                parentFeedback:
+                  response.feedback || 'AI đã từ chối ảnh của bạn',
+                proofImageUrl: dto.proofImageUrl,
+              },
+            });
+          }
+        } catch (error) {
+          this.logger.error('Failed to call AI Service', error);
+          // 3. Cơ chế Fallback: Nếu AI Service sập hoặc timeout, tự động bỏ qua và chuyển xuống
+          // trạng thái chờ Phụ huynh duyệt thủ công (tránh làm chết API)
+        }
       }
 
       return this.prisma.assignedChore.update({
@@ -141,7 +226,20 @@ export class ChoreService {
     return this.executeApproveChoreTransaction(chore);
   }
 
-  async reviewChore(parentId: string, familyId: string, choreId: string, dto: ReviewChoreDto) {
+  /**
+   * Phụ huynh duyệt thủ công việc nhà (Approved / Rejected) trong trường hợp không cấu hình AI,
+   * hoặc AI bị lỗi trả về fallback chờ duyệt.
+   * @param parentId ID của phụ huynh duyệt.
+   * @param familyId ID của gia đình.
+   * @param choreId ID của việc nhà cần duyệt.
+   * @param dto Quyết định duyệt và lời phê (nếu từ chối).
+   */
+  async reviewChore(
+    parentId: string,
+    familyId: string,
+    choreId: string,
+    dto: ReviewChoreDto,
+  ) {
     const chore = await this.prisma.assignedChore.findFirst({
       where: { id: choreId, familyId, parentId },
     });
@@ -164,11 +262,18 @@ export class ChoreService {
     }
   }
 
+  /**
+   * Phụ huynh xóa bỏ một công việc nhà.
+   * @param parentId ID của phụ huynh.
+   * @param familyId ID của gia đình.
+   * @param choreId ID của việc nhà cần xóa.
+   */
   async deleteChore(parentId: string, familyId: string, choreId: string) {
     const parent = await this.prisma.user.findFirst({
       where: { id: parentId, familyId, role: Role.PARENT },
     });
-    if (!parent) throw new UnauthorizedException('Only parents can delete chores');
+    if (!parent)
+      throw new UnauthorizedException('Only parents can delete chores');
 
     const chore = await this.prisma.assignedChore.findFirst({
       where: { id: choreId, familyId },

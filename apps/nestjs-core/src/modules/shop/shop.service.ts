@@ -12,6 +12,11 @@ import { Role, TransactionType } from '@prisma/client';
 export class ShopService {
   constructor(private prisma: PrismaService) {}
 
+  /**
+   * Lấy danh sách các vật phẩm trong Shop.
+   * Bao gồm các vật phẩm hệ thống mặc định (familyId = null) và các vật phẩm custom do phụ huynh tạo.
+   * @param familyId ID của gia đình.
+   */
   async getShopItems(familyId: string) {
     return this.prisma.shopItem.findMany({
       where: {
@@ -21,6 +26,12 @@ export class ShopService {
     });
   }
 
+  /**
+   * Phụ huynh tự tạo phần thưởng thực tế (Real Reward) cho bé (Ví dụ: Mua đồ chơi, Đi xem phim).
+   * @param parentId ID của phụ huynh.
+   * @param familyId ID của gia đình.
+   * @param dto Thông tin phần thưởng (Tên, Giá, Ảnh).
+   */
   async createCustomReward(
     parentId: string,
     familyId: string,
@@ -45,6 +56,14 @@ export class ShopService {
     });
   }
 
+  /**
+   * Bé mua vật phẩm bằng Sao (Stars).
+   * Yêu cầu Transaction ACID để: Trừ sao -> Thêm vào túi đồ (Inventory) -> Ghi log (Spend).
+   * Ngăn chặn tình trạng số dư âm hoặc race condition (mua 2 lần).
+   * @param kidId ID của trẻ.
+   * @param familyId ID của gia đình.
+   * @param itemId ID vật phẩm.
+   */
   async buyItem(kidId: string, familyId: string, itemId: string) {
     const kid = await this.prisma.user.findFirst({
       where: { id: kidId, familyId, role: Role.KID },
@@ -109,6 +128,10 @@ export class ShopService {
     });
   }
 
+  /**
+   * Lấy danh sách các vật phẩm đang sở hữu trong túi đồ (Inventory).
+   * @param userId ID của người dùng.
+   */
   async getInventory(userId: string) {
     return this.prisma.inventory.findMany({
       where: { userId },
@@ -119,6 +142,13 @@ export class ShopService {
     });
   }
 
+  /**
+   * Trẻ trang bị hoặc tháo vật phẩm kỹ thuật số (như quần áo Avatar).
+   * Lưu ý: Hiện tại chưa có thuật toán Mutually Exclusive, sẽ được cải tiến sau.
+   * @param kidId ID của trẻ.
+   * @param inventoryId ID của bản ghi inventory.
+   * @param dto Cờ isEquipped.
+   */
   async equipItem(kidId: string, inventoryId: string, dto: EquipItemDto) {
     const inv = await this.prisma.inventory.findFirst({
       where: { id: inventoryId, userId: kidId },
@@ -136,6 +166,13 @@ export class ShopService {
     });
   }
 
+  /**
+   * Phụ huynh đánh dấu đã trao phần thưởng thực tế cho con (Consume Reward).
+   * Chỉ áp dụng với loại REAL_REWARD.
+   * @param parentId ID của phụ huynh.
+   * @param familyId ID của gia đình.
+   * @param inventoryId ID của bản ghi inventory cần tiêu thụ.
+   */
   async consumeReward(parentId: string, familyId: string, inventoryId: string) {
     const parent = await this.prisma.user.findFirst({
       where: { id: parentId, familyId, role: Role.PARENT },

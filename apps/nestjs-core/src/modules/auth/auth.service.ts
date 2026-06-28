@@ -29,6 +29,12 @@ export class AuthService {
     this.googleClient = new OAuth2Client(clientId);
   }
 
+  /**
+   * Xác thực token đăng nhập từ Google/Apple.
+   * Cung cấp cơ chế Mock Login cho môi trường DEV nếu token bắt đầu bằng "test-token".
+   * @param token ID Token nhận từ Google.
+   * @returns Thông tin user trích xuất từ Google payload (email, name, avatar).
+   */
   async verifyGoogleToken(
     token: string,
   ): Promise<{ email: string; name: string; avatarUrl?: string }> {
@@ -48,13 +54,21 @@ export class AuthService {
       };
     } catch {
       // FOR DEV MODE: if token starts with "test-token", allow mock login with isolated email
-      if (token.startsWith('test-token') && process.env.NODE_ENV !== 'production') {
+      if (
+        token.startsWith('test-token') &&
+        process.env.NODE_ENV !== 'production'
+      ) {
         return { email: `${token}@example.com`, name: 'Test Parent' };
       }
       throw new UnauthorizedException('Google authentication failed');
     }
   }
 
+  /**
+   * Sinh bộ JWT Tokens (Access/Refresh) cho User.
+   * Payload đính kèm Role và FamilyId để xác thực cấp quyền ở Guards.
+   * @param user Đối tượng chứa id, role, familyId.
+   */
   generateToken(user: { id: string; role: Role; familyId: string }) {
     const payload = { sub: user.id, role: user.role, familyId: user.familyId };
     return {
@@ -63,10 +77,18 @@ export class AuthService {
     };
   }
 
+  /**
+   * Sinh mã ngẫu nhiên 6 chữ số dùng làm Invite Code (Mã mời).
+   */
   generateRandomCode(): string {
     return Math.floor(100000 + Math.random() * 900000).toString();
   }
 
+  /**
+   * Xử lý luồng đăng nhập Social Login (Google) cho Phụ huynh.
+   * Tự động tạo Family và User nếu là lần đăng nhập đầu tiên (Onboarding).
+   * @param dto Dữ liệu đăng nhập chứa provider và token.
+   */
   async socialLogin(dto: SocialLoginDto) {
     if (dto.provider !== 'GOOGLE') {
       throw new BadRequestException('Only Google login is supported for now');
@@ -127,6 +149,13 @@ export class AuthService {
     };
   }
 
+  /**
+   * Phụ huynh tạo mã mời (Invite Code) để kết nối thiết bị cho con (Trẻ em).
+   * Sinh ra mã 6 số có thời hạn 24 giờ và khởi tạo sẵn profile cho bé.
+   * @param parentId ID của phụ huynh.
+   * @param familyId ID gia đình.
+   * @param childName Tên của trẻ em cần tạo.
+   */
   async createInviteCodeForKid(
     parentId: string,
     familyId: string,
@@ -198,10 +227,17 @@ export class AuthService {
     };
   }
 
+  /**
+   * Xử lý luồng đăng nhập (Join) dành riêng cho Trẻ em bằng mã Invite Code.
+   * Bé không cần email/password, chỉ cần nhập đúng mã 6 số để nhận JWT Token.
+   * @param dto Chứa inviteCode 6 số và deviceToken (nếu có).
+   */
   async kidJoin(dto: KidJoinDto) {
     const family = await this.prisma.family.findUnique({
       where: { inviteCode: dto.inviteCode },
-      include: { users: { where: { role: Role.KID }, orderBy: { createdAt: 'asc' } } },
+      include: {
+        users: { where: { role: Role.KID }, orderBy: { createdAt: 'asc' } },
+      },
     });
 
     if (
@@ -289,6 +325,11 @@ export class AuthService {
     return { success: true };
   }
 
+  /**
+   * Lấy thông tin cá nhân của người dùng hiện tại (My Profile).
+   * Dùng chung với cơ chế Sliding Session (Gia hạn token ngầm mỗi khi mở app).
+   * @param userId ID của người dùng (từ JWT).
+   */
   async getMe(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
