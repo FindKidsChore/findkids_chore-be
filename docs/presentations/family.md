@@ -15,6 +15,30 @@
    - Parent có quyền cập nhật Avatar, Tên của bé hoặc xóa tài khoản của bé khỏi Family.
    - Thao tác xóa sử dụng `onDelete: Cascade` từ bảng `User`, đảm bảo xóa sạch dữ liệu liên quan (chores, transactions) mà không để lại rác dữ liệu (orphan records).
 
+```mermaid
+sequenceDiagram
+    participant P as Parent (Client)
+    participant K as Kid (Client)
+    participant F as FamilyController & Service
+    participant DB as PostgreSQL
+
+    %% Xem thông tin Family
+    K->>F: GET /family (kèm Token)
+    F->>F: Trích xuất familyId từ Token Payload
+    F->>DB: Query Family kèm theo toàn bộ User (Parent & Kids)
+    DB-->>F: Trả về danh sách thành viên
+    F-->>K: 200 OK (Danh sách thành viên)
+
+    %% Xóa/Sửa thành viên
+    P->>F: DELETE /family/members/:childId
+    F->>F: RoleGuard kiểm tra (Require: PARENT)
+    F->>DB: Xóa User (childId)
+    Note over DB: Database Trigger: CASCADE DELETE
+    DB->>DB: Xóa tự động toàn bộ Chore & Transaction của childId
+    DB-->>F: Xóa thành công
+    F-->>P: 200 OK
+```
+
 ## Phần 3: Kịch bản Thuyết trình trước Hội đồng (Presentation Pitch)
 
 **Kính thưa Hội đồng,**

@@ -19,6 +19,37 @@
    - `PUT /shop/inventory/:id/equip`: Bé mặc trang phục lên Avatar (Đổi `isEquipped = true`, đồng thời cởi bỏ đồ cũ cùng loại).
    - `PUT /shop/inventory/:id/consume`: Phụ huynh xác nhận bé đã sử dụng phần thưởng ngoài đời thực (Đổi `isConsumed = true`).
 
+```mermaid
+sequenceDiagram
+    participant P as Parent
+    participant K as Kid
+    participant S as ShopController & Service
+    participant DB as PostgreSQL
+
+    %% Parent tạo item
+    P->>S: POST /shop (Tạo REAL_REWARD)
+    S->>DB: Lưu ShopItem mới
+
+    %% Kid mua item
+    K->>S: POST /shop/:itemId/buy
+    S->>DB: Kiểm tra số dư (starBalance) và Cấp độ
+    alt Đủ điều kiện
+        S->>DB: Bắt đầu Transaction (All-or-Nothing)
+        DB->>DB: Trừ starBalance
+        DB->>DB: Thêm item vào bảng Inventory
+        DB->>DB: Ghi log bảng Transaction (SPEND)
+        DB-->>S: Commit Transaction thành công
+        S-->>K: 200 OK (Mua thành công)
+    else Không đủ điều kiện
+        S-->>K: 400 Bad Request (Không đủ sao/cấp)
+    end
+
+    %% Mặc trang bị (Mutually Exclusive)
+    K->>S: PUT /shop/inventory/:id/equip
+    S->>DB: Tìm đồ cũ đang mặc cùng loại và set isEquipped = false
+    S->>DB: Set đồ mới isEquipped = true
+```
+
 ## Phần 3: Kịch bản Thuyết trình trước Hội đồng (Presentation Pitch)
 
 **Kính thưa Hội đồng,**

@@ -20,6 +20,33 @@
    - Bất kể là AI duyệt hay Parent duyệt, một khi trạng thái là `APPROVED`, hệ thống sẽ kích hoạt một **Database Transaction** (`Prisma $transaction`).
    - Transaction này sẽ cập nhật `ChoreStatus`, cộng số lượng `starsReward` vào `starBalance` của bảng `User`, và ghi nhật ký vào bảng `Transaction` (type `EARN`).
 
+```mermaid
+sequenceDiagram
+    participant P as Parent
+    participant K as Kid
+    participant C as ChoreController & Service
+    participant AI as FastAPI (gRPC)
+    participant DB as PostgreSQL
+
+    P->>C: POST /chores (Giao việc)
+    C->>DB: Tạo Chore (PENDING)
+    
+    K->>C: PUT /chores/:id/submit
+    alt AI Review = true
+        C->>AI: Gửi ảnh qua gRPC
+        AI-->>C: Kết quả phân tích (Pass/Fail)
+        alt Pass
+            C->>DB: Transaction: APPROVED + Cộng sao + Ghi Log
+        else Fail
+            C->>DB: Đổi status = REJECTED
+        end
+    else AI Review = false
+        C->>DB: Đổi status = WAITING_APPROVAL
+        P->>C: PUT /chores/:id/review (Approve)
+        C->>DB: Transaction: APPROVED + Cộng sao + Ghi Log
+    end
+```
+
 ## Phần 3: Kịch bản Thuyết trình trước Hội đồng (Presentation Pitch)
 
 **Kính thưa Hội đồng,**
