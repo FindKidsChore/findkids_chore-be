@@ -2,19 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 
-export interface SendEmailPayload {
-  to: string;
-  subject: string;
-  text?: string;
-  html?: string;
-}
-
-export interface SendPushPayload {
-  userId: string;
-  title: string;
-  body: string;
-  data?: Record<string, string>;
-}
+import { SendEmailPayload, SendPushPayload } from '@findkids/ts-types';
 
 @Injectable()
 export class NotificationService {

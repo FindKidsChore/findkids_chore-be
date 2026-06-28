@@ -3,7 +3,7 @@ import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { EmailService } from './email.service';
 import { PushService } from './push.service';
-import { SendEmailPayload, SendPushPayload } from './notification.service';
+import { SendEmailPayload, SendPushPayload } from '@findkids/ts-types';
 
 @Processor('notifications')
 export class NotificationProcessor extends WorkerHost {

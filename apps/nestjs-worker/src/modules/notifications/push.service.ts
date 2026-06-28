@@ -2,7 +2,7 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { initializeApp, cert } from 'firebase-admin/app';
 import { getMessaging, MulticastMessage } from 'firebase-admin/messaging';
-import { SendPushPayload } from './notification.service';
+import { SendPushPayload } from '@findkids/ts-types';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 
 @Injectable()

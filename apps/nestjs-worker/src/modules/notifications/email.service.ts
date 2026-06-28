@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Resend } from 'resend';
-import { SendEmailPayload } from './notification.service';
+import { SendEmailPayload } from '@findkids/ts-types';
 
 @Injectable()
 export class EmailService {
