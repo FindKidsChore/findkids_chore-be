@@ -7,8 +7,17 @@ export class LedgerService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Internal method to award stars safely.
-   * Can be passed an interactive transaction client.
+   * CỘNG SAO (Internal Service Method)
+   * Hàm này được thiết kế để chạy an toàn bên trong hoặc bên ngoài một Prisma Transaction.
+   * Chức năng: Cộng số dư sao (`starBalance`) và tổng sao tích luỹ (`totalStarsEarned`) cho User, đồng thời ghi log vào bảng `Transaction`.
+   * 
+   * @param tx Prisma Client (hoặc Transaction Client nếu đang nằm trong 1 phiên transaction lớn hơn)
+   * @param familyId ID của Gia đình
+   * @param userId ID của Bé nhận sao
+   * @param amount Số lượng sao cần cộng
+   * @param description Mô tả lý do nhận sao (VD: "Làm xong việc nhà")
+   * @param referenceId ID tham chiếu (VD: ID của Chore) để truy vết
+   * @param type Loại giao dịch (Mặc định: 'EARN')
    */
   async awardStars(
     tx: Prisma.TransactionClient | PrismaService,
@@ -44,8 +53,18 @@ export class LedgerService {
   }
 
   /**
-   * Internal method to spend or penalize stars safely.
-   * Can be passed an interactive transaction client.
+   * TRỪ SAO (Internal Service Method)
+   * Hàm này được thiết kế để chạy an toàn bên trong hoặc bên ngoài một Prisma Transaction.
+   * Chức năng: Kiểm tra số dư, nếu đủ sẽ trừ số dư sao (`starBalance`) của User và ghi log vào bảng `Transaction` với amount âm.
+   * 
+   * @param tx Prisma Client (hoặc Transaction Client)
+   * @param familyId ID của Gia đình
+   * @param userId ID của Bé bị trừ sao
+   * @param amount Số lượng sao cần trừ
+   * @param description Mô tả lý do (VD: "Đổi quà xem phim", "Bị phạt")
+   * @param referenceId ID tham chiếu (VD: ID của ShopItem)
+   * @param type Loại giao dịch (Mặc định: 'SPEND')
+   * @throws BadRequestException nếu số lượng <= 0 hoặc số dư không đủ.
    */
   async spendStars(
     tx: Prisma.TransactionClient | PrismaService,
@@ -87,7 +106,9 @@ export class LedgerService {
   }
 
   /**
-   * Manually create a transaction by Parent
+   * TẠO GIAO DỊCH THỦ CÔNG (Dành cho Phụ huynh)
+   * Được gọi từ API `POST /ledger/manual-transaction`.
+   * Bọc toàn bộ quá trình xác thực và cộng/trừ trong 1 `$transaction` để đảm bảo ACID.
    */
   async createManualTransaction(
     familyId: string,
@@ -128,7 +149,9 @@ export class LedgerService {
   }
 
   /**
-   * Get transaction history with pagination
+   * XEM LỊCH SỬ GIAO DỊCH (Có phân trang)
+   * Được gọi từ API `GET /ledger/history/:childId`.
+   * Truy vấn song song (Promise.all) danh sách giao dịch và tổng số bản ghi để tối ưu tốc độ.
    */
   async getHistory(
     familyId: string,
