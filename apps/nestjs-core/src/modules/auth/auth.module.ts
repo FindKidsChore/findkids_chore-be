@@ -12,7 +12,6 @@ import { JwtStrategy } from './strategies/jwt.strategy';
       secret: process.env.JWT_SECRET || 'super-secret-key-for-dev',
       signOptions: { expiresIn: '7d' }, // 7 days expiration
     }),
-    PrismaModule,
   ],
   controllers: [AuthController],
   providers: [AuthService, JwtStrategy],

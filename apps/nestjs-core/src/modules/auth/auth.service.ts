@@ -17,23 +17,20 @@ import {
   SendOtpDto,
   VerifyOtpDto,
 } from './dto/auth.dto';
-import { Resend } from 'resend';
+import { NotificationService } from '../notifications/notification.service';
 
 @Injectable()
 export class AuthService {
   private googleClient: OAuth2Client;
-  private resend: Resend;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly notificationService: NotificationService,
   ) {
     const clientId = this.configService.get<string>('GOOGLE_CLIENT_ID');
     this.googleClient = new OAuth2Client(clientId);
-
-    const resendApiKey = this.configService.get<string>('RESEND_API_KEY');
-    this.resend = new Resend(resendApiKey || 're_dummy_key_for_dev');
   }
 
   /**
@@ -379,15 +376,14 @@ export class AuthService {
     });
 
     try {
-      await this.resend.emails.send({
-        from: 'FindKids Chore <onboarding@resend.dev>',
+      await this.notificationService.queueEmail({
         to: dto.email,
-        subject: 'Your OTP Code',
+        subject: 'Your OTP Code - FindKids Chore',
         html: `<p>Your OTP code is: <strong>${otpCode}</strong>. It expires in 15 minutes.</p>`,
       });
-      return { success: true, message: 'OTP sent successfully' };
-    } catch (error) {
-      throw new BadRequestException('Failed to send OTP email');
+      return { success: true, message: 'OTP sent to queue successfully' };
+    } catch {
+      throw new BadRequestException('Failed to queue OTP email');
     }
   }
 
