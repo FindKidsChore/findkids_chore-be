@@ -15,14 +15,13 @@ import { ClientsModule, Transport } from '@nestjs/microservices';
 import { AI_PROTO_PATH, AI_PACKAGE_NAME } from '@findkids/grpc-protos';
 import { ConfigService } from '@nestjs/config';
 
-import { PrismaModule } from './common/prisma/prisma.module';
+import { PrismaModule } from './shared/prisma/prisma.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { FamilyModule } from './modules/family/family.module';
 import { ChoreModule } from './modules/chore/chore.module';
 import { ShopModule } from './modules/shop/shop.module';
 import { LedgerModule } from './modules/ledger/ledger.module';
-import { EventsModule } from './modules/events/events.module';
-import { AiModule } from './modules/ai/ai.module';
+import { SharedModule } from './shared/shared.module';
 import { GamificationModule } from './modules/gamification/gamification.module';
 @Module({
   imports: [
@@ -79,9 +78,8 @@ import { GamificationModule } from './modules/gamification/gamification.module';
     ChoreModule,
     ShopModule,
     LedgerModule,
-    EventsModule,
-    AiModule,
     GamificationModule,
+    SharedModule,
   ],
   controllers: [AppController],
   providers: [AppService],

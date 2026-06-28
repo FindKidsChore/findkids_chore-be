@@ -1,10 +1,9 @@
 import { Module } from '@nestjs/common';
 import { ShopController } from './shop.controller';
 import { ShopService } from './shop.service';
-import { PrismaModule } from '../../common/prisma/prisma.module';
 
 @Module({
-  imports: [PrismaModule],
+  imports: [],
   controllers: [ShopController],
   providers: [ShopService],
   exports: [ShopService],

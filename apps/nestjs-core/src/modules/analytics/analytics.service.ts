@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { PrismaService } from '../../common/prisma/prisma.service';
+import { PrismaService } from '../../shared/prisma/prisma.service';
 import { AiService } from '../ai/ai.service';
 import { Timeframe } from '@findkids/ts-types';
 import { ChoreStatus, TransactionType } from '@prisma/client';

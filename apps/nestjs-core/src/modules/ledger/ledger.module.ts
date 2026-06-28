@@ -1,10 +1,9 @@
 import { Module } from '@nestjs/common';
 import { LedgerController } from './ledger.controller';
 import { LedgerService } from './ledger.service';
-import { PrismaModule } from '../../common/prisma/prisma.module';
 
 @Module({
-  imports: [PrismaModule],
+  imports: [],
   controllers: [LedgerController],
   providers: [LedgerService],
   exports: [LedgerService],

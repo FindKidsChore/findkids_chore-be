@@ -4,7 +4,7 @@ import {
   BadRequestException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { PrismaService } from '../../common/prisma/prisma.service';
+import { PrismaService } from '../../shared/prisma/prisma.service';
 import { CreateShopItemDto, EquipItemDto } from './dto/shop.dto';
 import { Role, TransactionType } from '@prisma/client';
 

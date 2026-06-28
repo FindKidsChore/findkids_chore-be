@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { GamificationService, TITLES_ROADMAP } from './gamification.service';
-import { PrismaService } from '../../common/prisma/prisma.service';
+import { PrismaService } from '../../shared/prisma/prisma.service';
 import { EventsGateway } from '../events/events.gateway';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Role } from '@prisma/client';

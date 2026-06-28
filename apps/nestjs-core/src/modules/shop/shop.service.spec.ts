@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ShopService } from './shop.service';
-import { PrismaService } from '../../common/prisma/prisma.service';
+import { PrismaService } from '../../shared/prisma/prisma.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Role, TransactionType, ItemType } from '@prisma/client';
 

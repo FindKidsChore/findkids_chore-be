@@ -3,7 +3,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { PrismaService } from '../../common/prisma/prisma.service';
+import { PrismaService } from '../../shared/prisma/prisma.service';
 import { UpdateKidProfileDto } from './dto/family.dto';
 import { Role } from '@prisma/client';
 

@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { FamilyService } from './family.service';
-import { PrismaService } from '../../common/prisma/prisma.service';
+import { PrismaService } from '../../shared/prisma/prisma.service';
 import { UnauthorizedException, NotFoundException } from '@nestjs/common';
 import { Role } from '@prisma/client';
 

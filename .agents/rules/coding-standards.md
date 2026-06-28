@@ -23,3 +23,13 @@
 - Chỉ viết Comment để giải thích **"TẠI SAO"** lại viết đoạn code như vậy (ví dụ: các Workaround, logic thuật toán phức tạp, hoặc các Business Rule đặc biệt).
 - **Không** comment những thứ hiển nhiên (VD: `// Lấy user bằng id` ngay trên hàm `getUserById()`).
 - Bắt buộc dùng comment mô tả (`/** ... */`) (JSDoc/TSDoc) cho các hàm Public, Interface, hoặc các Schema dùng chung.
+
+## 4. Kiến Trúc Modular (NestJS Modular Design)
+
+- **Feature Modules (`src/modules/*`)**: Mỗi tính năng nghiệp vụ (Chore, Gamification, Analytics...) phải nằm trong một module độc lập. 
+  - Các Feature Modules **TUYỆT ĐỐI KHÔNG** được import chéo (cross-import) lẫn nhau.
+  - Không được import trực tiếp các module tiện ích chung (như `PrismaModule`, `AiModule`) vào mảng `imports: []` của Feature Module.
+  - Đảm bảo tính "Loose Coupling": Việc xóa hay thay đổi một Feature Module bất kỳ không được làm sập (crash) các module tính năng khác.
+- **Shared Module (`src/shared/shared.module.ts`)**: Trạm phân phối DUY NHẤT cho các tài nguyên dùng chung.
+  - Những thành phần được dùng lại từ **2 lần trở lên** (Ví dụ: Prisma Database, hàm Utilities, kết nối AI gRPC, Socket.io Events) **BẮT BUỘC** phải được import và export thông qua `SharedModule`.
+  - `SharedModule` phải sử dụng decorator `@Global()` để hệ thống tự động tiêm (inject) các Service dùng chung này xuống toàn bộ dự án mà không bắt các module con phải import lại.

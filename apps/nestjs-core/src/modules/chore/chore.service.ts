@@ -6,7 +6,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { AiService } from '../ai/ai.service';
-import { PrismaService } from '../../common/prisma/prisma.service';
+import { PrismaService } from '../../shared/prisma/prisma.service';
 import { EventsGateway } from '../events/events.gateway';
 import {
   CreateChoreDto,
