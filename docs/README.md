@@ -10,6 +10,7 @@ Dưới đây là bản đồ hướng dẫn sử dụng các thư mục trong `
 
 ### 1. Dành cho Nghiên cứu & Khóa luận
 - **[`/diagrams`](./diagrams/) (Sơ đồ Học thuật):** Kho chứa mã nguồn PlantUML (`.puml`) chuyên biệt để vẽ các sơ đồ hệ thống (Use Case, Class, Activity, ERD) với chất lượng cao nhất, chuẩn bị sẵn sàng để copy ảnh dán vào tài liệu Word/PDF Khóa luận.
+- **[`/code-flows`](./code-flows/) (Luồng Mã nguồn):** Kho lưu trữ các tài liệu "hỏi - đáp" hướng dẫn truy vết luồng chạy của code (Traceability). Vô cùng hữu ích để sinh viên ôn tập và bảo vệ Khóa luận trước những câu hỏi truy vấn mã nguồn từ Hội đồng.
 - **[`/algorithms-and-mechanisms`](./algorithms-and-mechanisms/) (Thuật toán & Cơ chế):** Nơi giải thích *TẠI SAO* chúng ta lại code như vậy. Phân tích sâu về các giải thuật chống Double-Spending, cơ chế State Lifecycle, Cronjob Just-in-time, và cấu trúc ACID Transaction. Dùng làm tư liệu cho chương *Phân tích & Thiết kế Giải pháp*.
 - **[`/concepts`](./concepts/) (Cơ sở Lý thuyết):** Nơi giải thích *NÓ LÀ GÌ*. Các bài viết về lý thuyết công nghệ lõi như gRPC, BullMQ, Firebase FCM, YOLOv8. Dùng làm tư liệu cho chương *Cơ sở Lý thuyết*.
 - **[`/architecture`](./architecture/) (Kiến trúc Hệ thống):** Chứa các bản vẽ kiến trúc cấp cao (High-level Design), C4 Models, chiến lược tối ưu chi phí (Cost Optimization) và kế hoạch bảo mật CSDL.
