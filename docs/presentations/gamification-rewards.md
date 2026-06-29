@@ -15,7 +15,7 @@ Luồng hoạt động khi trẻ em thực hiện "Điểm danh hàng ngày" ho�
 
 ```mermaid
 sequenceDiagram
-    participant MobileApp as App Của Bé
+    actor MobileApp as App Của Bé
     participant Gateway as API Gateway (NestJS)
     participant Gamification as Gamification Service
     participant Shop as Shop Service

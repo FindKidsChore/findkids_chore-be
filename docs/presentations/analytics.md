@@ -26,7 +26,7 @@ sequenceDiagram
     participant Cron as Cronjob (ScheduleModule)
     participant AS as AnalyticsService
     participant DB as Prisma (PostgreSQL)
-    participant AI as AiService (gRPC Client)
+    actor AI as AiService (gRPC Client)
     participant FastAPI as AI Server (Python)
 
     Note over Cron: Kích hoạt lúc 2:00 AM hằng ngày

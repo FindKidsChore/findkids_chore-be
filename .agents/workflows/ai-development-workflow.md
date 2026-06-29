@@ -20,15 +20,21 @@
 - **Kiểm tra Kỹ năng (Skill Checks):** Trước khi bắt tay vào viết code, AI **BẮT BUỘC** phải rà soát qua thư mục `.agents/skills/` (Ví dụ: `swagger-documentation`) để xem dự án có yêu cầu bắt buộc nào về mặt kỹ thuật không. AI phải áp dụng chính xác các thư viện, decorator và kiến trúc đã được quy định trong các file SKILL này.
 - **Quy tắc Comment Code:** Trong quá trình viết code, AI **BẮT BUỘC** phải thêm các comment (chú thích) rõ ràng cho các dòng code xử lý logic phức tạp, đồng thời phải viết comment chuẩn (như JSDoc/Docstring) để giải thích chi tiết mục đích và chức năng của các hàm. Điều này đảm bảo User hoặc các AI khác khi đọc lại code sau này sẽ hiểu ngay lập tức.
 
-## 4. Ghi Chú Bối Cảnh (Context Documentation)
+## 4. Cập Nhật Kho Tài Liệu Học Thuật & Bối Cảnh (Documentation Updates)
 
-- Ngay sau khi hoàn thành code, hoặc có bất kỳ cập nhật thay đổi nào về cấu trúc/logic, AI **BẮT BUỘC** phải cập nhật lại file `context.md` một cách đàng hoàng và chi tiết cho module vừa xử lý (tham khảo quy trình tại file `feature-context.md`).
-- File `context.md` là "bộ não" bảo toàn bối cảnh kỹ thuật cho các lần làm việc sau, do đó phải luôn phản ánh đúng nhất tình trạng mã nguồn ở thời điểm hiện tại.
-- **Tài liệu Công nghệ (Concept Docs):** Nếu trong quá trình thực thi có sử dụng một kiến trúc/công nghệ/thư viện mới, AI **BẮT BUỘC** phải tự động sinh ra một file giải thích nguyên lý hoạt động lưu vào `docs/concepts/` (tuân thủ tuyệt đối quy trình tại `concept-documentation.md`).
+- Ngay sau khi hoàn thành code, AI **BẮT BUỘC** phải cập nhật lại file `context.md` của module vừa xử lý để bảo toàn "bộ não" kỹ thuật cho các lần làm việc sau (tham khảo `feature-context.md`).
+- Đặc biệt chú ý hệ thống thư mục `docs/`. Vì dự án phục vụ cho việc học tập, nghiên cứu khoa học và bảo vệ Khóa luận, AI **BẮT BUỘC** phải rà soát và tự động sinh thêm/cập nhật tài liệu vào các thư mục sau (nếu tính năng có liên quan):
+  - **LƯU Ý VỀ MERMAID:** Mọi sơ đồ sinh ra trong các file Markdown (`.md`) thuộc thư mục `docs/` **BẮT BUỘC** phải tuân thủ quy tắc tại `rules/mermaid-diagram-standards.md`.
+  - **`docs/diagrams/<feature>/`**: [QUAN TRỌNG TỐI CAO] AI **BẮT BUỘC** phải sinh ra các file mã nguồn PlantUML (`.puml`) cho tính năng vừa code. Cụ thể bao gồm: Activity Diagram, Sequence Diagram, và **Class Diagram**. (Đới với Class Diagram: Chỉ trích xuất các Class/Model liên quan trực tiếp đến tính năng đó, BẮT BUỘC phải mô tả cực kỳ chi tiết các trường thuộc tính, kiểu dữ liệu, phương thức và chỉ rõ bản chất các mối quan hệ như 1-n, 1-1, Composition, Inheritance, Association, Aggregation). Phải tuân thủ tuyệt đối chuẩn học thuật tại `rules/plantuml-diagram-standards.md`.
+  - **`docs/diagrams/system-overview/`**: [QUAN TRỌNG] Nếu tính năng mới sinh ra thêm Actor mới, Use Case mới, hoặc Table/Model mới, AI **BẮT BUỘC** phải mò vào thư mục này để nối thêm/sửa đổi các file sơ đồ tổng quan của toàn bộ hệ thống (`overall_usecase.puml`, `overall_class_diagram.puml`, `overall_database_erd.puml`) để đảm bảo tính nhất quán của hệ thống tài liệu.
+  - `docs/algorithms-and-mechanisms/`: Viết tài liệu giải thích các quyết định thiết kế kiến trúc, thuật toán lõi, hoặc cách giải quyết vấn đề khó (ví dụ: gRPC vs REST, Race Condition, Cronjob Pattern).
+  - `docs/architecture/`: Nếu có cập nhật về cấu trúc CSDL (thêm/sửa bảng) hoặc mô hình mạng lưới, phải cập nhật file ERD/Topology tại đây.
+  - `docs/api-specs/`: Nếu có REST API hoặc gRPC Contract mới, phải cập nhật tài liệu đặc tả tương ứng.
+  - `docs/concepts/`: Nếu dùng công nghệ/thư viện mới, sinh file giải thích lý thuyết (tuân thủ `concept-documentation.md`).
 
 ## 5. Tổng Kết và Thuyết Trình (Feature Presentation)
 
-- Cuối cùng, AI **BẮT BUỘC** phải thực thi quy trình tại file `feature-presentation.md` để tạo báo cáo tổng kết và kịch bản thuyết trình bảo vệ trước hội đồng.
+- Cuối cùng, AI **BẮT BUỘC** phải thực thi quy trình tại file `feature-presentation.md` để tạo báo cáo tổng kết và kịch bản thuyết trình bảo vệ trước hội đồng (lưu vào `docs/presentations/`).
 
 ## 6. Quy Tắc Chặt Chẽ Về Lưu Trữ (Commit & Push)
 

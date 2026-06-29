@@ -137,6 +137,7 @@ model AssignedChore {
   aiReview       Boolean     @default(false) // Có dùng AI để tự động duyệt hình minh chứng không
   proofImageUrl  String? // Đường dẫn ảnh minh chứng bé đã chụp
   repeatSchedule Json? // Cấu hình chu kỳ lặp lại (Hàng ngày, T2-T4-T6...)
+  baseChoreId    String? // ID của AssignedChore gốc nếu đây là bản sao sinh ra từ Cronjob
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

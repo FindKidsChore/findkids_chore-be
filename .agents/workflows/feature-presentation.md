@@ -27,6 +27,7 @@ Bản tổng kết tính năng **BẮT BUỘC** phải bao gồm 3 phần chính
 - Trình bày chi tiết cách các file/module vừa tạo gọi nhau như thế nào.
 - Dữ liệu đi từ đâu, qua những lớp (layers) nào (ví dụ: Controller -> Service -> gRPC Client -> FastAPI -> DB), và kết quả trả về ra sao.
 - **BẮT BUỘC** sử dụng **Mermaid sequence diagram** (hoặc class diagram) để biểu diễn luồng dữ liệu một cách trực quan nhất. Không bao giờ được phép bỏ qua sơ đồ Mermaid.
+- **LƯU Ý QUAN TRỌNG VỀ SƠ ĐỒ:** Phải tuân thủ tuyệt đối quy tắc tại file `rules/mermaid-diagram-standards.md`. Bắt buộc phân định rõ vai trò của từng Lifeline bằng các từ khóa (`actor`, `boundary`, `control`, `entity`, `database`) thay vì chỉ dùng `participant` mặc định. Điều này giúp Hội đồng giám khảo nhìn rõ tư duy phân lớp kiến trúc (ECB Pattern) của sinh viên.
 
 ### Phần 3: Kịch bản Thuyết trình trước Hội đồng (Presentation Pitch)
 

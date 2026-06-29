@@ -8,7 +8,7 @@
 
 ```mermaid
 sequenceDiagram
-    participant Mobile as Mobile App (Bé)
+    actor Mobile as Mobile App (Bé)
     participant Auth as NestJS (Auth API)
     participant Redis as Redis Cache
     participant DB as PostgreSQL (Prisma)
@@ -33,7 +33,7 @@ Luồng này phô diễn sức mạnh của toàn bộ kiến trúc Microservice
 
 ```mermaid
 sequenceDiagram
-    participant Kid as Mobile (Bé)
+    actor Kid as Mobile (Bé)
     participant Nest as NestJS Gateway
     participant AI as FastAPI (AI)
     participant Redis as Redis (BullMQ)

@@ -1,66 +1,44 @@
-# TỔNG KẾT VÀ THUYẾT TRÌNH TÍNH NĂNG: CHORE MANAGEMENT & SOCKET.IO
+# Báo cáo Tổng kết Tính năng: Module Chore (Phase 1)
 
 ## Phần 1: Danh sách các File đã tạo/chỉnh sửa
-
-- **[NEW]** `apps/nestjs-core/src/modules/events/events.module.ts`: Khởi tạo Module sự kiện WebSocket.
-- **[NEW]** `apps/nestjs-core/src/modules/events/events.gateway.ts`: Nơi cấu hình Socket.io, phân tích JWT Token lấy `familyId` để join Room.
-- **[MODIFY]** `apps/nestjs-core/src/modules/chore/chore.controller.ts`: Thêm API `GET /api/v1/chores/templates`.
-- **[MODIFY]** `apps/nestjs-core/src/modules/chore/chore.service.ts`: Inject `EventsGateway`, gắn thêm logic `emitToFamily` để đẩy sự kiện real-time mỗi khi có thao tác nộp hoặc duyệt bài.
-- **[MODIFY]** `apps/nestjs-core/src/app.module.ts`: Đăng ký `EventsModule` vào module tổng.
+- `[MODIFY]` `packages/ts-types/src/chore.schema.ts`: Cập nhật schema thêm `repeatSchedule` và `alarmTime`.
+- `[MODIFY]` `apps/nestjs-core/src/modules/chore/chore.service.ts`: Xử lý lưu `repeatSchedule` khi tạo chore, lọc các chore template khỏi danh sách hằng ngày.
+- `[MODIFY]` `apps/nestjs-core/prisma/schema.prisma`: Thêm cột `baseChoreId` vào bảng `AssignedChore` để liên kết các chore được sinh tự động với template gốc.
+- `[NEW]` `apps/nestjs-worker/src/modules/chore-cron/chore-cron.module.ts`: Khai báo module lập lịch sinh tự động Chore trên worker.
+- `[NEW]` `apps/nestjs-worker/src/modules/chore-cron/chore-cron.service.ts`: Logic Cronjob chạy định kỳ, quét các chore có `repeatSchedule`, kiểm tra `alarmTime` và tự động clone ra bản ghi `AssignedChore` mới cho ngày hôm đó.
 
 ## Phần 2: Luồng tương tác (Flow & Architecture)
-
-Hệ thống giờ đây không chỉ phản hồi qua API thông thường mà còn "đẩy" chủ động (push) sự kiện theo thời gian thực tới các máy khách.
+Cronjob chạy độc lập trên `nestjs-worker` để giảm tải cho Core API (`nestjs-core`). Khi phụ huynh tạo một AssignedChore lặp lại, nó đóng vai trò là một template. Cronjob mỗi phút sẽ quét DB và tự động clone ra các instance cho trẻ thực hiện đúng giờ (alarmTime).
 
 ```mermaid
 sequenceDiagram
-    participant K as Kid App
-    participant P as Parent App
-    participant C as ChoreService
-    participant WS as EventsGateway (Socket.io)
+    actor P as Phụ huynh (Client)
+    participant Core as NestJS Core (API)
+    participant DB as Database (Prisma)
+    participant Worker as NestJS Worker (Cron)
 
-    Note over K,WS: Authentication & Connection
-    K->>WS: Connect + JWT Token
-    WS->>WS: Xác thực Token, lấy familyId
-    WS->>WS: joinRoom(familyId)
-    P->>WS: Connect + JWT Token
-    WS->>WS: Xác thực Token, lấy familyId
-    WS->>WS: joinRoom(familyId)
-
-    Note over K,WS: Luồng 1: Trẻ nộp việc nhà
-    K->>C: PUT /chores/:id/submit
-    C->>C: Xử lý trạng thái (có thể qua AI)
-    C->>WS: emitToFamily(familyId, 'chore_submitted', {...})
-    WS-->>P: Socket Event: chore_submitted (Pop-up báo cho Mẹ)
-    C-->>K: API 200 OK
-
-    Note over P,WS: Luồng 2: Mẹ duyệt việc nhà
-    P->>C: PUT /chores/:id/review (APPROVED)
-    C->>C: Gọi LedgerService thưởng điểm
-    C->>WS: emitToFamily(familyId, 'chore_reviewed', {status: APPROVED})
-    WS-->>K: Socket Event: chore_reviewed (Pop-up bé nhận sao!)
-    C-->>P: API 200 OK
+    P->>Core: POST /chore (kèm repeatSchedule & alarmTime)
+    Core->>DB: Lưu AssignedChore (Template)
+    Note over Worker: Chạy ngầm định kỳ (EVERY_MINUTE)
+    Worker->>DB: Quét các Template cần lặp hôm nay & đúng giờ
+    DB-->>Worker: Trả về danh sách Templates
+    Worker->>DB: Clone ra AssignedChore (PENDING) cho trẻ
 ```
 
 ## Phần 3: Kịch bản Thuyết trình trước Hội đồng (Presentation Pitch)
 
-**Kính thưa Hội đồng,**
-Tiếp nối các module cơ bản, hôm nay em xin báo cáo về Phase 3: **Quản lý Việc Nhà (Chore) và Hệ thống Real-time**.
+**Vấn đề đặt ra (Problem):**
+Phụ huynh mong muốn giao việc nhà lặp lại hằng ngày hoặc theo lịch cố định (T2, T4, T6). Tuy nhiên, nếu bắt phụ huynh phải tạo thủ công (One-off Chore) mỗi ngày thì sẽ rất phiền toái. 
+Thách thức kiến trúc đặt ra ở đây là: Nếu áp dụng phương pháp lưu trữ thông thường của các ứng dụng quản lý lịch trình (chỉ lưu 1 sự kiện gốc và dùng thuật toán để tính toán/hiển thị ảo các sự kiện lặp lại khi truy vấn - Compute on Read), thì hệ thống sẽ không có chỗ (bản ghi vật lý) để lưu trữ trạng thái của từng nhiệm vụ. Mỗi lần bé làm việc nhà là một giao dịch độc lập (Ví dụ: Hôm nay bé đã hoàn thành chưa? Hình ảnh minh chứng hôm nay nộp là gì? Phụ huynh duyệt hay từ chối?), do đó không thể chỉ dùng cách "hiển thị ảo".
 
-**1. Vấn đề đặt ra (Problem):**
+**Cách giải quyết (Solution):**
+Hệ thống cho phép phụ huynh tạo việc lặp lại ĐÚNG 1 LẦN. Bản ghi này sẽ được lưu lại làm **Bản mẫu (Template)** với cấu hình `repeatSchedule`.
+Để giải quyết bài toán lưu trữ trạng thái cá biệt, thay vì sinh trước hàng loạt bản ghi cho 365 ngày (làm phình to cơ sở dữ liệu), chúng tôi thiết lập ứng dụng Worker chuyên biệt chạy Cronjob sinh dữ liệu "Just-in-time" (Đúng lúc). Cứ đúng khung giờ, Worker sẽ tự động nhân bản (clone) Bản mẫu thành một nhiệm vụ vật lý độc lập cho ngày hôm đó, cấp cho nó một `ID` riêng để lưu vết tiến độ của trẻ.
 
-> Trong các ứng dụng việc nhà thông thường, bé làm xong một việc và phải chờ đến tối mẹ đi làm về mới kiểm tra và chấm điểm. Hoặc nếu bé làm xong trên app, mẹ sẽ không biết trừ khi mẹ tự mở app ra xem. Sự chậm trễ này làm giảm đi cảm giác hứng thú (instant gratification) của một ứng dụng Gamification.
+**Điểm nhấn Công nghệ (Technical Highlights):**
+- **Physicalization vs Virtual Projection:** Lựa chọn phương pháp Physicalization (Vật lý hóa) bản ghi thay vì Virtual Projection (Chiếu ảo) vì bản chất ứng dụng giao việc mang tính chất giao dịch trạng thái (Stateful) chứ không chỉ là sự kiện hiển thị (Stateless).
+- **Kiến trúc phân tán Microservices/Worker:** Tách bạch hoàn toàn khối lượng công việc quét Cronjob định kỳ sang `nestjs-worker`. Nếu số lượng gia đình tăng vọt (hàng ngàn cronjob cần chạy), worker có thể được scale độc lập mà không làm nghẽn băng thông xử lý API của người dùng trên `nestjs-core`.
+- **Sinh dữ liệu Just-in-time:** Ngăn chặn việc Database bị bùng nổ kích thước (DB Bloat) nếu dùng cách thức sinh trước dữ liệu (Pre-generation).
 
-**2. Cách giải quyết (Solution):**
-
-> Nhóm chúng em đã thiết kế hoàn chỉnh hệ thống API tạo mẫu việc nhà (Task Templates). Quan trọng nhất, chúng em đã tích hợp cơ chế **WebSocket Real-time qua Socket.io**. Giờ đây, ngay khoảnh khắc bé nhấn "Nộp việc nhà", điện thoại của mẹ sẽ lập tức nhận được Push Notification (Pop-up). Tương tự, khi mẹ duyệt thưởng sao, điện thoại của bé sẽ ngay lập tức reo lên thông báo có điểm thưởng mà không cần F5 tải lại trang.
-
-**3. Điểm nhấn Công nghệ (Technical Highlights):**
-
-> - **Room-based Broadcasting**: Hệ thống Socket.io của chúng em được tối ưu hóa bằng cách kết hợp với JWT Token. Ngay khi thiết bị kết nối, Gateway sẽ trích xuất `familyId` từ Token và đưa người dùng vào đúng Room của gia đình đó. Bất kỳ sự kiện nào xảy ra trong gia đình sẽ chỉ được broadcast riêng tư tới các thiết bị thuộc phòng đó, đảm bảo bảo mật và hiệu năng cực cao.
-> - **Seamless Event-Driven Flow**: Chúng em inject `EventsGateway` trực tiếp vào `ChoreService`, biến các hành vi thay đổi trạng thái (Submit, Review, AI Auto-Approve) thành các Trigger tức thời gửi lên Client.
-
-**4. Kết quả & Tương lai (Outcome & Future work):**
-
-> Sự mượt mà và tức thời của tính năng Socket.io đã đem lại trải nghiệm 5 sao cho người dùng, loại bỏ hoàn toàn độ trễ của cơ chế Pull-polling truyền thống. Trong tương lai, chúng em sẽ dùng chung Gateway này cho tính năng Chat giữa các thành viên.
-> Xin cảm ơn Hội đồng đã lắng nghe!
+**Kết quả & Tương lai (Outcome & Future work):**
+Bố mẹ được hoàn toàn giải phóng khỏi việc giao việc thủ công. Database được giữ tinh gọn tối đa. Trong tương lai, có thể kết hợp AI để tự động điều chỉnh lịch lặp lại (VD: dời lịch dọn phòng vào cuối tuần nếu bé hay quên vào ngày thường).

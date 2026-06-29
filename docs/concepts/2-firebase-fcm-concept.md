@@ -31,7 +31,7 @@ Như đã nói ở bước 3, Backend của ta phải giao tiếp với Server c
 
 ```mermaid
 sequenceDiagram
-    participant Mobile as Điện thoại App
+    actor Mobile as Điện thoại App
     participant Nest as NestJS Backend
     participant Firebase as Google FCM Servers
 

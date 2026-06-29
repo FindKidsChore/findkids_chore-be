@@ -1,0 +1,84 @@
+@startuml overall_class_diagram
+skinparam classAttributeIconSize 0
+
+class Family {
+  - String id
+  - String name
+  - String familyCode
+  - DateTime createdAt
+  + generateNewCode(): String
+}
+
+class User {
+  - String id
+  - String email
+  - String role "PARENT/KID"
+  - Integer starBalance
+  - String familyId
+  + addStars(amount: Integer): void
+  + deductStars(amount: Integer): void
+}
+
+class BaseChore {
+  - String id
+  - String title
+  - Integer rewardStars
+  - Json repeatSchedule
+  - String creatorId
+  + calculateNextOccurrence(): DateTime
+}
+
+class AssignedChore {
+  - String id
+  - String status "PENDING, SUBMITTED, COMPLETED"
+  - String imageUrl
+  - String childId
+  - DateTime dueDate
+  + submit(imageUrl: String): void
+  + approve(): void
+}
+
+class Reward {
+  - String id
+  - String name
+  - Integer price
+  - Integer stock
+  - String creatorId
+  + isAvailable(): Boolean
+}
+
+class Inventory {
+  - String id
+  - Boolean isConsumed
+  - String rewardId
+  - String ownerId
+  + consume(): void
+}
+
+class Transaction {
+  - String id
+  - Integer amount
+  - String type "EARN/SPEND"
+  - String referenceId
+}
+
+class AiProcessLog {
+  - String id
+  - Float accuracyScore
+  - Json boundingBoxes
+  - String choreId
+}
+
+' Mối quan hệ UML
+Family "1" o-- "1..n" User : contains (Aggregation)
+User "1" *-- "0..n" BaseChore : creates (Composition)
+User "1" *-- "0..n" Reward : creates (Composition)
+User "1" *-- "0..n" AssignedChore : performs (Composition)
+User "1" *-- "0..n" Inventory : owns (Composition)
+User "1" *-- "0..n" Transaction : makes (Composition)
+
+BaseChore "1" *-- "0..n" AssignedChore : spawns (Composition)
+Reward "1" *-- "0..n" Inventory : instantiates (Composition)
+AssignedChore "1" *-- "0..1" AiProcessLog : generates (Composition)
+
+@enduml

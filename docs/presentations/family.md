@@ -1,61 +1,46 @@
-# TỔNG KẾT VÀ THUYẾT TRÌNH TÍNH NĂNG: FAMILY MODULE
+# Báo cáo Tổng kết Tính năng: Module Family (Phase 1)
 
 ## Phần 1: Danh sách các File đã tạo/chỉnh sửa
-
-- `[NEW] src/modules/family/family.controller.ts`: Tiếp nhận HTTP Request xem thông tin nhà, sửa/xoá profile thành viên.
-- `[NEW] src/modules/family/family.service.ts`: Xử lý logic truy vấn Prisma liên quan đến Family và User.
-- `[NEW] src/modules/family/dto/family.dto.ts`: Định nghĩa schema validation cho việc update profile.
+- `[MODIFY]` `packages/ts-types/src/family.schema.ts`: Khai báo validation Zod `UpdateFamilySchema` cho tính năng đổi tên Family.
+- `[MODIFY]` `apps/nestjs-core/src/modules/family/dto/family.dto.ts`: Bổ sung class DTO `UpdateFamilyDto` export dùng cho Swagger/Validation.
+- `[MODIFY]` `apps/nestjs-core/src/modules/family/family.service.ts`: Cài đặt logic cho `updateFamilyDetails` và đặc biệt là `leaveFamily` (xử lý bàn giao, xóa Chore và xóa tài khoản Parent).
+- `[MODIFY]` `apps/nestjs-core/src/modules/family/family.controller.ts`: Mở API endpoint `PATCH /api/v1/family` và `POST /api/v1/family/leave`.
 
 ## Phần 2: Luồng tương tác (Flow & Architecture)
-
-1. **Lấy thông tin Gia đình:** `GET /family`
-   - Client gửi Token. Guard trích xuất `familyId` từ Payload.
-   - `FamilyService` query bảng `Family` kèm theo (`include`) bảng `User` để trả về danh sách tất cả các thành viên (Parent & Kids) cùng với điểm số hiện tại của họ.
-2. **Quản lý Thành viên (Parent Only):** `PUT /family/members/:childId` và `DELETE /family/members/:childId`
-   - Parent có quyền cập nhật Avatar, Tên của bé hoặc xóa tài khoản của bé khỏi Family.
-   - Thao tác xóa sử dụng `onDelete: Cascade` từ bảng `User`, đảm bảo xóa sạch dữ liệu liên quan (chores, transactions) mà không để lại rác dữ liệu (orphan records).
+Xử lý tác vụ rời gia đình (Leave Family) là một luồng phức tạp yêu cầu tính toàn vẹn dữ liệu cao (ACID) để không làm mất lịch sử điểm số của trẻ em. 
 
 ```mermaid
 sequenceDiagram
-    participant P as Parent (Client)
-    participant K as Kid (Client)
-    participant F as FamilyController & Service
-    participant DB as PostgreSQL
+    actor P as Phụ huynh (Parent 2)
+    participant Core as NestJS Core (API)
+    participant DB as Database (Prisma TX)
 
-    %% Xem thông tin Family
-    K->>F: GET /family (kèm Token)
-    F->>F: Trích xuất familyId từ Token Payload
-    F->>DB: Query Family kèm theo toàn bộ User (Parent & Kids)
-    DB-->>F: Trả về danh sách thành viên
-    F-->>K: 200 OK (Danh sách thành viên)
-
-    %% Xóa/Sửa thành viên
-    P->>F: DELETE /family/members/:childId
-    F->>F: RoleGuard kiểm tra (Require: PARENT)
-    F->>DB: Xóa User (childId)
-    Note over DB: Database Trigger: CASCADE DELETE
-    DB->>DB: Xóa tự động toàn bộ Chore & Transaction của childId
-    DB-->>F: Xóa thành công
-    F-->>P: 200 OK
+    P->>Core: POST /api/v1/family/leave
+    Core->>DB: Kiểm tra quyền & Tìm Parent 1 còn lại
+    Note over Core,DB: Bắt đầu Database Transaction
+    Core->>DB: 1. DELETE Chore (PENDING, REJECTED, OVERDUE)
+    Core->>DB: 2. Bàn giao Chore (PENDING_APPROVAL) sang Parent 1
+    Core->>DB: 3. Đổi chủ sở hữu (COMPLETED, Templates) sang Parent 1
+    Core->>DB: 4. DELETE Tài khoản Parent 2 (Cascade)
+    Note over Core,DB: Commit Transaction
+    DB-->>Core: Success
+    Core-->>P: Return message
 ```
 
 ## Phần 3: Kịch bản Thuyết trình trước Hội đồng (Presentation Pitch)
 
-**Kính thưa Hội đồng,**
-Module tiếp theo đóng vai trò thiết lập không gian chung cho các thành viên, đó là **Family Space (Không gian gia đình)**.
+**Vấn đề đặt ra (Problem):**
+Khi một phụ huynh muốn rời khỏi Family (có thể do ly hôn, chia tay hoặc đơn giản là tạo nhầm), toàn bộ dữ liệu công việc (Chore) mà họ đã giao hoặc duyệt trước đó có nguy cơ bị biến mất hoặc lỗi liên kết trong cơ sở dữ liệu. Làm sao để giải quyết điều này mà không ảnh hưởng đến thành tích (Star Balance / Lịch sử) của bé?
 
-**1. Vấn đề đặt ra (Problem):**
-Một ứng dụng nếu chỉ quản lý đơn lẻ từng người dùng sẽ không tạo ra được tính tương tác. Chúng ta cần một "phòng ảo" nơi phụ huynh và các con được liên kết chặt chẽ với nhau, nhưng đồng thời dữ liệu của gia đình này không được phép rò rỉ sang gia đình khác.
+**Cách giải quyết (Solution):**
+Chúng tôi thiết kế luồng "Leave Family" với tư duy phân loại rủi ro:
+1. Những công việc vô thưởng vô phạt chưa làm (PENDING): Hủy bỏ trực tiếp.
+2. Những công việc bé đang nộp chờ duyệt (PENDING_APPROVAL): Bàn giao sang cho phụ huynh còn lại (Parent 1) để đảm bảo bé vẫn có cơ hội nhận điểm.
+3. Những công việc đã hoàn thành (COMPLETED): Cập nhật thông tin Parent sang Parent 1 để bảo toàn toàn vẹn lịch sử.
 
-**2. Cách giải quyết (Solution):**
-Chúng em xây dựng kiến trúc **Multi-tenant Data Model**. Ở đó, Entity cao nhất là `Family`, và mọi bảng dữ liệu khác (`User`, `Chore`, `ShopItem`) đều bắt buộc phải mang khóa ngoại là `familyId`.
-Về mặt tính năng, Module này cho phép Phụ huynh đóng vai trò là "Admin" của gia đình, có toàn quyền quản trị, chỉnh sửa hồ sơ và theo dõi tiến độ tích lũy sao của toàn bộ các con trong một màn hình Dashboard duy nhất.
+**Điểm nhấn Công nghệ (Technical Highlights):**
+- **Sử dụng Prisma Interactive Transactions (`$transaction`):** Đảm bảo tính ACID tuyệt đối (Atomicity). Tất cả 4 bước xóa/cập nhật dữ liệu phải diễn ra thành công đồng thời. Nếu có bất kỳ lỗi nào xảy ra ở bước xóa User cuối cùng, toàn bộ quá trình cập nhật Chore sẽ được Rollback, loại bỏ rủi ro dữ liệu bị hỏng (Data Corruption).
+- **Phòng chống xóa nhầm:** Kiểm tra nghiêm ngặt xem trong gia đình có còn ít nhất một Parent khác hay không trước khi cho phép rời, tránh trường hợp trẻ mồ côi (Orphan Records).
 
-**3. Điểm nhấn Công nghệ (Technical Highlights):**
-
-- **Implicit Context (Ngữ cảnh ngầm định):** Ở tầng Controller, chúng em tự viết các Custom Decorator `@CurrentUser()` kết hợp với JWT Payload. Điều này có nghĩa là Frontend không bao giờ phải gửi `familyId` lên URL (tránh tình trạng thay đổi ID để hack dữ liệu). Backend sẽ tự động nội suy `familyId` từ Token và ép buộc Query vào DB, bảo đảm tính an toàn bảo mật tuyệt đối.
-- **Cascading Deletion (Xóa dây chuyền):** Khi một Parent xóa tài khoản của bé (hoặc xóa cả Gia đình), hệ thống thiết lập Constraint Cascade ở tầng Database Engine (PostgreSQL). Nó đảm bảo xóa sạch hàng nghìn Record việc nhà, lịch sử giao dịch liên quan một cách nhanh nhất mà không phải viết các vòng lặp xóa tốn kém ở Backend.
-
-**4. Kết quả (Outcome):**
-Family Module đã tạo ra một nền tảng vững chắc để phát triển các tính năng cộng đồng (Bảng xếp hạng giữa các anh chị em) và đảm bảo an ninh dữ liệu cấp doanh nghiệp cho từng khách hàng (Gia đình).
-Em xin cảm ơn!
+**Kết quả & Tương lai (Outcome & Future work):**
+Hệ thống vận hành an toàn tuyệt đối với dữ liệu người dùng. Trong tương lai, chúng ta có thể làm thêm quy trình bàn giao quyền quản lý (Transfer Ownership) nếu cần.

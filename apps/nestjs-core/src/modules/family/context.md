@@ -14,5 +14,5 @@ Quản lý thông tin gia đình (Family) và các thành viên (Users) trong gi
 - Dữ liệu trả về từ Family API tuyệt đối không chứa password, pinCode hay thông tin riêng tư.
 
 ## 4. Tình trạng (TODOs)
-- Bổ sung tính năng thay đổi tên Family, cài đặt (settings) của Family.
-- Rời khỏi Family (Leave Family) đối với Parent thứ 2.
+- **ĐÃ XONG**: Bổ sung tính năng thay đổi tên Family, cài đặt (settings) của Family (`PATCH /family/:id`).
+- **ĐÃ XONG**: Rời khỏi Family (Leave Family) đối với Parent thứ 2 (`POST /family/leave`) có xử lý bàn giao / xóa Chore.

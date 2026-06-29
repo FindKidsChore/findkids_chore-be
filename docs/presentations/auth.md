@@ -24,7 +24,7 @@ Quy trình xác thực OTP kết hợp phân quyền RBAC hoạt động theo m�
 
 ```mermaid
 sequenceDiagram
-    participant C as Client (Frontend)
+    actor C as Client (Frontend)
     participant A as AuthController
     participant S as AuthService
     participant R as Resend API

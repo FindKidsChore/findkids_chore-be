@@ -33,6 +33,7 @@ Mỗi tài liệu Concept phải được trình bày theo ngôn ngữ dễ hi�
 ### Phần 3: Luồng hoạt động trong Dự án (Implementation Flow)
 
 - **BẮT BUỘC** phải có Sơ đồ **Mermaid Diagram** (Flowchart hoặc Sequence Diagram) để minh họa trực quan.
+- **LƯU Ý QUAN TRỌNG:** Khi vẽ Sequence Diagram, **BẮT BUỘC** phải tuân thủ nghiêm ngặt quy tắc tại file `rules/mermaid-diagram-standards.md`. Phải sử dụng rõ các loại lifeline (`actor`, `boundary`, `control`, `entity`, `database`) thay vì dùng `participant` tràn lan, để phân rõ ranh giới kiến trúc hệ thống.
 - Mô tả chi tiết các bước dữ liệu chạy qua công nghệ đó trong bối cảnh thực tế của dự án FindKids Chore.
 
 ### Phần 4: Điểm sáng công nghệ (Technical Highlights)

@@ -38,8 +38,8 @@ Trong file này định nghĩa rõ: _"Tao sẽ gửi cho mày một cái tên `i
 
 ```mermaid
 sequenceDiagram
-    participant App as Mobile App
-    participant Nest as NestJS (Client gRPC)
+    actor App as Mobile App
+    actor Nest as NestJS (Client gRPC)
     participant Fast as FastAPI (Server gRPC)
 
     App->>Nest: Nộp ảnh làm việc nhà (REST API)

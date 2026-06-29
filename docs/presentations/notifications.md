@@ -15,7 +15,7 @@ Hệ thống được thiết kế theo mô hình **Event-driven Asynchronous (B
 ```mermaid
 sequenceDiagram
     autonumber
-    participant C as Client (Mobile/Web)
+    actor C as Client (Mobile/Web)
     
     box rgb(240, 248, 255) API Gateway (nestjs-core)
     participant C_Module as notifications.module.ts<br/>(BullModule.registerQueue)

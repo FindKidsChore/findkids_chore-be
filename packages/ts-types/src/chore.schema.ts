@@ -12,6 +12,9 @@ export const CreateChoreSchema = z.object({
   alarmTime: z.string().optional(),
   requireProof: z.boolean().optional().default(false),
   aiReview: z.boolean().optional().default(false),
+  repeatSchedule: z
+    .array(z.enum(['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']))
+    .optional(),
 });
 
 export const SubmitChoreSchema = z.object({

@@ -27,4 +27,4 @@ Quản lý các nghiệp vụ liên quan đến Việc nhà (Chore) của ứng 
 ## 4. Tình trạng (TODOs)
 
 - Đã hoàn thiện (Phase 4): Tích hợp luồng AI Review qua gRPC tới `fastapi-ai` với mô hình YOLOv8 thực tế. Đã viết đủ Unit Test (Jest) độ phủ 100% cho luồng.
-- Tính năng Lặp lại (Repeat Schedule) chưa được hỗ trợ bằng Cronjob.
+- **ĐÃ XONG**: Tính năng Lặp lại (Repeat Schedule) đã được xử lý bởi Cronjob (`ChoreCronModule` trên `nestjs-worker`). Mọi chore định kỳ sẽ tự động sinh thêm `AssignedChore` vào lúc 00:00 hằng ngày.

@@ -14,7 +14,7 @@ Khi có sự kiện từ các Module khác (như `ChoreService`), Server sẽ ch
 
 ```mermaid
 sequenceDiagram
-    participant C as Client (App)
+    actor C as Client (App)
     participant GW as EventsGateway
     participant JWT as JwtService
     participant Srv as Backend Services (Chore, Chat)

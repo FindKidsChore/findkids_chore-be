@@ -57,6 +57,7 @@ export class ChoreService {
         alarmTime: dto.alarmTime,
         requireProof: dto.requireProof,
         aiReview: dto.aiReview,
+        repeatSchedule: dto.repeatSchedule ? dto.repeatSchedule : null,
         status: ChoreStatus.PENDING,
       },
     });
@@ -78,7 +79,8 @@ export class ChoreService {
    * @param date Ngày lọc dữ liệu (tùy chọn).
    */
   async getFamilyChores(familyId: string, date?: string) {
-    const whereClause: any = { familyId };
+    // Chỉ lấy những việc không phải là template định kỳ
+    const whereClause: any = { familyId, repeatSchedule: null };
 
     if (date) {
       const startOfDay = new Date(date);
@@ -108,7 +110,7 @@ export class ChoreService {
    */
   async getKidChores(familyId: string, kidId: string) {
     return this.prisma.assignedChore.findMany({
-      where: { familyId, kidId },
+      where: { familyId, kidId, repeatSchedule: null },
       orderBy: { dueDate: 'asc' },
     });
   }

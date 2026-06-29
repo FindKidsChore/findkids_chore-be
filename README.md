@@ -72,7 +72,6 @@ graph TD
 
 ```text
 .
-├── .agents/                 # 🤖 CHÚ Ý: Chứa toàn bộ Quy tắc, Hướng dẫn & Workflows bắt buộc dành cho AI Assistants
 ├── apps/
 │   ├── nestjs-core/         # Core API Service (NestJS)
 │   ├── nestjs-worker/       # Background Task Worker (NestJS)

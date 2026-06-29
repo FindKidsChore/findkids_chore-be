@@ -15,8 +15,8 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
 - Phân quyền nghiêm ngặt với `@Roles(Role.PARENT)` hoặc `@Roles(Role.KID)` thông qua `RolesGuard`. Trẻ em tuyệt đối không thể gọi các API quản lý của Phụ huynh.
 
 ## 📝 Tình trạng (TODOs)
-- Cần bổ sung Unit Tests cho luồng tạo và xác minh mã OTP bằng Resend.
-- Tối ưu hóa lại cấu hình `tsconfig.json` và Jest để khắc phục triệt để lỗi đường dẫn `baseUrl` bị deprecate.
+- **ĐÃ XONG**: Unit Tests cho luồng tạo và xác minh mã OTP (Đã có trong `auth.service.spec.ts`).
+- **ĐÃ XONG**: Tối ưu hóa lại cấu hình `tsconfig.json` và Jest để khắc phục triệt để lỗi đường dẫn `baseUrl` bị deprecate (Đã giải quyết ở cấp độ project).
 
 ---
 ## LỊCH SỬ CẬP NHẬT CHI TIẾT

@@ -15,7 +15,7 @@
 
 ```mermaid
 sequenceDiagram
-    participant K as Kid (Mobile App)
+    actor K as Kid (Mobile App)
     participant N as NestJS (ChoreService)
     participant F as FastAPI (gRPC Server - port 50051)
     participant DB as PostgreSQL

@@ -4,7 +4,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { PrismaService } from '../../shared/prisma/prisma.service';
-import { UpdateKidProfileDto } from './dto/family.dto';
+import { UpdateKidProfileDto, UpdateFamilyDto } from './dto/family.dto';
 import { Role } from '@prisma/client';
 
 @Injectable()
@@ -95,5 +95,100 @@ export class FamilyService {
     // Hard delete (cascade deletes chores/transactions because of onDelete: Cascade in prisma)
     await this.prisma.user.delete({ where: { id: kidId } });
     return { success: true };
+  }
+
+  /**
+   * Phụ huynh cập nhật cài đặt Family (đổi tên...)
+   */
+  async updateFamilyDetails(parentId: string, familyId: string, dto: UpdateFamilyDto) {
+    const parent = await this.prisma.user.findFirst({
+      where: { id: parentId, familyId, role: Role.PARENT },
+    });
+    if (!parent) throw new UnauthorizedException('Only parents can update family details');
+
+    return this.prisma.family.update({
+      where: { id: familyId },
+      data: {
+        name: dto.name,
+      },
+    });
+  }
+
+  /**
+   * Phụ huynh tự chủ động rời khỏi Family
+   */
+  async leaveFamily(parentId: string, familyId: string) {
+    const parent = await this.prisma.user.findFirst({
+      where: { id: parentId, familyId, role: Role.PARENT },
+    });
+    if (!parent) throw new UnauthorizedException('User is not a parent of this family');
+
+    // Tìm Parent còn lại để bàn giao quyền
+    const otherParent = await this.prisma.user.findFirst({
+      where: { familyId, role: Role.PARENT, id: { not: parentId } },
+      orderBy: { createdAt: 'asc' }, // Ưu tiên Parent 1 (người tạo trước)
+    });
+
+    if (!otherParent) {
+      throw new UnauthorizedException('You are the only parent left. You cannot leave the family without deleting it.');
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      // 1. Xóa các Chore PENDING, REJECTED, OVERDUE do parent này tạo
+      await tx.assignedChore.deleteMany({
+        where: {
+          parentId,
+          familyId,
+          status: { in: ['PENDING', 'REJECTED', 'OVERDUE'] }
+        }
+      });
+
+      // 2. Chuyển quyền xử lý các Chore PENDING_APPROVAL sang cho Parent khác
+      await tx.assignedChore.updateMany({
+        where: {
+          parentId,
+          familyId,
+          status: 'PENDING_APPROVAL'
+        },
+        data: {
+          parentId: otherParent.id
+        }
+      });
+
+      // (Các chore COMPLETED tự động giữ nguyên do liên kết parentId vẫn hợp lệ nếu dùng SetNull hoặc không có action xóa DB?
+      // Wait, Schema says: parent User @relation("ParentChores", fields: [parentId], references: [id], onDelete: Cascade)
+      // Nếu ta xóa User (parent này), CASCADE sẽ xóa sạch mọi Chore do parent này giao! Bao gồm cả COMPLETED.
+      // Điều này sẽ làm mất lịch sử làm việc của trẻ. Để giữ lịch sử, ta phải đổi parentId của các chore COMPLETED sang otherParent luôn, hoặc SetNull.
+      // Vì schema yêu cầu parentId không được null, ta sẽ gán cho otherParent.
+      await tx.assignedChore.updateMany({
+        where: {
+          parentId,
+          familyId,
+          status: 'COMPLETED'
+        },
+        data: {
+          parentId: otherParent.id
+        }
+      });
+
+      // Tương tự với các baseChoreId/template (nếu có):
+      await tx.assignedChore.updateMany({
+        where: {
+          parentId,
+          familyId,
+          repeatSchedule: { not: null }
+        },
+        data: {
+          parentId: otherParent.id
+        }
+      });
+
+      // Cuối cùng, xóa tài khoản của Parent này (sẽ kích hoạt trigger xóa/cascading các thứ còn lại)
+      await tx.user.delete({
+        where: { id: parentId }
+      });
+
+      return { success: true, message: 'You have left the family successfully.' };
+    });
   }
 }

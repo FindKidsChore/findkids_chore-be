@@ -37,5 +37,5 @@ Thư mục này chứa cấu trúc cơ sở dữ liệu (Database Schema) cốt 
    - Khai báo `onDelete: Cascade` cẩn thận để khi xóa `Family`, toàn bộ dữ liệu của gia đình đó (User, Chore, Transaction) bay màu sạch sẽ, không để lại rác (Orphan data).
 
 ## 5. Tình trạng (TODOs)
-- Cần lập lịch Cronjob tự động để xử lý thuộc tính `repeatSchedule` (JSON) sinh ra AssignedChore tự động mỗi ngày.
-- Hệ thống Mua vật phẩm thật (`REAL_REWARD`) cần lưu vết trạng thái nhận thưởng (Chờ Bố Mẹ duyệt trao quà).
+- **ĐÃ XONG**: Lập lịch Cronjob tự động xử lý thuộc tính `repeatSchedule` sinh ra AssignedChore hằng ngày (ChoreCronService trên nestjs-worker).
+- **ĐÃ XONG**: Hệ thống Mua vật phẩm thật (`REAL_REWARD`) lưu vết trạng thái nhận thưởng (Chờ Bố Mẹ duyệt) thông qua API `consumeReward`.

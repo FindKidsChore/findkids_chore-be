@@ -182,14 +182,11 @@ export class ShopService {
       where: { id: inventoryId },
       data: { isEquipped: dto.isEquipped },
     });
+    return { success: true, message: 'Item equipped successfully' };
   }
 
   /**
-   * Phụ huynh đánh dấu đã trao phần thưởng thực tế cho con (Consume Reward).
-   * Chỉ áp dụng với loại REAL_REWARD.
-   * @param parentId ID của phụ huynh.
-   * @param familyId ID của gia đình.
-   * @param inventoryId ID của bản ghi inventory cần tiêu thụ.
+   * Phụ huynh đánh dấu đã trao phần thưởng thực tế cho trẻ (REAL_REWARD)
    */
   async consumeReward(parentId: string, familyId: string, inventoryId: string) {
     const parent = await this.prisma.user.findFirst({

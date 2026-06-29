@@ -18,7 +18,7 @@ Hệ thống được thiết kế theo chuẩn Polyglot Microservices (Đa ngô
 
 ```mermaid
 sequenceDiagram
-    participant App as Mobile App
+    actor App as Mobile App
     participant Nest as NestJS (ChoreService)
     participant gRPC as gRPC Channel
     participant Py as FastAPI (YOLOv8)

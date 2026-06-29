@@ -1,0 +1,96 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { PrismaService } from '../../shared/prisma/prisma.service';
+
+const DAY_MAP = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+
+@Injectable()
+export class ChoreCronService {
+  private readonly logger = new Logger(ChoreCronService.name);
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  // Run every minute to check for alarms/chores that should be generated
+  @Cron(CronExpression.EVERY_MINUTE)
+  async handleRecurringChores() {
+    try {
+      const now = new Date();
+      const currentHour = now.getHours().toString().padStart(2, '0');
+      const currentMinute = now.getMinutes().toString().padStart(2, '0');
+      const currentTime = `${currentHour}:${currentMinute}`;
+      
+      const currentDayStr = DAY_MAP[now.getDay()];
+
+      const whereOr: any[] = [{ alarmTime: currentTime }];
+      // Nếu không set alarmTime, mặc định sinh ra vào lúc 00:00 đầu ngày
+      if (currentTime === '00:00') {
+        whereOr.push({ alarmTime: null });
+      }
+
+      const templates = await this.prisma.assignedChore.findMany({
+        where: {
+          repeatSchedule: { not: null },
+          baseChoreId: null, // Đảm bảo đây là bản gốc (template)
+          OR: whereOr,
+        },
+      });
+
+      if (!templates.length) return;
+      this.logger.log(`Found ${templates.length} recurring chore(s) to process for time ${currentTime}`);
+
+      const startOfToday = new Date(now);
+      startOfToday.setHours(0, 0, 0, 0);
+      const endOfToday = new Date(now);
+      endOfToday.setHours(23, 59, 59, 999);
+
+      for (const template of templates) {
+        try {
+          // Kiểm tra xem lịch lặp lại có bao gồm thứ hôm nay không
+          const schedule = template.repeatSchedule as string[];
+          if (!Array.isArray(schedule) || !schedule.includes(currentDayStr)) {
+            continue;
+          }
+
+          // Kiểm tra xem đã tạo clone cho chore này trong ngày hôm nay chưa (tránh duplicate nếu bị chạy đè)
+          const existingClone = await this.prisma.assignedChore.findFirst({
+            where: {
+              baseChoreId: template.id,
+              createdAt: {
+                gte: startOfToday,
+                lte: endOfToday,
+              }
+            }
+          });
+
+          if (existingClone) continue;
+
+          // Sinh bản sao (clone) cho bé thực hiện hôm nay
+          await this.prisma.assignedChore.create({
+            data: {
+              familyId: template.familyId,
+              kidId: template.kidId,
+              parentId: template.parentId,
+              title: template.title,
+              starsReward: template.starsReward,
+              status: 'PENDING',
+              timeOfDay: template.timeOfDay,
+              alarmTime: template.alarmTime,
+              streakTarget: template.streakTarget,
+              requireProof: template.requireProof,
+              aiReview: template.aiReview,
+              repeatSchedule: null, // Clone thì không lặp lại nữa
+              baseChoreId: template.id, // Liên kết lại với template gốc
+              dueDate: endOfToday, // Hạn chót là cuối ngày hôm nay
+            }
+          });
+
+          this.logger.log(`Generated chore instance for template ID ${template.id} (Kid: ${template.kidId})`);
+        } catch (err) {
+          this.logger.error(`Error cloning chore template ${template.id}:`, err);
+        }
+      }
+    } catch (error) {
+      this.logger.error('Failed to run chore cron:', error);
+    }
+  }
+}
