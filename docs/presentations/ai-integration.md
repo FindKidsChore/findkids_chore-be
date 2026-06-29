@@ -1,4 +1,4 @@
-# BÁO CÁO TÍNH NĂNG: AI INTEGRATION (PHASE 4)
+# BÁO CÁO TÍNH NĂNG: AI INTEGRATION
 
 ## Phần 1: Danh sách các File đã tạo/chỉnh sửa
 
@@ -44,7 +44,7 @@ sequenceDiagram
 ## Phần 3: Kịch bản Thuyết trình trước Hội đồng (Presentation Pitch)
 
 **Kính thưa Hội đồng,**
-Đến với Phase 4, nhóm chúng em quyết định giải quyết "nút thắt cổ chai" (bottleneck) lớn nhất của ứng dụng: Việc phụ huynh luôn phải tự tay duyệt từng công việc nhà của trẻ, dẫn đến sự bất tiện và mệt mỏi. Lời giải của chúng em chính là **Trí tuệ nhân tạo (AI - YOLOv8)**.
+Để giải quyết "nút thắt cổ chai" (bottleneck) lớn nhất của ứng dụng: Việc phụ huynh luôn phải tự tay duyệt từng công việc nhà của trẻ, dẫn đến sự bất tiện và mệt mỏi. Lời giải của chúng em chính là **Trí tuệ nhân tạo (AI - YOLOv8)**.
 
 **1. Vấn đề đặt ra (Problem):**
 

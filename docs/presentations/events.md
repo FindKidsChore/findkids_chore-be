@@ -3,7 +3,7 @@
 ## Phần 1: Danh sách các File đã tạo/chỉnh sửa
 
 - [NEW] `apps/nestjs-core/src/modules/events/events.module.ts`: Khai báo Module sự kiện thời gian thực.
-- [NEW] `apps/nestjs-core/src/modules/events/events.gateway.ts`: Đảm nhiệm hứng kết nối Socket.io, phân tích JWT Token và chia Room theo `familyId`.
+- [MODIFY] `apps/nestjs-core/src/modules/events/events.gateway.ts`: Mở rộng để xử lý Message Chat và Live Tracking GPS.
 - [NEW] `apps/nestjs-core/src/modules/events/context.md`: Tài liệu kỹ thuật bối cảnh cho Events Module.
 - [MODIFY] `apps/nestjs-core/src/app.module.ts`: Khai báo import `EventsModule` vào hệ thống chính.
 
@@ -15,9 +15,18 @@ Khi có sự kiện từ các Module khác (như `ChoreService`), Server sẽ ch
 ```mermaid
 sequenceDiagram
     actor C as Client (App)
-    participant GW as EventsGateway
-    participant JWT as JwtService
-    participant Srv as Backend Services (Chore, Chat)
+    
+    box "Gateway Layer"
+        participant GW as EventsGateway
+    end
+    
+    box "Security Layer"
+        participant JWT as JwtService
+    end
+    
+    box "Business Logic Layer"
+        participant Srv as Backend Services (Chore, Chat)
+    end
 
     %% Flow Kết nối
     C->>GW: 1. connect(auth: {token: JWT})
@@ -31,16 +40,22 @@ sequenceDiagram
         GW-->>C: 5. disconnect()
     end
 
-    %% Flow Phát sự kiện
+    %% Flow Phát sự kiện chung
     Note over Srv, C: Khi có hành động phát sinh trong gia đình
     Srv->>GW: 6. emitToFamily(familyId, 'new_chore', data)
     GW-->>C: 7. Push Event (Chỉ tới Client cùng familyId)
+
+    %% Flow Chat và Vị trí
+    Note over C, GW: Luồng 2: Chat & Live Tracking
+    C->>GW: 8. emit('send_message', data)
+    GW->>GW: Lấy familyId từ Client Token
+    GW-->>C: 9. broadcast('receive_message') tới toàn gia đình
 ```
 
 ## Phần 3: Kịch bản Thuyết trình trước Hội đồng (Presentation Pitch)
 
 **Kính thưa Hội đồng,**
-Sau khi giải quyết xong bài toán nghiệp vụ Cốt lõi ở các Phase trước, bài toán tiếp theo nhóm em đặt ra là làm thế nào để mang lại trải nghiệm tương tác lập tức (Instant Feedback) cho ứng dụng. Đó là lý do **Events Module (Socket.io Gateway)** ra đời.
+Sau khi giải quyết xong các bài toán nghiệp vụ Cốt lõi, bài toán tiếp theo nhóm em đặt ra là làm thế nào để mang lại trải nghiệm tương tác lập tức (Instant Feedback) cho ứng dụng. Đó là lý do **Events Module (Socket.io Gateway)** ra đời.
 
 **1. Vấn đề đặt ra (Problem):**
 
@@ -58,4 +73,4 @@ Sau khi giải quyết xong bài toán nghiệp vụ Cốt lõi ở các Phase t
 
 **4. Kết quả & Tương lai (Outcome & Future work):**
 
-> Gateway hiện tại đã tích hợp hoàn hảo với hệ thống Quản lý Việc nhà (Chore). Kiến trúc này cực kỳ lỏng (Loosely coupled), cho phép chúng em dễ dàng mở rộng để làm nền tảng cho tính năng Chat Real-time hoặc Tracking Vị trí trực tiếp (Live Location) ở các Phase tiếp theo mà không cần phải đập đi xây lại cấu trúc kết nối.
+> Kiến trúc này cực kỳ lỏng (Loosely coupled), cho phép chúng em dễ dàng mở rộng để làm nền tảng cho tính năng Chat Real-time (sự kiện `send_message`) và Tracking Vị trí trực tiếp (sự kiện `update_location`) mà không cần phải đập đi xây lại cấu trúc kết nối. Mọi tin nhắn và tọa độ đều được cô lập tuyệt đối trong từng gia đình.

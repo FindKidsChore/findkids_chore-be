@@ -14,5 +14,11 @@ export const TransactionHistoryQuerySchema = z.object({
   limit: z.coerce.number().int().positive().max(50).default(10),
 });
 
+export const TransferStarsSchema = z.object({
+  receiverId: z.string().uuid('Invalid receiver ID format'),
+  amount: z.number().int().positive('Amount must be a positive integer'),
+});
+
 export type ManualTransactionDtoType = z.infer<typeof ManualTransactionSchema>;
 export type TransactionHistoryQueryDtoType = z.infer<typeof TransactionHistoryQuerySchema>;
+export type TransferStarsDtoType = z.infer<typeof TransferStarsSchema>;

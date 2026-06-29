@@ -6,11 +6,15 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { CreateShopItemDto, EquipItemDto } from './dto/shop.dto';
-import { Role, TransactionType } from '@prisma/client';
+import { Role, TransactionType, RewardStatus } from '@prisma/client';
+import { NotificationService } from '../notifications/notification.service';
 
 @Injectable()
 export class ShopService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private notificationService: NotificationService,
+  ) {}
 
   /**
    * Lấy danh sách các vật phẩm trong Shop.
@@ -89,6 +93,19 @@ export class ShopService {
     }
 
     return this.prisma.$transaction(async (tx) => {
+      // 0. Pessimistic Lock: Khóa dòng dữ liệu của User này lại
+      const lockedUsers = await tx.$queryRaw<{ starBalance: number }[]>`
+        SELECT "starBalance" FROM "User" WHERE id = ${kidId} FOR UPDATE
+      `;
+
+      if (!lockedUsers || lockedUsers.length === 0) {
+        throw new NotFoundException('Kid not found during transaction');
+      }
+
+      if (lockedUsers[0].starBalance < item.priceStars) {
+        throw new BadRequestException('Not enough stars (Concurrency check)');
+      }
+
       // 1. Deduct stars
       const updatedKid = await tx.user.update({
         where: { id: kid.id },
@@ -186,7 +203,11 @@ export class ShopService {
   }
 
   /**
-   * Phụ huynh đánh dấu đã trao phần thưởng thực tế cho trẻ (REAL_REWARD)
+   * Phụ huynh đánh dấu đã trao phần thưởng thực tế (Real Reward) cho bé.
+   * Cập nhật trạng thái thành DELIVERED và gửi Push Notification.
+   * @param parentId ID của phụ huynh.
+   * @param familyId ID của gia đình.
+   * @param inventoryId ID của bản ghi Inventory (Túi đồ).
    */
   async consumeReward(parentId: string, familyId: string, inventoryId: string) {
     const parent = await this.prisma.user.findFirst({
@@ -208,13 +229,50 @@ export class ShopService {
       throw new BadRequestException('Only REAL_REWARD can be consumed');
     }
 
-    if (inv.isConsumed) {
+    if (inv.rewardStatus === 'DELIVERED') {
       throw new BadRequestException('Reward is already consumed');
     }
 
-    return this.prisma.inventory.update({
+    const updated = await this.prisma.inventory.update({
       where: { id: inventoryId },
-      data: { isConsumed: true },
+      data: { rewardStatus: 'DELIVERED' },
+    });
+
+    // Notify kid
+    this.notificationService.queuePush({
+      userId: inv.userId,
+      title: 'Quà đã được trao! 🎁',
+      body: `Bố/mẹ đã trao cho con phần thưởng: ${inv.item.name}.`,
+      data: { inventoryId, type: 'REWARD_DELIVERED' },
+    });
+
+    return updated;
+  }
+
+  /**
+   * Lấy metadata của các vật phẩm Avatar dành cho 3D Engine.
+   * @param familyId ID của gia đình
+   */
+  async getAvatarMetadata(familyId: string) {
+    return this.prisma.shopItem.findMany({
+      where: {
+        OR: [{ familyId: null }, { familyId }],
+        type: {
+          in: [
+            'AVATAR_HEAD',
+            'AVATAR_FACE',
+            'AVATAR_BODY',
+            'AVATAR_BACK',
+            'AVATAR_AURA',
+          ],
+        },
+      },
+      select: {
+        id: true,
+        name: true,
+        type: true,
+        metadata: true,
+      },
     });
   }
 }

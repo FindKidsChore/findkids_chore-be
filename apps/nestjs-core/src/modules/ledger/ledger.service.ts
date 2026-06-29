@@ -182,4 +182,78 @@ export class LedgerService {
       },
     };
   }
+
+  /**
+   * CHUYỂN SAO (Dành cho Trẻ em)
+   * Chuyển sao từ bé này sang bé khác trong cùng gia đình.
+   * Áp dụng Pessimistic Locking (SELECT ... FOR UPDATE) để tránh Deadlock và Race Condition.
+   */
+  async transferStars(
+    familyId: string,
+    senderId: string,
+    receiverId: string,
+    amount: number,
+  ) {
+    if (amount <= 0) throw new BadRequestException('Amount must be positive');
+    if (senderId === receiverId) {
+      throw new BadRequestException('Cannot transfer to yourself');
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      // Sort IDs to prevent deadlock when two users transfer to each other simultaneously
+      const sortedIds = [senderId, receiverId].sort();
+
+      // Pessimistic Lock both users
+      const lockedUsers = await tx.$queryRaw<{ id: string; starBalance: number }[]>`
+        SELECT id, "starBalance" FROM "User" 
+        WHERE id IN (${Prisma.join(sortedIds)}) AND "familyId" = ${familyId} 
+        FOR UPDATE
+      `;
+
+      if (lockedUsers.length !== 2) {
+        throw new BadRequestException('One or both users not found in this family');
+      }
+
+      const sender = lockedUsers.find(u => u.id === senderId);
+      if (!sender || sender.starBalance < amount) {
+        throw new BadRequestException('Insufficient star balance');
+      }
+
+      // 1. Deduct from sender
+      await tx.user.update({
+        where: { id: senderId },
+        data: { starBalance: { decrement: amount } },
+      });
+
+      // 2. Add to receiver
+      await tx.user.update({
+        where: { id: receiverId },
+        data: { starBalance: { increment: amount } },
+      });
+
+      // 3. Log transactions
+      await tx.transaction.createMany({
+        data: [
+          {
+            familyId,
+            userId: senderId,
+            type: TransactionType.TRANSFER,
+            amount: -amount,
+            description: 'Chuyển sao',
+            referenceId: receiverId,
+          },
+          {
+            familyId,
+            userId: receiverId,
+            type: TransactionType.TRANSFER,
+            amount: amount,
+            description: 'Nhận sao',
+            referenceId: senderId,
+          },
+        ],
+      });
+
+      return { success: true };
+    });
+  }
 }

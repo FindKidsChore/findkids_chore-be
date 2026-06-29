@@ -14,6 +14,7 @@ import { ExpressAdapter } from '@bull-board/express';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import { AI_PROTO_PATH, AI_PACKAGE_NAME } from '@findkids/grpc-protos';
 import { ConfigService } from '@nestjs/config';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 
 import { PrismaModule } from './shared/prisma/prisma.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -25,6 +26,7 @@ import { SharedModule } from './shared/shared.module';
 import { GamificationModule } from './modules/gamification/gamification.module';
 @Module({
   imports: [
+    EventEmitterModule.forRoot(),
     ScheduleModule.forRoot(),
     ConfigModule.forRoot({
       isGlobal: true, // Biến env sẽ dùng được ở mọi Module

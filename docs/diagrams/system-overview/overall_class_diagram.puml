@@ -14,7 +14,12 @@ class User {
   - String email
   - String role "PARENT/KID"
   - Integer starBalance
+  - Integer totalStarsEarned
   - String familyId
+  - Integer currentStreak
+  - Integer activeDays
+  - Integer level
+  - Integer retroTickets
   + addStars(amount: Integer): void
   + deductStars(amount: Integer): void
 }
@@ -38,27 +43,29 @@ class AssignedChore {
   + approve(): void
 }
 
-class Reward {
+class ShopItem {
   - String id
   - String name
-  - Integer price
-  - Integer stock
-  - String creatorId
+  - String type "REAL_REWARD, AVATAR_..."
+  - Integer priceStars
+  - Integer unlockLevel
+  - String familyId
   + isAvailable(): Boolean
 }
 
 class Inventory {
   - String id
-  - Boolean isConsumed
-  - String rewardId
-  - String ownerId
-  + consume(): void
+  - String rewardStatus "PENDING, DELIVERED"
+  - Boolean isEquipped
+  - String itemId
+  - String userId
+  + equip(): void
 }
 
 class Transaction {
   - String id
   - Integer amount
-  - String type "EARN/SPEND"
+  - String type "EARN, SPEND, PENALTY, TRANSFER"
   - String referenceId
 }
 
@@ -69,16 +76,31 @@ class AiProcessLog {
   - String choreId
 }
 
+class Achievement {
+  - String id
+  - String badgeType
+  - DateTime unlockedAt
+}
+
+class Insight {
+  - String id
+  - String type "WARNING, PRAISE, SUGGESTION"
+  - String message
+  - String childId
+}
+
 ' Mối quan hệ UML
 Family "1" o-- "1..n" User : contains (Aggregation)
 User "1" *-- "0..n" BaseChore : creates (Composition)
-User "1" *-- "0..n" Reward : creates (Composition)
+Family "1" *-- "0..n" ShopItem : creates (Composition)
 User "1" *-- "0..n" AssignedChore : performs (Composition)
 User "1" *-- "0..n" Inventory : owns (Composition)
 User "1" *-- "0..n" Transaction : makes (Composition)
+User "1" *-- "0..n" Achievement : earns (Composition)
+User "1" *-- "0..n" Insight : receives (Composition)
 
 BaseChore "1" *-- "0..n" AssignedChore : spawns (Composition)
-Reward "1" *-- "0..n" Inventory : instantiates (Composition)
+ShopItem "1" *-- "0..n" Inventory : instantiates (Composition)
 AssignedChore "1" *-- "0..1" AiProcessLog : generates (Composition)
 
 @enduml

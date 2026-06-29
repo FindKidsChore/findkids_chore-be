@@ -21,3 +21,14 @@ Trước khi viết hoặc sửa đổi bất cứ dòng code nào trong dự á
 7. **Quy tắc API & Tài liệu (Swagger, Zod)**: Đọc các file SKILL trong thư mục `file://./.agents/skills/api-and-interface-design/` và `file://./.agents/skills/swagger-documentation/` khi viết APIs.
 
 Tuyệt đối tuân thủ **Polyglot Persistence** (chia để trị CSDL) và không code theo kiến trúc Monolithic. Mọi thiết kế phải dựa vào `.agents/`.
+
+---
+
+## 🚀 Strict Workflow Enforcement (Bắt buộc tuân thủ Quy trình)
+Mỗi khi nhận yêu cầu phát triển tính năng mới hoặc sửa lỗi, AI **BẮT BUỘC** phải tuân thủ nghiêm ngặt file `.agents/workflows/ai-development-workflow.md`.
+Để đảm bảo không bỏ sót yêu cầu, AI **BẮT BUỘC** phải:
+1. Ngay lập tức tạo hoặc cập nhật file Artifact `task.md` chứa một Checklist 6 bước tương ứng với file quy trình (Lên kế hoạch, Nhánh Git, Thực thi code, Cập nhật tài liệu, Tổng kết thuyết trình, Commit).
+2. Khi tới **Bước 4 (Cập nhật tài liệu)**, AI BẮT BUỘC phải tạo một thư mục riêng cho tính năng tại `docs/diagrams/<feature>/` và sinh ra đủ 3 file sơ đồ chuẩn học thuật: `activity_diagram.puml`, `sequence_diagram.puml`, `class_diagram.puml`.
+3. Khi tới **Bước 4**, AI BẮT BUỘC phải update 3 file sơ đồ trong `docs/diagrams/system-overview/`.
+4. Khi tới **Bước 4**, AI BẮT BUỘC phải tạo thêm file Code Flow tại `docs/code-flows/<tên-tính-năng>-flow.md` và tuân thủ tuyệt đối việc dùng đường dẫn tương đối (Relative path) trỏ đến dòng mã nguồn theo file luật `code-flow-documentation-standards.md`.
+5. Không bao giờ được báo cáo hoàn thành công việc nếu checklist trong `task.md` chưa được đánh dấu `[x]` đầy đủ.

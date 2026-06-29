@@ -1,0 +1,78 @@
+@startuml gamification_ledger_class
+title Sơ đồ Lớp (Class Diagram) - Gamification & Ledger
+header Tham chiếu Usecase: UC_BuyReward, UC_Badge, UC_Transfer
+
+class User {
+  - String id
+  - Integer starBalance
+  - Integer totalStarsEarned
+  - Integer level
+  - Integer currentStreak
+  - Integer activeDays
+  - Integer retroTickets
+  + addStars(amount: Integer): void
+  + deductStars(amount: Integer): void
+}
+
+class ShopItem {
+  - String id
+  - String name
+  - String type
+  - Integer priceStars
+  - Integer unlockLevel
+  - String familyId
+  + isAvailable(): Boolean
+}
+
+class Inventory {
+  - String id
+  - String rewardStatus
+  - Boolean isEquipped
+  - String itemId
+  - String userId
+  + equip(): void
+  + consume(): void
+}
+
+class Transaction {
+  - String id
+  - Integer amount
+  - String type
+  - String referenceId
+  - String description
+  - DateTime createdAt
+}
+
+class Achievement {
+  - String id
+  - String badgeType
+  - DateTime unlockedAt
+}
+
+class GamificationService {
+  + checkIn(kidId: String, isRetroactive: Boolean): void
+  + checkLevel(kidId: String): void
+  + handleChoreApprovedEvent(payload: Object): void
+}
+
+class LedgerService {
+  + transferStars(familyId: String, senderId: String, receiverId: String, amount: Integer): void
+  + spendStars(userId: String, amount: Integer): void
+  + awardStars(userId: String, amount: Integer): void
+}
+
+class ShopService {
+  + buyItem(kidId: String, itemId: String): void
+  + consumeReward(inventoryId: String): void
+}
+
+User "1" *-- "0..n" Transaction : makes (Composition)
+User "1" *-- "0..n" Inventory : owns (Composition)
+User "1" *-- "0..n" Achievement : earns (Composition)
+ShopItem "1" *-- "0..n" Inventory : instantiates (Composition)
+
+ShopService --> LedgerService : calls
+ShopService --> ShopItem : uses
+LedgerService --> Transaction : creates
+GamificationService --> Achievement : creates
+@enduml

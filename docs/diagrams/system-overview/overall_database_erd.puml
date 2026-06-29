@@ -22,6 +22,12 @@ TABLE(User, "User") {
   hashedPassword : VARCHAR
   role : ENUM('PARENT', 'KID')
   starBalance : INT
+  totalStarsEarned : INT
+  level : INT
+  activeDays : INT
+  currentStreak : INT
+  retroTickets : INT
+  deviceTokens : ARRAY
   FK(familyId) : UUID
   createdAt : TIMESTAMP
 }
@@ -44,30 +50,50 @@ TABLE(AssignedChore, "AssignedChore") {
   FK(childId) : UUID
 }
 
-TABLE(Reward, "Reward") {
+TABLE(ShopItem, "ShopItem") {
   PK(id) : UUID
   name : VARCHAR
-  price : INT
-  stock : INT
+  type : ENUM('REAL_REWARD', 'AVATAR_...')
+  priceStars : INT
+  unlockLevel : INT
+  buffEffect : JSONB
+  metadata : JSONB
   imageUrl : VARCHAR
-  FK(creatorId) : UUID
+  FK(familyId) : UUID
 }
 
 TABLE(Inventory, "Inventory") {
   PK(id) : UUID
-  isConsumed : BOOLEAN
-  consumedAt : TIMESTAMP
-  FK(rewardId) : UUID
-  FK(ownerId) : UUID
+  isEquipped : BOOLEAN
+  rewardStatus : ENUM('PENDING', 'DELIVERED')
+  FK(itemId) : UUID
+  FK(userId) : UUID
 }
 
 TABLE(Transaction, "Transaction") {
   PK(id) : UUID
   amount : INT
-  type : ENUM('EARN', 'SPEND')
+  type : ENUM('EARN', 'SPEND', 'PENALTY', 'TRANSFER')
   referenceId : UUID
+  description : VARCHAR
   FK(userId) : UUID
+  FK(familyId) : UUID
   createdAt : TIMESTAMP
+}
+
+TABLE(Achievement, "Achievement") {
+  PK(id) : UUID
+  badgeType : VARCHAR
+  unlockedAt : TIMESTAMP
+  FK(userId) : UUID
+}
+
+TABLE(Insight, "Insight") {
+  PK(id) : UUID
+  type : ENUM('WARNING', 'PRAISE', 'SUGGESTION')
+  message : TEXT
+  FK(childId) : UUID
+  FK(familyId) : UUID
 }
 
 ' Định nghĩa bảng MongoDB (NoSQL)
@@ -92,14 +118,18 @@ package "MongoDB (NoSQL)" {
 
 ' Các mối quan hệ (Relational Links)
 Family ||--o{ User : "1 : N"
+Family ||--o{ ShopItem : "1 : N"
+Family ||--o{ Transaction : "1 : N"
+Family ||--o{ Insight : "1 : N"
 User ||--o{ BaseChore : "1 : N (Creator)"
-User ||--o{ Reward : "1 : N (Creator)"
 User ||--o{ AssignedChore : "1 : N (Assignee)"
 User ||--o{ Inventory : "1 : N (Owner)"
 User ||--o{ Transaction : "1 : N"
+User ||--o{ Achievement : "1 : N"
+User ||--o{ Insight : "1 : N"
 
 BaseChore ||--o{ AssignedChore : "1 : N"
-Reward ||--o{ Inventory : "1 : N"
+ShopItem ||--o{ Inventory : "1 : N"
 
 ' Tham chiếu lỏng lẻo sang MongoDB (Logic liên kết)
 AssignedChore .. AiProcessLog : "Log Analysis (Loose)"

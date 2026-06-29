@@ -83,5 +83,5 @@ Em xin trình bày về tính năng Cốt lõi đầu tiên của hệ thống: 
 > - **Custom Decorator (@Roles):** Việc gán quyền API giờ đây chỉ đơn giản là đặt một Annotation lên hàm, giúp kiến trúc module hóa và dễ bảo trì.
 
 **4. Kết quả & Tương lai (Outcome & Future work):**
-> Hệ thống xác thực hiện tại đáp ứng hoàn hảo tiêu chí "Bảo mật cho Mẹ - Đơn giản cho Bé". Với nền tảng Auth và RBAC vững chắc này, hệ thống đã hoàn toàn sẵn sàng cho Phase 2: Xây dựng Module Sổ cái (Ledger) thực hiện các giao dịch điểm số an toàn tuyệt đối.
+> Hệ thống xác thực hiện tại đáp ứng hoàn hảo tiêu chí "Bảo mật cho Mẹ - Đơn giản cho Bé". Với nền tảng Auth và RBAC vững chắc này, hệ thống đã hoàn toàn sẵn sàng cho việc mở rộng, cụ thể là Module Sổ cái (Ledger) thực hiện các giao dịch điểm số an toàn tuyệt đối.
 > Em xin cảm ơn!

@@ -18,4 +18,6 @@ Chịu trách nhiệm về Hệ thống Game hóa (Gamification) để tạo đ�
 
 ## 4. Tình trạng (TODOs)
 
-- **Hệ thống Badges (Huy hiệu):** Hiện tại chưa Code logic phát sinh Huy hiệu (Achivements) theo dạng Event-driven (ví dụ: Bé quét nhà 10 lần liên tục thưởng huy hiệu Vàng). Sẽ mở rộng trong tương lai.
+- Đã hoàn thành hệ thống Event Listener (@nestjs/event-emitter) để lắng nghe sự kiện `chore.approved`.
+- Đã hoàn thành cấp phát Badge dựa theo Streak (7 ngày, 30 ngày).
+- Tích hợp Push Notifications khi nhận Badge mới.

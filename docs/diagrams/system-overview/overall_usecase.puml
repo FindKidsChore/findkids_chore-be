@@ -27,9 +27,17 @@ rectangle "Hệ thống FINDKIDS CHORE" {
 
     package "3. Cửa hàng & Phần thưởng (Shop/Rewards)" {
         usecase "Tạo phần thưởng (Reward)" as UC_CreateReward
-        usecase "Đổi sao lấy phần thưởng" as UC_BuyReward
+        usecase "Đổi sao lấy phần thưởng/trang bị" as UC_BuyReward
         usecase "Xác nhận sử dụng phần thưởng" as UC_ConsumeReward
         usecase "Xem bảng xếp hạng (Leaderboard)" as UC_Leaderboard
+    }
+
+    package "4. Gamification & System (Mở rộng)" {
+        usecase "Nhận huy hiệu & Thăng cấp" as UC_Badge
+        usecase "Chuyển sao (Transfer)" as UC_Transfer
+        usecase "Chat nhóm gia đình" as UC_Chat
+        usecase "Theo dõi vị trí (GPS)" as UC_Location
+        usecase "Xem báo cáo thống kê (Analytics)" as UC_Analytics
     }
 }
 
@@ -42,6 +50,10 @@ parent --> UC_Schedule
 parent --> UC_ApproveChore
 parent --> UC_CreateReward
 parent --> UC_ConsumeReward
+parent --> UC_Transfer
+parent --> UC_Chat
+parent --> UC_Location
+parent --> UC_Analytics
 
 ' Phân quyền Kid
 kid --> UC_Join
@@ -49,6 +61,10 @@ kid --> UC_ViewChore
 kid --> UC_SubmitChore
 kid --> UC_BuyReward
 kid --> UC_Leaderboard
+kid --> UC_Badge
+kid --> UC_Transfer
+kid --> UC_Chat
+kid --> UC_Location
 
 ' Hệ thống tự động
 system --> UC_AutoAssign

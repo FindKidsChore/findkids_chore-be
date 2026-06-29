@@ -1,4 +1,4 @@
-# Báo cáo Tổng kết Tính năng: Module Chore (Phase 1)
+# Báo cáo Tổng kết Tính năng: Module Chore
 
 ## Phần 1: Danh sách các File đã tạo/chỉnh sửa
 - `[MODIFY]` `packages/ts-types/src/chore.schema.ts`: Cập nhật schema thêm `repeatSchedule` và `alarmTime`.

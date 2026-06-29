@@ -1,4 +1,4 @@
-# TỔNG KẾT TÍNH NĂNG: ANALYTICS DASHBOARD (PHASE 6)
+# TỔNG KẾT TÍNH NĂNG: ANALYTICS DASHBOARD
 
 ## Phần 1: Danh sách các File đã tạo/chỉnh sửa
 
@@ -8,7 +8,10 @@
 - **[NEW] `apps/nestjs-core/src/modules/analytics/dto/analytics.dto.ts`**: Định nghĩa Payload và Query params (như `timeframe`).
 - **[MODIFY] `apps/nestjs-core/src/modules/ai/ai.service.ts`**: Bổ sung hàm `generateDashboardInsights` để gọi gRPC sang Python AI Microservice phục vụ cho việc sinh nhận xét.
 - **[MODIFY] `apps/nestjs-core/prisma/schema.prisma`**: Thêm model `Insight` để lưu trữ lịch sử các nhận xét được sinh ra.
-- **[MODIFY] `apps/nestjs-core/src/app.module.ts`**: Import `ScheduleModule` để kích hoạt tính năng Cronjob chạy ngầm hằng đêm.
+- **[NEW] `apps/nestjs-worker/src/modules/analytics-cron/analytics-cron.module.ts`**: Module worker chạy độc lập.
+- **[NEW] `apps/nestjs-worker/src/modules/analytics-cron/analytics-cron.service.ts`**: Đóng vai trò **Producer** đẩy Job vào BullMQ.
+- **[NEW] `apps/nestjs-worker/src/modules/analytics-cron/analytics.processor.ts`**: Đóng vai trò **Consumer** xử lý Job từ Queue.
+- **[MODIFY] `apps/nestjs-worker/src/app.module.ts`**: Đăng ký Module chạy ngầm vào Worker App.
 
 ## Phần 2: Luồng tương tác (Flow & Architecture)
 
@@ -23,24 +26,32 @@ Khi người dùng truy cập Dashboard:
 
 ```mermaid
 sequenceDiagram
-    participant Cron as Cronjob (ScheduleModule)
-    participant AS as AnalyticsService
-    participant DB as Prisma (PostgreSQL)
-    actor AI as AiService (gRPC Client)
-    participant FastAPI as AI Server (Python)
-
-    Note over Cron: Kích hoạt lúc 2:00 AM hằng ngày
-    Cron->>AS: generateDailyInsights()
-    AS->>DB: Lấy danh sách Family
-    loop Mỗi Family
-        AS->>DB: Query các việc nhà trong 7 ngày qua
-        DB-->>AS: Danh sách AssignedChore
-        AS->>AI: generateDashboardInsights(JSON Data)
-        AI->>FastAPI: gRPC Call (Dữ liệu thống kê)
-        FastAPI-->>AI: Trả về nhận xét (PRAISE, WARNING...)
-        AI-->>AS: Mảng Insights
-        AS->>DB: Lưu các Insight mới vào Database
+    box "Producer Layer"
+        participant Cron as Cronjob (Producer)
     end
+    
+    box "Message Broker Layer"
+        participant Redis as BullMQ (Queue)
+    end
+    
+    box "Consumer Layer"
+        participant Worker as Analytics Processor (Consumer)
+    end
+    
+    box "Data Layer"
+        participant DB as Prisma (PostgreSQL)
+    end
+
+    Note over Cron: Kích hoạt lúc 0:00 hằng ngày
+    Cron->>DB: Lấy danh sách Family
+    loop Mỗi Family
+        Cron->>Redis: Job 'calculate_family_stats' (Payload: familyId)
+    end
+    
+    Note over Worker: Chạy ngầm độc lập (nestjs-worker)
+    Redis->>Worker: Consume Job
+    Worker->>DB: Tính toán tổng Chores & Stars
+    Worker->>DB: (Tương lai) Ghi kết quả vào MongoDB
 ```
 
 ## Phần 3: Kịch bản Thuyết trình trước Hội đồng (Presentation Pitch)
@@ -56,8 +67,8 @@ Thưa Hội đồng, hệ thống FindKids Chore giúp phụ huynh giao việc n
 
 **3. Điểm nhấn Công nghệ (Technical Highlights):**
 Về mặt kiến trúc, hệ thống được thiết kế tối ưu và tách biệt:
-- **Xử lý Batch processing bằng Cronjob:** Tính năng AI Insights được chạy ngầm lúc 2:00 sáng thông qua module `@nestjs/schedule`. Việc chạy ngầm (Cron) và lưu nhận xét vào Database (bảng `Insight`) giúp các API Dashboard truy xuất dữ liệu một cách cực kỳ nhanh chóng thay vì phải gọi mô hình AI tốn kém On-the-fly (tính toán ngay lúc user truy cập).
-- **gRPC Protocol:** Khả năng phân tích thói quen được NestJS gửi sang một AI Microservice (viết bằng FastAPI/Python) thông qua giao thức gRPC siêu tốc, đảm bảo Node.js không bị nghẽn (block) khi xử lý các phép toán nặng của AI.
+- **Xử lý Message Queue bằng BullMQ:** Để tối ưu hóa hệ thống, chúng em đã bóc tách logic tính toán thống kê nặng nề ra khỏi luồng chính (Main API) và chuyển vào một Worker hoàn toàn độc lập (`nestjs-worker`). Producer sẽ đẩy hàng ngàn Job tính toán vào hàng đợi (Redis Queue).
+- **Kiến trúc Producer-Consumer:** Consumer sẽ rút Job ra khỏi hàng đợi một cách tuần tự để tính toán, giúp hệ thống không bao giờ bị sụp đổ (Crash) do Out Of Memory ngay cả khi số lượng Gia đình lên tới hàng trăm ngàn. Dữ liệu tính toán xong sẽ được lưu trữ song song mà không ảnh hưởng tới trải nghiệm người dùng thực.
 - **Tính toán Trend bằng SQL:** Sử dụng sức mạnh truy vấn của Prisma để so sánh đối chiếu số liệu của các mốc thời gian một cách chuẩn xác mà không cần load toàn bộ data vào RAM.
 
 **4. Kết quả & Tương lai (Outcome & Future work):**

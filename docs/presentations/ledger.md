@@ -2,10 +2,10 @@
 
 ## Phần 1: Danh sách các File đã tạo/chỉnh sửa
 
-- **[NEW]** `apps/nestjs-core/src/modules/ledger/ledger.controller.ts`: Tiếp nhận HTTP Request (thưởng/phạt thủ công, xem lịch sử).
-- **[NEW]** `apps/nestjs-core/src/modules/ledger/ledger.service.ts`: Xử lý giao dịch ACID trung tâm, tương tác trực tiếp với Prisma `$transaction`.
+- **[NEW]** `apps/nestjs-core/src/modules/ledger/ledger.controller.ts`: Tiếp nhận HTTP Request (thưởng/phạt thủ công, xem lịch sử, và **Chuyển sao - Transfer**).
+- **[NEW]** `apps/nestjs-core/src/modules/ledger/ledger.service.ts`: Xử lý giao dịch ACID trung tâm, tương tác trực tiếp với Prisma `$transaction` và áp dụng **Pessimistic Locking**.
 - **[NEW]** `apps/nestjs-core/src/modules/ledger/dto/ledger.dto.ts`: Zod schema validation thông qua package `@findkids/ts-types`.
-- **[NEW]** `packages/ts-types/src/ledger.schema.ts`: Định nghĩa schema cho ManualTransaction và HistoryQuery.
+- **[NEW]** `packages/ts-types/src/ledger.schema.ts`: Định nghĩa schema cho ManualTransaction, HistoryQuery và TransferStars.
 
 ## Phần 2: Luồng tương tác (Flow & Architecture)
 
@@ -13,12 +13,23 @@ Module Ledger đóng vai trò như một ngân hàng nội bộ. Dưới đây l
 
 ```mermaid
 sequenceDiagram
-    participant C as Controller (Ledger/Chore/Shop)
-    participant L as LedgerService
-    participant DB as PostgreSQL (Prisma)
+    actor Client as Người dùng (App)
+    
+    box "API Gateway Layer"
+        participant C as Controller (Ledger/Chore/Shop)
+    end
+    
+    box "Business Logic Layer"
+        participant L as LedgerService
+    end
+    
+    box "Data Layer"
+        participant DB as PostgreSQL (Prisma)
+    end
 
     %% Luồng Cộng điểm (Earn)
-    Note over C,DB: Luồng 1: Cộng sao (awardStars)
+    Note over Client, DB: Luồng 1: Cộng sao (awardStars)
+    Client->>C: Yêu cầu cộng điểm
     C->>L: Gọi awardStars(userId, amount)
     L->>DB: Prisma.$transaction START
     DB->>DB: Tăng starBalance (User)
@@ -27,7 +38,8 @@ sequenceDiagram
     L-->>C: Trả về kết quả
 
     %% Luồng Trừ điểm (Spend)
-    Note over C,DB: Luồng 2: Trừ sao (spendStars)
+    Note over Client, DB: Luồng 2: Trừ sao (spendStars)
+    Client->>C: Yêu cầu mua hàng/trừ điểm
     C->>L: Gọi spendStars(userId, amount)
     L->>DB: Prisma.$transaction START
     DB->>DB: SELECT starBalance
@@ -36,9 +48,30 @@ sequenceDiagram
         DB->>DB: Tạo mới Transaction (type=SPEND)
         DB-->>L: Commit thành công
         L-->>C: Trả về kết quả
+        C-->>Client: Thành công (200 OK)
     else starBalance < amount
         DB-->>L: Throw Exception
         L-->>C: Lỗi 400 (Insufficient balance)
+        C-->>Client: Báo lỗi không đủ sao
+    end
+    %% Luồng Chuyển điểm (Transfer)
+    Note over Client, DB: Luồng 3: Chuyển sao (transferStars)
+    Client->>C: POST /ledger/transfer
+    C->>L: Gọi transferStars(senderId, receiverId, amount)
+    L->>DB: Prisma.$transaction START
+    L->>L: Sort IDs (Chống Deadlock)
+    L->>DB: SELECT ... FOR UPDATE (Lock cả 2 User)
+    alt senderBalance >= amount
+        DB->>DB: Giảm starBalance (Sender)
+        DB->>DB: Tăng starBalance (Receiver)
+        DB->>DB: Tạo 2 Transaction (TRANSFER)
+        DB-->>L: Commit thành công
+        L-->>C: Trả về kết quả
+        C-->>Client: Chuyển sao thành công
+    else senderBalance < amount
+        DB-->>L: Throw Exception (Rollback)
+        L-->>C: Lỗi 400
+        C-->>Client: Báo lỗi không đủ sao
     end
 ```
 
@@ -56,8 +89,8 @@ Tiếp nối sự thành công của Hệ thống Xác thực, em xin phép gi�
 
 **3. Điểm nhấn Công nghệ (Technical Highlights):**
 > - **Cơ chế All-or-Nothing với Database Transaction:** Chúng em áp dụng chuẩn giao dịch ACID bằng cách sử dụng `Prisma.$transaction`. Việc cập nhật số dư của User và lưu lịch sử Transaction luôn diễn ra đồng thời. Nếu máy chủ sập giữa chừng, toàn bộ giao dịch sẽ tự động Rollback (hoàn tác), đảm bảo dữ liệu không bao giờ bị lệch.
-> - **Ngăn chặn Double-Spending và Âm điểm:** Trước khi thực thi bất kỳ giao dịch trừ điểm nào (mua đồ hay bị phạt), hệ thống thực hiện Lock/Check số dư theo thời gian thực (Real-time). Nếu số dư không đủ, một Exception sẽ chặn đứng chuỗi lệnh, tuyệt đối không để xảy ra trường hợp trẻ bị "Âm sao".
+> - **Ngăn chặn Double-Spending và Âm điểm bằng Pessimistic Locking:** Trước khi thực thi bất kỳ giao dịch trừ điểm nào (mua đồ hay bị phạt), hệ thống thực hiện Lock dòng (Row-level lock thông qua `SELECT ... FOR UPDATE`). Điều này đảm bảo triệt tiêu hoàn toàn Race Condition (lỗi xảy ra khi 10 request mua hàng gửi đến cùng 1 mili-giây). Đặc biệt trong tính năng Chuyển Sao (Transfer) giữa 2 bé, hệ thống áp dụng **Sort ID** trước khi cấp Lock để tuyệt đối ngăn chặn Deadlock.
 
 **4. Kết quả & Tương lai (Outcome & Future work):**
-> Module Ledger đã tạo ra một lớp móng tài chính vững chắc, chuẩn bị hoàn hảo cho Phase 3 (Quản lý việc nhà thực tế) và Shop Module.
+> Module Ledger đã tạo ra một lớp móng tài chính vững chắc, chuẩn bị hoàn hảo cho hệ thống Quản lý việc nhà thực tế và Shop Module.
 > Em xin cảm ơn!

@@ -184,6 +184,6 @@ describe('Shop & Inventory Flow (e2e)', () => {
       where: { id: inventoryId },
     });
     expect(inv).not.toBeNull();
-    expect(inv!.isConsumed).toBe(true);
+    expect(inv!.rewardStatus).toBe('DELIVERED');
   });
 });

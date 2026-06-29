@@ -6,6 +6,8 @@ import {
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { EventsGateway } from '../events/events.gateway';
 import { Role } from '@prisma/client';
+import { OnEvent } from '@nestjs/event-emitter';
+import { NotificationService } from '../notifications/notification.service';
 
 export const TITLES_ROADMAP = [
   {
@@ -85,7 +87,54 @@ export class GamificationService {
   constructor(
     private prisma: PrismaService,
     private eventsGateway: EventsGateway,
+    private notificationService: NotificationService,
   ) {}
+
+  /**
+   * Bắt sự kiện khi một công việc nhà được duyệt hoàn thành.
+   * Tính toán chuỗi (streak) và cấp phát Huy hiệu (Badge/Achievement).
+   */
+  @OnEvent('chore.approved')
+  async handleChoreApprovedEvent(payload: {
+    kidId: string;
+    choreId: string;
+    familyId: string;
+  }) {
+    const kid = await this.prisma.user.findUnique({
+      where: { id: payload.kidId },
+    });
+    if (!kid) return;
+
+    // MVP: Hardcoded Badge rules
+    const rules = [
+      { streak: 7, badgeType: '7_DAYS_STREAK', title: '7 Ngày Chăm Chỉ' },
+      { streak: 30, badgeType: '30_DAYS_STREAK', title: '30 Ngày Kỷ Luật' },
+    ];
+
+    for (const rule of rules) {
+      if (kid.currentStreak >= rule.streak) {
+        // Kiểm tra xem đã nhận huy hiệu này chưa
+        const existingBadge = await this.prisma.achievement.findFirst({
+          where: { userId: kid.id, badgeType: rule.badgeType },
+        });
+
+        if (!existingBadge) {
+          // Lưu huy hiệu vào DB
+          await this.prisma.achievement.create({
+            data: { userId: kid.id, badgeType: rule.badgeType },
+          });
+
+          // Gửi Push Notification cho bé
+          this.notificationService.queuePush({
+            userId: kid.id,
+            title: 'Huy hiệu mới! 🏅',
+            body: `Chúc mừng con đạt huy hiệu: ${rule.title}`,
+            data: { type: 'BADGE_UNLOCKED', badgeType: rule.badgeType },
+          });
+        }
+      }
+    }
+  }
 
   /**
    * Điểm danh hàng ngày cho bé. Hỗ trợ điểm danh bù nếu dùng vé.

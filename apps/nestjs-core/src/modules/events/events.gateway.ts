@@ -4,6 +4,9 @@ import {
   OnGatewayConnection,
   OnGatewayDisconnect,
   OnGatewayInit,
+  SubscribeMessage,
+  MessageBody,
+  ConnectedSocket,
 } from '@nestjs/websockets';
 import { Logger, UnauthorizedException } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
@@ -75,5 +78,45 @@ export class EventsGateway
   emitToFamily(familyId: string, event: string, payload: any) {
     this.server.to(familyId).emit(event, payload);
     this.logger.debug(`Emitted ${event} to family ${familyId}`);
+  }
+
+  /**
+   * Nhận tin nhắn chat từ Client và broadcast cho toàn bộ Gia đình.
+   */
+  @SubscribeMessage('send_message')
+  handleChatMessage(
+    @MessageBody() payload: { text: string; timestamp: string },
+    @ConnectedSocket() client: Socket,
+  ) {
+    const user = client.data.user;
+    if (!user || !user.familyId) return;
+
+    // Phát lại cho mọi người trong room
+    this.server.to(user.familyId).emit('receive_message', {
+      senderId: user.sub,
+      senderName: user.name || 'Unknown',
+      text: payload.text,
+      timestamp: payload.timestamp || new Date().toISOString(),
+    });
+  }
+
+  /**
+   * Cập nhật vị trí GPS (Live Tracking)
+   */
+  @SubscribeMessage('update_location')
+  handleLocationUpdate(
+    @MessageBody() payload: { lat: number; lng: number },
+    @ConnectedSocket() client: Socket,
+  ) {
+    const user = client.data.user;
+    if (!user || !user.familyId) return;
+
+    // Dùng client.broadcast để phát cho tất cả trừ người gửi
+    client.broadcast.to(user.familyId).emit('location_updated', {
+      userId: user.sub,
+      lat: payload.lat,
+      lng: payload.lng,
+      timestamp: new Date().toISOString(),
+    });
   }
 }

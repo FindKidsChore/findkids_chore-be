@@ -130,4 +130,19 @@ export class ShopController {
   ) {
     return this.shopService.consumeReward(user.id, user.familyId, inventoryId);
   }
+
+  /**
+   * Lấy metadata của các vật phẩm Avatar dành cho 3D Engine.
+   * Cần thiết để đồng bộ hiển thị nhân vật trên Client.
+   * @param user Thông tin người dùng
+   */
+  @Get('avatar-metadata')
+  @ApiOperation({ summary: 'Get avatar metadata for 3D Engine' })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns array of avatar items with metadata',
+  })
+  async getAvatarMetadata(@CurrentUser() user: any) {
+    return this.shopService.getAvatarMetadata(user.familyId);
+  }
 }

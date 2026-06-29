@@ -1,13 +1,14 @@
-# TỔNG KẾT VÀ THUYẾT TRÌNH: GAMIFICATION & REWARDS (PHASE 5)
+# TỔNG KẾT VÀ THUYẾT TRÌNH: GAMIFICATION & REWARDS
 
 ## Phần 1: Danh sách các File đã tạo/chỉnh sửa
 
 - **[NEW] `apps/nestjs-core/src/modules/gamification/gamification.module.ts`**: Đóng gói các tính năng Game hóa thành một Module độc lập, nhúng `PrismaModule` và `EventsModule`.
 - **[NEW] `apps/nestjs-core/src/modules/gamification/gamification.controller.ts`**: Cung cấp API `checkin`, `check-level` và `titles` cho Frontend Mobile gọi.
 - **[NEW] `apps/nestjs-core/src/modules/gamification/gamification.service.ts`**: Chứa Core Logic về cách tính điểm, nâng chuỗi (streak) và tự động xét duyệt thăng cấp (Level up).
+- **[MODIFY] `apps/nestjs-core/src/modules/gamification/gamification.service.ts`**: Bổ sung `@OnEvent('chore.approved')` để lắng nghe sự kiện, cấp phát Huy hiệu (Badges) và gửi Push Notification.
 - **[NEW] `apps/nestjs-core/prisma/seed.ts`**: Kịch bản (Script) khởi tạo các vật phẩm Avatar mặc định cho Cửa hàng (Mũ, Kính, Áo choàng...).
 - **[MODIFY] `apps/nestjs-core/src/modules/shop/shop.service.ts`**: Bổ sung luật Mutually Exclusive vào hàm `equipItem` (tự động cởi đồ cũ khi mặc đồ mới).
-- **[NEW] `apps/nestjs-core/src/modules/shop/shop.service.spec.ts`**: File Unit Test kiểm tra toàn bộ luồng Transaction (trừ tiền, mua đồ) đảm bảo an toàn tuyệt đối 100%.
+- **[NEW] `apps/nestjs-core/src/modules/shop/shop.service.spec.ts`**: File Unit Test kiểm tra toàn bộ luồng Transaction.
 
 ## Phần 2: Luồng tương tác (Flow & Architecture)
 
@@ -16,11 +17,24 @@ Luồng hoạt động khi trẻ em thực hiện "Điểm danh hàng ngày" ho�
 ```mermaid
 sequenceDiagram
     actor MobileApp as App Của Bé
-    participant Gateway as API Gateway (NestJS)
-    participant Gamification as Gamification Service
-    participant Shop as Shop Service
-    participant DB as Postgres (Prisma)
-    participant Events as Websocket (Events)
+    
+    box "API Gateway Layer"
+        participant Gateway as API Gateway (NestJS)
+    end
+    
+    box "Business Logic Layer"
+        participant Gamification as Gamification Service
+        participant Shop as Shop Service
+        participant Chore as Chore Service
+    end
+    
+    box "Data Layer"
+        participant DB as Postgres (Prisma)
+    end
+    
+    box "Events Layer"
+        participant Events as Websocket (Events)
+    end
 
     Note over MobileApp, Events: Luồng 1: Điểm danh và Thăng cấp
     MobileApp->>Gateway: POST /gamification/checkin
@@ -31,10 +45,17 @@ sequenceDiagram
     Events-->>MobileApp: Nhận thông báo Realtime!
     Gamification-->>MobileApp: Trả về {awardedStars, newLevel}
 
-    Note over MobileApp, Events: Luồng 2: Bé mua quà trong Cửa hàng
+    Note over MobileApp, Events: Luồng 2: Sự kiện Cấp phát Huy hiệu (Badges)
+    Chore->>Events: (Event Emitter) emit('chore.approved')
+    Gamification->>Events: @OnEvent('chore.approved')
+    Gamification->>DB: Tính Streak & Cấp phát Achievement
+    Gamification->>Events: Push Notification (Huy hiệu mới)
+
+    Note over MobileApp, Events: Luồng 3: Bé mua quà trong Cửa hàng
     MobileApp->>Gateway: POST /shop/:itemId/buy
     Gateway->>Shop: buyItem(kidId, itemId)
     Shop->>DB: Bắt đầu Transaction (BEGIN)
+    Shop->>DB: SELECT ... FOR UPDATE (Lock dòng)
     Shop->>DB: Trừ tiền (starBalance - price)
     Shop->>DB: Thêm vào Túi đồ (INSERT Inventory)
     Shop->>DB: Lưu Log (INSERT Transaction)
@@ -58,11 +79,11 @@ Trẻ em thường nhanh chán. Nếu chỉ giao việc và đưa tiền một c
 **3. Điểm nhấn Công nghệ (Technical Highlights):**
 Về mặt Kiến trúc Hệ thống, chúng tôi đã áp dụng các kỹ thuật rất khắt khe:
 
-- **Transaction ACID cho Cửa hàng:** Tiền (Sao) của bé là một loại tiền tệ. Để chống lại các hành vi gian lận (ấn mua 2 lần cùng 1 giây), mọi luồng mua hàng đều được đặt trong Database Transaction với cơ chế khóa, đảm bảo không bao giờ bị âm sao (Overdraft). Unit test của chúng tôi đã chứng minh độ bao phủ 100% cho luồng này.
+- **Transaction ACID cho Cửa hàng:** Tiền (Sao) của bé là một loại tiền tệ. Để chống lại các hành vi gian lận (ấn mua 2 lần cùng 1 giây), mọi luồng mua hàng đều được đặt trong Database Transaction với cơ chế khóa bi quan (Pessimistic Locking `SELECT ... FOR UPDATE`), đảm bảo không bao giờ bị âm sao (Overdraft).
 - **Thuật toán Trang bị Độc quyền (Mutually Exclusive):** Khi khoác áo mới, code tự động truy xuất và tháo bỏ áo cũ trong Database để đảm bảo tính hợp lý của Avatar (1 khe cắm / 1 đồ vật).
-- **Websocket Realtime:** Ngay khi bé điểm danh đủ số điểm, hàm nội bộ kích hoạt thăng cấp và lập tức đẩy (Push) một Broadcast Event qua Websocket về máy của cả Bố, Mẹ và Bé, tạo cảm giác ăn mừng tức thời (Instant Gratification).
+- **Websocket Realtime & Event-Driven:** Ngay khi bé điểm danh đủ số điểm, hàm nội bộ kích hoạt thăng cấp và lập tức đẩy (Push) một Broadcast Event qua Websocket về máy của cả Bố, Mẹ và Bé, tạo cảm giác ăn mừng tức thời (Instant Gratification). Hệ thống cũng sử dụng `@nestjs/event-emitter` tách rời logic cấp huy hiệu khỏi luồng xử lý việc nhà.
 
 **4. Kết quả & Tương lai (Outcome & Future work):**
-Phase 5 đã giúp FindKids Chore hoàn thiện vòng lặp Cốt lõi: **Giao việc -> Làm -> AI Chấm -> Có Tiền -> Đổi Quà**. Trong tương lai, chúng ta có thể Scale (mở rộng) hệ thống bằng cách áp dụng Kafka để hứng các Event thăng cấp nếu lượng tải cực kỳ lớn, hoặc tích hợp các thuật toán rớt đồ ngẫu nhiên (Gacha Box) để tăng thêm phần kịch tính cho ứng dụng.
+Module này đã giúp FindKids Chore hoàn thiện vòng lặp Cốt lõi: **Giao việc -> Làm -> AI Chấm -> Có Tiền -> Đổi Quà**. Trong tương lai, chúng ta có thể Scale (mở rộng) hệ thống bằng cách áp dụng Kafka để hứng các Event thăng cấp nếu lượng tải cực kỳ lớn, hoặc tích hợp các thuật toán rớt đồ ngẫu nhiên (Gacha Box) để tăng thêm phần kịch tính cho ứng dụng.
 
 Xin cảm ơn hội đồng đã lắng nghe!

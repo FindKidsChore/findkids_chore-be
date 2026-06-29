@@ -16,6 +16,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import {
   ManualTransactionDto,
   TransactionHistoryQueryDto,
+  TransferStarsDto,
 } from './dto/ledger.dto';
 import { Role } from '@prisma/client';
 
@@ -61,6 +62,22 @@ export class LedgerController {
       childId,
       query.page,
       query.limit,
+    );
+  }
+
+  @Post('transfer')
+  @Roles(Role.KID)
+  @ApiOperation({
+    summary: 'Kid transfers stars to another kid in the family',
+  })
+  async transferStars(@Req() req: any, @Body() dto: TransferStarsDto) {
+    const familyId = req.user.familyId;
+    const senderId = req.user.id;
+    return this.ledgerService.transferStars(
+      familyId,
+      senderId,
+      dto.receiverId,
+      dto.amount,
     );
   }
 }

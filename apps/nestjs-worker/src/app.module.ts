@@ -12,6 +12,8 @@ import { PrismaModule } from './shared/prisma/prisma.module';
 import { SharedModule } from './shared/shared.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { ChoreCronModule } from './modules/chore-cron/chore-cron.module';
+import { AnalyticsCronModule } from './modules/analytics-cron/analytics-cron.module';
+
 @Module({
   imports: [
     ScheduleModule.forRoot(),
@@ -37,6 +39,7 @@ import { ChoreCronModule } from './modules/chore-cron/chore-cron.module';
     SharedModule,
     NotificationsModule,
     ChoreCronModule,
+    AnalyticsCronModule,
   ],
 })
 export class AppModule implements NestModule {

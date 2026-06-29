@@ -12,6 +12,11 @@ enum Role {
   KID
 }
 
+enum RewardStatus {
+  PENDING
+  DELIVERED
+}
+
 model Family {
   id                  String    @id @default(uuid())
   name                String // Tên gia đình
@@ -165,6 +170,7 @@ model ShopItem {
   priceStars  Int // Giá mua (bằng sao)
   unlockLevel Int      @default(1) // Cấp độ tối thiểu bé cần đạt để mua
   buffEffect  Json? // Hiệu ứng tăng cường (VD: +10% sao khi làm việc nhà)
+  metadata    Json? // Siêu dữ liệu mở rộng (VD: AssetID cho 3D Engine của Unity)
   imageUrl    String? // Hình ảnh vật phẩm
 
   inventory Inventory[]
@@ -180,8 +186,8 @@ model Inventory {
   itemId String // ID của vật phẩm
   item   ShopItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
 
-  isEquipped Boolean @default(false) // Vật phẩm này có đang được mặc/trang bị lên Avatar không?
-  isConsumed Boolean @default(false) // Đã được sử dụng/nhận thưởng chưa (Dành cho REAL_REWARD)
+  isEquipped   Boolean       @default(false) // Vật phẩm này có đang được mặc/trang bị lên Avatar không?
+  rewardStatus RewardStatus? @default(PENDING) // Trạng thái trao quà (chỉ dùng cho REAL_REWARD)
 
   createdAt DateTime @default(now())
 

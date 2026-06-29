@@ -15,6 +15,7 @@ import {
 } from './dto/chore.dto';
 import { ChoreStatus, TransactionType, Role, Prisma } from '@prisma/client';
 import { NotificationService } from '../notifications/notification.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 @Injectable()
 export class ChoreService {
@@ -25,6 +26,7 @@ export class ChoreService {
     private aiService: AiService,
     private eventsGateway: EventsGateway,
     private notificationService: NotificationService,
+    private eventEmitter: EventEmitter2,
   ) {}
 
   /**
@@ -158,6 +160,13 @@ export class ChoreService {
           description: `Hoàn thành việc nhà: ${chore.title}`,
           referenceId: chore.id,
         },
+      });
+
+      // 4. Phát sự kiện cho Gamification Module (Badges/Streaks)
+      this.eventEmitter.emit('chore.approved', {
+        kidId: chore.kidId,
+        choreId: chore.id,
+        familyId: chore.familyId,
       });
 
       return updatedChore;

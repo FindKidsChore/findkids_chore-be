@@ -15,6 +15,9 @@ Module đóng vai trò là "Sổ cái" quản lý toàn bộ giao dịch và tà
 - API `manual-transaction` được bảo vệ bằng `@Roles(Role.PARENT)`, nghĩa là trẻ em không thể tự tạo giao dịch ảo cho mình.
 - Dữ liệu luôn bị cô lập theo `familyId`. Parent chỉ có thể tặng sao cho bé trong cùng nhà.
 
+## 1. Mở rộng (Phase 2)
+- Đã áp dụng `Pessimistic Locking` (SELECT ... FOR UPDATE) trong ShopModule và API `transferStars` để triệt tiêu hoàn toàn Race Condition khi chịu tải đồng thời.
+- Hỗ trợ API `POST /ledger/transfer` để trẻ em chuyển sao cho nhau một cách an toàn.
+
 ## 📝 Tình trạng (TODOs)
-- (Tùy chọn) Có thể áp dụng Lock Database (SELECT ... FOR UPDATE) nếu hệ thống có quá nhiều request mua hàng đồng thời trong ShopModule. Hiện tại xử lý ở mức ứng dụng và Prisma Transaction cơ bản.
-- Có thể thêm các API chuyển sao giữa các bé (TRANSFER) sau này.
+- Mở rộng thêm tính năng cho vay hoặc tính lãi suất định kỳ.

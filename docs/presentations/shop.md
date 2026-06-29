@@ -1,4 +1,4 @@
-# Báo cáo Tổng kết Tính năng: Module Shop & Real Rewards (Phase 1)
+# Báo cáo Tổng kết Tính năng: Module Shop & Real Rewards
 
 ## Phần 1: Danh sách các File đã tạo/chỉnh sửa
 - `[MODIFY]` `apps/nestjs-core/src/modules/shop/shop.service.ts`: Cài đặt API `consumeReward` dùng để Bố/mẹ xác nhận đã trao thưởng (VD: mua kẹo, đi xem phim) cho trẻ.
