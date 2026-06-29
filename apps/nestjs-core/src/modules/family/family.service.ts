@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { UpdateKidProfileDto, UpdateFamilyDto } from './dto/family.dto';
-import { Role } from '@prisma/client';
+import { Role, Prisma } from '@prisma/client';
 
 @Injectable()
 export class FamilyService {
@@ -134,37 +134,37 @@ export class FamilyService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      // 1. Xóa các Chore PENDING, REJECTED, OVERDUE do parent này tạo
+      // 1. Xóa các Chore PENDING, REJECTED do parent này tạo
       await tx.assignedChore.deleteMany({
         where: {
           parentId,
           familyId,
-          status: { in: ['PENDING', 'REJECTED', 'OVERDUE'] }
+          status: { in: ['PENDING', 'REJECTED'] }
         }
       });
 
-      // 2. Chuyển quyền xử lý các Chore PENDING_APPROVAL sang cho Parent khác
+      // 2. Chuyển quyền xử lý các Chore WAITING_APPROVAL sang cho Parent khác
       await tx.assignedChore.updateMany({
         where: {
           parentId,
           familyId,
-          status: 'PENDING_APPROVAL'
+          status: 'WAITING_APPROVAL'
         },
         data: {
           parentId: otherParent.id
         }
       });
 
-      // (Các chore COMPLETED tự động giữ nguyên do liên kết parentId vẫn hợp lệ nếu dùng SetNull hoặc không có action xóa DB?
+      // (Các chore APPROVED tự động giữ nguyên do liên kết parentId vẫn hợp lệ nếu dùng SetNull hoặc không có action xóa DB?
       // Wait, Schema says: parent User @relation("ParentChores", fields: [parentId], references: [id], onDelete: Cascade)
-      // Nếu ta xóa User (parent này), CASCADE sẽ xóa sạch mọi Chore do parent này giao! Bao gồm cả COMPLETED.
-      // Điều này sẽ làm mất lịch sử làm việc của trẻ. Để giữ lịch sử, ta phải đổi parentId của các chore COMPLETED sang otherParent luôn, hoặc SetNull.
+      // Nếu ta xóa User (parent này), CASCADE sẽ xóa sạch mọi Chore do parent này giao! Bao gồm cả APPROVED.
+      // Điều này sẽ làm mất lịch sử làm việc của trẻ. Để giữ lịch sử, ta phải đổi parentId của các chore APPROVED sang otherParent luôn, hoặc SetNull.
       // Vì schema yêu cầu parentId không được null, ta sẽ gán cho otherParent.
       await tx.assignedChore.updateMany({
         where: {
           parentId,
           familyId,
-          status: 'COMPLETED'
+          status: 'APPROVED'
         },
         data: {
           parentId: otherParent.id
@@ -176,7 +176,7 @@ export class FamilyService {
         where: {
           parentId,
           familyId,
-          repeatSchedule: { not: null }
+          repeatSchedule: { not: Prisma.DbNull }
         },
         data: {
           parentId: otherParent.id

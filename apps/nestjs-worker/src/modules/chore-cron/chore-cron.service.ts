@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../../shared/prisma/prisma.service';
+import { Prisma } from '@prisma/client';
 
 const DAY_MAP = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
@@ -29,7 +30,7 @@ export class ChoreCronService {
 
       const templates = await this.prisma.assignedChore.findMany({
         where: {
-          repeatSchedule: { not: null },
+          repeatSchedule: { not: Prisma.DbNull },
           baseChoreId: null, // Đảm bảo đây là bản gốc (template)
           OR: whereOr,
         },
@@ -78,7 +79,7 @@ export class ChoreCronService {
               streakTarget: template.streakTarget,
               requireProof: template.requireProof,
               aiReview: template.aiReview,
-              repeatSchedule: null, // Clone thì không lặp lại nữa
+              repeatSchedule: Prisma.DbNull, // Clone thì không lặp lại nữa
               baseChoreId: template.id, // Liên kết lại với template gốc
               dueDate: endOfToday, // Hạn chót là cuối ngày hôm nay
             }

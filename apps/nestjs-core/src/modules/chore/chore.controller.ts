@@ -32,6 +32,13 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 export class ChoreController {
   constructor(private readonly choreService: ChoreService) {}
 
+  /**
+   * Tạo một việc nhà mới cho bé.
+   * Chỉ dành cho Phụ huynh (Parent).
+   * @param user Thông tin Phụ huynh đang đăng nhập
+   * @param dto Dữ liệu tạo việc nhà
+   */
+
   @Post()
   @ApiOperation({ summary: 'Create a new chore for a kid (Parent only)' })
   @ApiResponse({ status: 201, description: 'Chore created successfully' })
@@ -43,7 +50,10 @@ export class ChoreController {
   async createChore(@CurrentUser() user: any, @Body() dto: CreateChoreDto) {
     return this.choreService.createChore(user.id, user.familyId, dto);
   }
-
+  /**
+   * Lấy danh sách các mẫu việc nhà có sẵn (Task Templates).
+   * Dùng để gợi ý cho phụ huynh khi tạo việc nhà.
+   */
   @Get('templates')
   @ApiOperation({
     summary: 'Get list of task templates for quick chore creation',
@@ -55,7 +65,12 @@ export class ChoreController {
   async getTemplates() {
     return this.choreService.getTemplates();
   }
-
+  /**
+   * Lấy danh sách toàn bộ việc nhà của gia đình.
+   * Có thể lọc theo ngày.
+   * @param user Thông tin người dùng hiện tại
+   * @param date Ngày muốn lọc (YYYY-MM-DD)
+   */
   @Get('family')
   @ApiOperation({ summary: 'Get all chores for the family' })
   @ApiQuery({
@@ -71,7 +86,11 @@ export class ChoreController {
   ) {
     return this.choreService.getFamilyChores(user.familyId, date);
   }
-
+  /**
+   * Lấy danh sách việc nhà được giao cho một bé cụ thể.
+   * @param user Thông tin người dùng hiện tại
+   * @param kidId ID của bé
+   */
   @Get('kid/:kidId')
   @ApiOperation({ summary: 'Get all chores for a specific kid' })
   @ApiResponse({
@@ -81,7 +100,13 @@ export class ChoreController {
   async getKidChores(@CurrentUser() user: any, @Param('kidId') kidId: string) {
     return this.choreService.getKidChores(user.familyId, kidId);
   }
-
+  /**
+   * Bé nộp kết quả việc nhà (hoàn thành).
+   * Có thể yêu cầu upload ảnh minh chứng (nếu có yêu cầu từ phụ huynh).
+   * @param user Thông tin bé đang đăng nhập
+   * @param id ID của việc nhà
+   * @param dto Dữ liệu nộp (VD: imageUrl)
+   */
   @Put(':id/submit')
   @ApiOperation({ summary: 'Kid submits a chore (Kid only)' })
   @ApiResponse({

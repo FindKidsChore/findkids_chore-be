@@ -25,6 +25,12 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 export class ShopController {
   constructor(private readonly shopService: ShopService) {}
 
+  /**
+   * Lấy danh sách toàn bộ các vật phẩm đang có trong Cửa hàng của Gia đình.
+   * Bao gồm cả vật phẩm ảo (Avatar, Phụ kiện) mặc định của hệ thống
+   * và các phần thưởng thực tế (Real-world rewards) do Phụ huynh tự tạo.
+   * @param user Thông tin người dùng hiện tại (Lấy từ JWT)
+   */
   @Get()
   @ApiOperation({ summary: 'Get all shop items available to the family' })
   @ApiResponse({ status: 200, description: 'Returns an array of shop items' })
@@ -32,6 +38,13 @@ export class ShopController {
     return this.shopService.getShopItems(user.familyId);
   }
 
+  /**
+   * Phụ huynh tạo thêm các Phần thưởng thực tế (Custom Reward) vào cửa hàng.
+   * Ví dụ: "Đi xem phim", "Đồ chơi mới", "Ăn gà rán" với mức giá sao (star) tương ứng.
+   * Chỉ User có Role là PARENT mới được phép gọi API này.
+   * @param user Thông tin Phụ huynh
+   * @param dto Dữ liệu tạo phần thưởng
+   */
   @Post()
   @ApiOperation({ summary: 'Create a custom real reward (Parent only)' })
   @ApiResponse({ status: 201, description: 'Reward created successfully' })
@@ -43,6 +56,12 @@ export class ShopController {
     return this.shopService.createCustomReward(user.id, user.familyId, dto);
   }
 
+  /**
+   * Trẻ em (Kid) thực hiện quy đổi Sao (Stars) để mua vật phẩm/phần thưởng.
+   * Hệ thống sẽ kiểm tra số dư Sao của bé. Nếu đủ, trừ Sao và thêm vật phẩm vào Túi đồ (Inventory).
+   * @param user Thông tin Trẻ em
+   * @param itemId ID của vật phẩm/phần thưởng cần mua
+   */
   @Post(':itemId/buy')
   @ApiOperation({ summary: 'Kid buys an item from the shop (Kid only)' })
   @ApiResponse({
@@ -57,6 +76,12 @@ export class ShopController {
     return this.shopService.buyItem(user.id, user.familyId, itemId);
   }
 
+  /**
+   * Lấy danh sách túi đồ (Inventory) chứa các vật phẩm mà Trẻ em đã mua.
+   * Dùng để hiển thị các Avatar/Phụ kiện có thể trang bị,
+   * hoặc các phần thưởng thực tế đang chờ Phụ huynh duyệt/trao tặng.
+   * @param user Thông tin người dùng
+   */
   @Get('inventory')
   @ApiOperation({ summary: 'Get kid inventory items' })
   @ApiResponse({
@@ -64,13 +89,20 @@ export class ShopController {
     description: 'Returns an array of inventory items',
   })
   async getInventory(@CurrentUser() user: any) {
-    // Both Parent and Kid can view Kid's inventory?
-    // Wait, if parent calls this, it will view parent's inventory (which is empty).
-    // We should probably allow parent to view kid's inventory by passing kidId,
-    // but for now let's just use user.id (Kid views own inventory).
+    // Cả Phụ huynh (Parent) và Trẻ em (Kid) đều có thể xem túi đồ (inventory) của Kid?
+    // Khoan đã, nếu Parent gọi API này, hệ thống sẽ lấy túi đồ của Parent (vốn dĩ rỗng).
+    // Có lẽ sau này chúng ta nên cho phép Parent xem túi đồ của Kid bằng cách truyền lên kidId,
+    // nhưng tạm thời bây giờ cứ dùng user.id (Kid tự xem túi đồ của chính mình).
     return this.shopService.getInventory(user.id);
   }
 
+  /**
+   * Trẻ em thực hiện Trang bị (Equip) hoặc Tháo (Unequip) một vật phẩm ảo (Avatar/Phụ kiện).
+   * Cập nhật trạng thái hiển thị của nhân vật trên App.
+   * @param user Thông tin Trẻ em
+   * @param inventoryId ID của bản ghi Inventory cần thao tác
+   * @param dto Trạng thái muốn set (isEquipped)
+   */
   @Put('inventory/:inventoryId/equip')
   @ApiOperation({ summary: 'Equip or unequip an avatar item (Kid only)' })
   @ApiResponse({ status: 200, description: 'Item equipped status updated' })
@@ -82,6 +114,13 @@ export class ShopController {
     return this.shopService.equipItem(user.id, inventoryId, dto);
   }
 
+  /**
+   * Phụ huynh xác nhận đã trao Phần thưởng thực tế cho bé.
+   * Chuyển trạng thái của vật phẩm trong Inventory từ chưa dùng (false) sang đã dùng (true).
+   * Chỉ User có Role là PARENT mới được phép thao tác.
+   * @param user Thông tin Phụ huynh
+   * @param inventoryId ID của phần thưởng thực tế trong túi đồ của bé
+   */
   @Put('inventory/:inventoryId/consume')
   @ApiOperation({ summary: 'Mark a real reward as consumed (Parent only)' })
   @ApiResponse({ status: 200, description: 'Reward marked as consumed' })

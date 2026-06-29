@@ -13,7 +13,7 @@ import {
   SubmitChoreDto,
   ReviewChoreDto,
 } from './dto/chore.dto';
-import { ChoreStatus, TransactionType, Role } from '@prisma/client';
+import { ChoreStatus, TransactionType, Role, Prisma } from '@prisma/client';
 import { NotificationService } from '../notifications/notification.service';
 
 @Injectable()
@@ -57,7 +57,7 @@ export class ChoreService {
         alarmTime: dto.alarmTime,
         requireProof: dto.requireProof,
         aiReview: dto.aiReview,
-        repeatSchedule: dto.repeatSchedule ? dto.repeatSchedule : null,
+        repeatSchedule: dto.repeatSchedule ? dto.repeatSchedule : Prisma.DbNull,
         status: ChoreStatus.PENDING,
       },
     });
@@ -110,7 +110,7 @@ export class ChoreService {
    */
   async getKidChores(familyId: string, kidId: string) {
     return this.prisma.assignedChore.findMany({
-      where: { familyId, kidId, repeatSchedule: null },
+      where: { familyId, kidId, repeatSchedule: { equals: Prisma.DbNull } },
       orderBy: { dueDate: 'asc' },
     });
   }
