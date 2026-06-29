@@ -8,11 +8,13 @@ describe('Shop & Inventory Flow (e2e)', () => {
   let app: INestApplication;
 
   let parentToken: string;
-
+  let parentId: string;
+  let familyId: string;
   let kidToken: string;
   let kidId: string;
   let customRewardId: string;
   let inventoryId: string;
+  let globalItemId: string;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
