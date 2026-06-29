@@ -1,0 +1,17 @@
+@startuml uc_location_tracking_class
+title Sơ đồ Lớp (Class Diagram) - Theo dõi Vị trí
+header Tham chiếu Usecase: UC_LocationTracking
+
+class User {
+  - String id
+  - Json lastLocation
+  + updateLocation(lat: Float, lng: Float): void
+}
+
+class EventsGateway {
+  + handleLocationUpdate(payload: Object): void
+  - emitToFamily(familyId: String, event: String, data: Object): void
+}
+
+EventsGateway ..> User : Cập nhật lastLocation
+@enduml

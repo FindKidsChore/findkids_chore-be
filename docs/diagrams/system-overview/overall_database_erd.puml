@@ -98,19 +98,18 @@ TABLE(Insight, "Insight") {
 
 ' Định nghĩa bảng MongoDB (NoSQL)
 package "MongoDB (NoSQL)" {
-  TABLE(AiProcessLog, "ai_process_logs") {
+  TABLE(AiProcessLog, "AiProcessLog") {
     PK(_id) : ObjectId
-    choreId : UUID
     accuracyScore : FLOAT
-    boundingBoxes : ARRAY
-    imageHash : VARCHAR
-    timestamp : ISODate
+    boundingBoxes : JSON
+    FK(choreId) : UUID
   }
 
-  TABLE(ChatMessage, "chat_messages") {
+  TABLE(ChatMessage, "ChatMessage") {
     PK(_id) : ObjectId
-    familyId : UUID
-    senderId : UUID
+    FK(familyId) : UUID
+    FK(senderId) : UUID
+    senderName : VARCHAR
     content : TEXT
     timestamp : ISODate
   }

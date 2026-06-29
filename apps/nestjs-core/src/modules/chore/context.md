@@ -23,6 +23,7 @@ Quản lý các nghiệp vụ liên quan đến Việc nhà (Chore) của ứng 
 - Quá trình cộng sao (Tặng điểm thưởng) bắt buộc phải nằm trong một **Prisma $transaction** (`executeApproveChoreTransaction`) để đảm bảo tính toàn vẹn dữ liệu: Tiền không bị cộng mà chore chưa được update, hoặc ngược lại.
 - Dữ liệu Chore thuộc về một `familyId`. Phải query bằng `familyId` trong mọi API để tránh lộ dữ liệu nhà khác (Multi-tenant isolation).
 - **Socket.io Gateway** (`EventsGateway`) được cấu hình để gửi notification theo room là `familyId`. Khi connect, client bắt buộc gửi JWT Token hợp lệ thì mới được join vào Room tương ứng.
+- **Truy vấn JSON Field trong Prisma:** Bảng Chore có trường `repeatSchedule` kiểu `Json?`. Khi muốn query/filter các bản ghi có giá trị null ở trường này, **BẮT BUỘC** phải dùng hằng số `Prisma.DbNull` hoặc `Prisma.JsonNull` thay vì dùng kiểu `null` nguyên thủy của JavaScript/TypeScript. Nếu không, trình biên dịch TS sẽ báo lỗi "Type 'null' is not assignable to type 'InputJsonValue'".
 
 ## 4. Tình trạng (TODOs)
 

@@ -108,6 +108,7 @@ export class GamificationService {
     // MVP: Hardcoded Badge rules
     const rules = [
       { streak: 7, badgeType: '7_DAYS_STREAK', title: '7 Ngày Chăm Chỉ' },
+      { streak: 14, badgeType: '14_DAYS_STREAK', title: '14 Ngày Bền Bỉ' },
       { streak: 30, badgeType: '30_DAYS_STREAK', title: '30 Ngày Kỷ Luật' },
     ];
 

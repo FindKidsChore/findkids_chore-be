@@ -2,19 +2,15 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule } from './../src/app.module';
-import { PrismaService } from '../src/common/prisma/prisma.service';
+import { PrismaService } from '../src/shared/prisma/prisma.service';
 
 describe('Shop & Inventory Flow (e2e)', () => {
   let app: INestApplication;
 
   let parentToken: string;
-  let parentId: string;
-  let familyId: string;
 
   let kidToken: string;
   let kidId: string;
-
-  let globalItemId: string;
   let customRewardId: string;
   let inventoryId: string;
 

@@ -12,6 +12,7 @@ Quản lý thông tin gia đình (Family) và các thành viên (Users) trong gi
 ## 3. Những lưu ý kỹ thuật (Gotchas/Security)
 - Family là mô hình **Multi-tenant**. Mọi truy vấn liên quan đến User, Chore, Reward đều phải kèm theo `familyId` lấy từ JWT payload để đảm bảo người dùng nhà này không nhìn thấy dữ liệu nhà khác.
 - Dữ liệu trả về từ Family API tuyệt đối không chứa password, pinCode hay thông tin riêng tư.
+- **TypeScript Enum vs Prisma Enum:** Khi cập nhật dữ liệu có kiểu Enum bằng Prisma (như đổi `ChoreStatus` sang `OVERDUE` khi Parent rời nhóm), cần sử dụng chính xác thành viên Enum do Prisma tự sinh ra (`ChoreStatus.OVERDUE`) thay vì gán trực tiếp bằng chuỗi string (`'OVERDUE'`). Nếu không TypeScript sẽ báo lỗi Type mismatch. Cần kiểm tra kỹ các trường DTO (như `UpdateFamilyDto`) để không sót thuộc tính cơ bản như `name`.
 
 ## 4. Tình trạng (TODOs)
 - **ĐÃ XONG**: Bổ sung tính năng thay đổi tên Family, cài đặt (settings) của Family (`PATCH /family/:id`).

@@ -6,14 +6,16 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { CreateShopItemDto, EquipItemDto } from './dto/shop.dto';
-import { Role, TransactionType, RewardStatus } from '@prisma/client';
+import { Role, TransactionType } from '@prisma/client';
 import { NotificationService } from '../notifications/notification.service';
+import { EventsGateway } from '../events/events.gateway';
 
 @Injectable()
 export class ShopService {
   constructor(
     private prisma: PrismaService,
     private notificationService: NotificationService,
+    private eventsGateway: EventsGateway,
   ) {}
 
   /**
@@ -244,6 +246,13 @@ export class ShopService {
       title: 'Quà đã được trao! 🎁',
       body: `Bố/mẹ đã trao cho con phần thưởng: ${inv.item.name}.`,
       data: { inventoryId, type: 'REWARD_DELIVERED' },
+    });
+
+    // Phát event qua Socket.io
+    this.eventsGateway.emitToFamily(familyId, 'reward_delivered', {
+      inventoryId,
+      itemName: inv.item.name,
+      userId: inv.userId,
     });
 
     return updated;

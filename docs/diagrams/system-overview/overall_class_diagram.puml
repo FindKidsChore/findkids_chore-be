@@ -89,6 +89,20 @@ class Insight {
   - String childId
 }
 
+class ChatMessage {
+  - String id
+  - String familyId
+  - String senderId
+  - String senderName
+  - String content
+}
+
+class EventsGateway {
+  + emitToFamily()
+  + handleChatMessage()
+  + handleLocationUpdate()
+}
+
 ' Mối quan hệ UML
 Family "1" o-- "1..n" User : contains (Aggregation)
 User "1" *-- "0..n" BaseChore : creates (Composition)
@@ -98,6 +112,7 @@ User "1" *-- "0..n" Inventory : owns (Composition)
 User "1" *-- "0..n" Transaction : makes (Composition)
 User "1" *-- "0..n" Achievement : earns (Composition)
 User "1" *-- "0..n" Insight : receives (Composition)
+Family "1" *-- "0..n" ChatMessage : contains (Composition)
 
 BaseChore "1" *-- "0..n" AssignedChore : spawns (Composition)
 ShopItem "1" *-- "0..n" Inventory : instantiates (Composition)

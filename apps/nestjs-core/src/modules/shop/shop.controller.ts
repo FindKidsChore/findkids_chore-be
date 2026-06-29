@@ -98,35 +98,33 @@ export class ShopController {
 
   /**
    * Trẻ em thực hiện Trang bị (Equip) hoặc Tháo (Unequip) một vật phẩm ảo (Avatar/Phụ kiện).
-   * Cập nhật trạng thái hiển thị của nhân vật trên App.
    * @param user Thông tin Trẻ em
-   * @param inventoryId ID của bản ghi Inventory cần thao tác
-   * @param dto Trạng thái muốn set (isEquipped)
+   * @param inventoryId ID của bản ghi inventory
+   * @param dto Data chứa cờ isEquipped
    */
-  @Put('inventory/:inventoryId/equip')
+  @Put('inventory/:id/equip')
   @ApiOperation({ summary: 'Equip or unequip an avatar item (Kid only)' })
   @ApiResponse({ status: 200, description: 'Item equipped status updated' })
   async equipItem(
     @CurrentUser() user: any,
-    @Param('inventoryId') inventoryId: string,
+    @Param('id') inventoryId: string,
     @Body() dto: EquipItemDto,
   ) {
     return this.shopService.equipItem(user.id, inventoryId, dto);
   }
 
   /**
-   * Phụ huynh xác nhận đã trao Phần thưởng thực tế cho bé.
-   * Chuyển trạng thái của vật phẩm trong Inventory từ chưa dùng (false) sang đã dùng (true).
-   * Chỉ User có Role là PARENT mới được phép thao tác.
+   * Phụ huynh đánh dấu đã trao phần thưởng thực tế (Real Reward) cho bé.
+   * Cập nhật trạng thái thành DELIVERED.
    * @param user Thông tin Phụ huynh
-   * @param inventoryId ID của phần thưởng thực tế trong túi đồ của bé
+   * @param inventoryId ID của bản ghi inventory
    */
-  @Put('inventory/:inventoryId/consume')
-  @ApiOperation({ summary: 'Mark a real reward as consumed (Parent only)' })
-  @ApiResponse({ status: 200, description: 'Reward marked as consumed' })
-  async consumeReward(
+  @Put('inventory/:id/deliver')
+  @ApiOperation({ summary: 'Mark a real reward as delivered (Parent only)' })
+  @ApiResponse({ status: 200, description: 'Reward marked as delivered' })
+  async deliverReward(
     @CurrentUser() user: any,
-    @Param('inventoryId') inventoryId: string,
+    @Param('id') inventoryId: string,
   ) {
     return this.shopService.consumeReward(user.id, user.familyId, inventoryId);
   }

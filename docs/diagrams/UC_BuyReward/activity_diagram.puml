@@ -1,4 +1,4 @@
-@startuml gamification_ledger_activity
+@startuml uc_buy_reward_activity
 title Sơ đồ Hoạt động (Activity Diagram)
 header Tham chiếu Usecase: Đổi sao lấy phần thưởng (UC_BuyReward)
 

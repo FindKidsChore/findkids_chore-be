@@ -108,4 +108,4 @@ Family ||--o{ User : "1 : N"
 
 ## 5. Khả năng áp dụng (Enforcement)
 - Mọi sơ đồ PlantUML phải bắt đầu bằng `@startuml` và kết thúc bằng `@enduml`.
-- AI phải tự động sinh file `.puml` vào thư mục `docs/diagrams/<feature>/` tương ứng mỗi khi hoàn thành code tính năng.
+- AI phải tự động sinh file `.puml` vào thư mục `docs/diagrams/UC_<Tên_Usecase>/` tương ứng mỗi khi hoàn thành code tính năng. Tên thư mục BẮT BUỘC phải đặt theo tiền tố `UC_` (ví dụ: `UC_BuyReward`, `UC_FamilyChat`), tuyệt đối không được dùng các tên feature chung chung.

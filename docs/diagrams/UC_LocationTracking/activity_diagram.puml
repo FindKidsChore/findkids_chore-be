@@ -1,0 +1,27 @@
+@startuml uc_location_tracking_activity
+title Sơ đồ Hoạt động (Activity Diagram) - Cập nhật Vị trí
+header Tham chiếu Usecase: UC_LocationTracking
+
+start
+
+:Thiết bị Client lấy được toạ độ GPS;
+:Client phát sự kiện "update_location" qua Socket.io;
+
+if (Token JWT hợp lệ & User có familyId?) then (Yes)
+  :EventsGateway tiếp nhận Payload {lat, lng};
+  :Lưu toạ độ mới vào bảng User (lastLocation);
+  
+  if (Lưu CSDL thành công?) then (Yes)
+    :Gateway broadcast "location_updated" tới familyId Room;
+    :Các thiết bị khác trong gia đình nhận sự kiện;
+    :UI Bản đồ trên các thiết bị khác tự động cập nhật vị trí;
+  else (No)
+    :Ghi log lỗi CSDL;
+  endif
+else (No)
+  :Bỏ qua yêu cầu hoặc Ngắt kết nối Client;
+endif
+
+stop
+
+@enduml

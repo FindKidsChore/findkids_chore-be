@@ -34,3 +34,10 @@ Tài liệu này giúp bạn trả lời khi bị hội đồng hỏi: *"Làm sa
    this.eventsGateway.server.to(familyId).emit('gamification.badge_earned', data);
    ```
    Tất cả màn hình điện thoại của Bố và Bé đều sẽ tự động nảy thông báo (Snackbar/Toast) ngay lập tức mà không cần F5.
+
+## 3. Luồng Client Push to Server (Live Location Tracking)
+- Không chỉ đẩy dữ liệu xuống, Socket còn mở kênh nhận dữ liệu từ App đẩy lên liên tục (Tọa độ GPS) thông qua `@SubscribeMessage('update_location')` tại [events.gateway.ts](../../apps/nestjs-core/src/modules/events/events.gateway.ts#L127).
+- **Quy trình:**
+  1. Client gửi toạ độ GPS.
+  2. Server lấy thông tin user từ `client.data.user`, lập tức gọi `prisma.user.update` để lưu vị trí mới nhất vào DB.
+  3. Server tự động `client.broadcast.to(user.familyId)` đẩy toạ độ mới cho mọi người khác trong gia đình (trừ người gửi) để vẽ lên bản đồ thời gian thực.

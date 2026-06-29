@@ -30,7 +30,7 @@ Thư mục này chứa cấu trúc cơ sở dữ liệu (Database Schema) cốt 
 1. **Lệnh Migration**: 
    - Không được dùng `prisma migrate dev` nếu có cảnh báo dữ liệu (trên môi trường non-interactive).
    - Trong quá trình code tính năng mới chưa ổn định, hãy dùng `npx prisma db push`.
-   - Bất cứ khi nào đổi file `schema.prisma`, phải chạy `npx prisma generate` và Restart TypeScript Server trên IDE để tránh lỗi Type Definition.
+   - Bất cứ khi nào đổi file `schema.prisma` (VD: thêm trường `lastLocation`), **BẮT BUỘC** phải chạy lệnh `npx prisma generate` và Restart TypeScript Server trên IDE để tránh lỗi Type Definition (Ví dụ lỗi: `Object literal may only specify known properties, and 'lastLocation' does not exist in type UserUpdateInput`).
 2. **ACID Transactions**:
    - Khi cộng/trừ Sao cho bé, LUÔN LUÔN phải dùng Prisma Transaction (`$transaction`) bọc lại cả thao tác update `User.starBalance` và `Transaction.create`. Không bao giờ ghi dữ liệu một cách rời rạc.
 3. **Cascading**:

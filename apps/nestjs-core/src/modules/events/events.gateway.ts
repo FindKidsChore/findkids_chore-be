@@ -11,6 +11,13 @@ import {
 import { Logger, UnauthorizedException } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
 import { JwtService } from '@nestjs/jwt';
+import { PrismaService } from '../../shared/prisma/prisma.service';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import {
+  ChatMessage,
+  ChatMessageDocument,
+} from './schemas/chat-message.schema';
 
 @WebSocketGateway({
   cors: {
@@ -25,7 +32,12 @@ export class EventsGateway
 
   private readonly logger = new Logger(EventsGateway.name);
 
-  constructor(private readonly jwtService: JwtService) {}
+  constructor(
+    private readonly jwtService: JwtService,
+    private readonly prisma: PrismaService,
+    @InjectModel(ChatMessage.name)
+    private readonly chatMessageModel: Model<ChatMessageDocument>,
+  ) {}
 
   afterInit() {
     this.logger.log('Socket.io Gateway Initialized');
@@ -84,12 +96,21 @@ export class EventsGateway
    * Nhận tin nhắn chat từ Client và broadcast cho toàn bộ Gia đình.
    */
   @SubscribeMessage('send_message')
-  handleChatMessage(
+  async handleChatMessage(
     @MessageBody() payload: { text: string; timestamp: string },
     @ConnectedSocket() client: Socket,
   ) {
     const user = client.data.user;
     if (!user || !user.familyId) return;
+
+    // Lưu vào MongoDB
+    await this.chatMessageModel.create({
+      familyId: user.familyId,
+      senderId: user.sub,
+      senderName: user.name || 'Unknown',
+      content: payload.text,
+      metadata: { timestamp: payload.timestamp || new Date().toISOString() },
+    });
 
     // Phát lại cho mọi người trong room
     this.server.to(user.familyId).emit('receive_message', {
@@ -104,19 +125,33 @@ export class EventsGateway
    * Cập nhật vị trí GPS (Live Tracking)
    */
   @SubscribeMessage('update_location')
-  handleLocationUpdate(
+  async handleLocationUpdate(
     @MessageBody() payload: { lat: number; lng: number },
     @ConnectedSocket() client: Socket,
   ) {
     const user = client.data.user;
     if (!user || !user.familyId) return;
 
+    const timestamp = new Date().toISOString();
+
+    // Lưu đè vào PostgreSQL User profile
+    await this.prisma.user.update({
+      where: { id: user.sub },
+      data: {
+        lastLocation: {
+          lat: payload.lat,
+          lng: payload.lng,
+          updatedAt: timestamp,
+        },
+      },
+    });
+
     // Dùng client.broadcast để phát cho tất cả trừ người gửi
     client.broadcast.to(user.familyId).emit('location_updated', {
       userId: user.sub,
       lat: payload.lat,
       lng: payload.lng,
-      timestamp: new Date().toISOString(),
+      timestamp,
     });
   }
 }
