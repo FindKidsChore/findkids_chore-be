@@ -15,6 +15,7 @@ import { ClientsModule, Transport } from '@nestjs/microservices';
 import { AI_PROTO_PATH, AI_PACKAGE_NAME } from '@findkids/grpc-protos';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+import { APP_FILTER } from '@nestjs/core';
 
 import { PrismaModule } from './shared/prisma/prisma.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -24,6 +25,8 @@ import { ShopModule } from './modules/shop/shop.module';
 import { LedgerModule } from './modules/ledger/ledger.module';
 import { SharedModule } from './shared/shared.module';
 import { GamificationModule } from './modules/gamification/gamification.module';
+import { HttpExceptionFilter } from './shared/filters/http-exception.filter';
+
 @Module({
   imports: [
     EventEmitterModule.forRoot(),
@@ -85,7 +88,13 @@ import { GamificationModule } from './modules/gamification/gamification.module';
     SharedModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    {
+      provide: APP_FILTER,
+      useClass: HttpExceptionFilter,
+    },
+    AppService,
+  ],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {

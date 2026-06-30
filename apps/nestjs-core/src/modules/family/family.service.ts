@@ -34,7 +34,7 @@ export class FamilyService {
       },
     });
 
-    if (!family) throw new NotFoundException('Family not found');
+    if (!family) throw new NotFoundException('NOT_FOUND_FAMILY');
     return family;
   }
 
@@ -56,12 +56,12 @@ export class FamilyService {
       where: { id: parentId, familyId, role: Role.PARENT },
     });
     if (!parent)
-      throw new UnauthorizedException('Only parents can update kid profiles');
+      throw new UnauthorizedException('UNAUTHORIZED_ONLY_PARENTS_UPDATE_KID');
 
     const kid = await this.prisma.user.findFirst({
       where: { id: kidId, familyId, role: Role.KID },
     });
-    if (!kid) throw new NotFoundException('Kid not found in this family');
+    if (!kid) throw new NotFoundException('NOT_FOUND_KID_IN_FAMILY');
 
     return this.prisma.user.update({
       where: { id: kidId },
@@ -85,7 +85,7 @@ export class FamilyService {
       where: { id: parentId, familyId, role: Role.PARENT },
     });
     if (!parent)
-      throw new UnauthorizedException('Only parents can delete kid profiles');
+      throw new UnauthorizedException('UNAUTHORIZED_ONLY_PARENTS_DELETE_KID');
 
     const kid = await this.prisma.user.findFirst({
       where: { id: kidId, familyId, role: Role.KID },
@@ -100,11 +100,18 @@ export class FamilyService {
   /**
    * Phụ huynh cập nhật cài đặt Family (đổi tên...)
    */
-  async updateFamilyDetails(parentId: string, familyId: string, dto: UpdateFamilyDto) {
+  async updateFamilyDetails(
+    parentId: string,
+    familyId: string,
+    dto: UpdateFamilyDto,
+  ) {
     const parent = await this.prisma.user.findFirst({
       where: { id: parentId, familyId, role: Role.PARENT },
     });
-    if (!parent) throw new UnauthorizedException('Only parents can update family details');
+    if (!parent)
+      throw new UnauthorizedException(
+        'UNAUTHORIZED_ONLY_PARENTS_UPDATE_FAMILY',
+      );
 
     return this.prisma.family.update({
       where: { id: familyId },
@@ -121,7 +128,7 @@ export class FamilyService {
     const parent = await this.prisma.user.findFirst({
       where: { id: parentId, familyId, role: Role.PARENT },
     });
-    if (!parent) throw new UnauthorizedException('User is not a parent of this family');
+    if (!parent) throw new UnauthorizedException('UNAUTHORIZED_NOT_A_PARENT');
 
     // Tìm Parent còn lại để bàn giao quyền
     const otherParent = await this.prisma.user.findFirst({
@@ -130,7 +137,7 @@ export class FamilyService {
     });
 
     if (!otherParent) {
-      throw new UnauthorizedException('You are the only parent left. You cannot leave the family without deleting it.');
+      throw new UnauthorizedException('UNAUTHORIZED_ONLY_PARENT_LEFT');
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -139,8 +146,8 @@ export class FamilyService {
         where: {
           parentId,
           familyId,
-          status: { in: ['PENDING', 'REJECTED'] }
-        }
+          status: { in: ['PENDING', 'REJECTED'] },
+        },
       });
 
       // 2. Chuyển quyền xử lý các Chore WAITING_APPROVAL sang cho Parent khác
@@ -148,11 +155,11 @@ export class FamilyService {
         where: {
           parentId,
           familyId,
-          status: 'WAITING_APPROVAL'
+          status: 'WAITING_APPROVAL',
         },
         data: {
-          parentId: otherParent.id
-        }
+          parentId: otherParent.id,
+        },
       });
 
       // (Các chore APPROVED tự động giữ nguyên do liên kết parentId vẫn hợp lệ nếu dùng SetNull hoặc không có action xóa DB?
@@ -164,11 +171,11 @@ export class FamilyService {
         where: {
           parentId,
           familyId,
-          status: 'APPROVED'
+          status: 'APPROVED',
         },
         data: {
-          parentId: otherParent.id
-        }
+          parentId: otherParent.id,
+        },
       });
 
       // Tương tự với các baseChoreId/template (nếu có):
@@ -176,19 +183,22 @@ export class FamilyService {
         where: {
           parentId,
           familyId,
-          repeatSchedule: { not: Prisma.DbNull }
+          repeatSchedule: { not: Prisma.DbNull },
         },
         data: {
-          parentId: otherParent.id
-        }
+          parentId: otherParent.id,
+        },
       });
 
       // Cuối cùng, xóa tài khoản của Parent này (sẽ kích hoạt trigger xóa/cascading các thứ còn lại)
       await tx.user.delete({
-        where: { id: parentId }
+        where: { id: parentId },
       });
 
-      return { success: true, message: 'You have left the family successfully.' };
+      return {
+        success: true,
+        message: 'You have left the family successfully.',
+      };
     });
   }
 }

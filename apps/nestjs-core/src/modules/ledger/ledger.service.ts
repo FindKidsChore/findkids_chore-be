@@ -28,7 +28,8 @@ export class LedgerService {
     referenceId?: string,
     type: TransactionType = 'EARN',
   ) {
-    if (amount <= 0) throw new BadRequestException('Amount must be positive');
+    if (amount <= 0)
+      throw new BadRequestException('BAD_REQUEST_AMOUNT_POSITIVE');
 
     const user = await tx.user.update({
       where: { id: userId, familyId },
@@ -79,9 +80,9 @@ export class LedgerService {
 
     // Need to read first to prevent negative balance
     const user = await tx.user.findUnique({ where: { id: userId, familyId } });
-    if (!user) throw new BadRequestException('User not found');
+    if (!user) throw new BadRequestException('BAD_REQUEST_USER_NOT_FOUND');
     if (user.starBalance < amount) {
-      throw new BadRequestException('Insufficient star balance');
+      throw new BadRequestException('BAD_REQUEST_NOT_ENOUGH_STARS');
     }
 
     const updatedUser = await tx.user.update({
@@ -121,8 +122,7 @@ export class LedgerService {
       const child = await tx.user.findFirst({
         where: { id: childId, familyId, role: 'KID' },
       });
-      if (!child)
-        throw new BadRequestException('Child not found in this family');
+      if (!child) throw new BadRequestException('NOT_FOUND_KID_IN_FAMILY');
 
       if (type === 'EARN') {
         return this.awardStars(
@@ -196,7 +196,7 @@ export class LedgerService {
   ) {
     if (amount <= 0) throw new BadRequestException('Amount must be positive');
     if (senderId === receiverId) {
-      throw new BadRequestException('Cannot transfer to yourself');
+      throw new BadRequestException('BAD_REQUEST_CANNOT_TRANSFER_SELF');
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -204,17 +204,19 @@ export class LedgerService {
       const sortedIds = [senderId, receiverId].sort();
 
       // Pessimistic Lock both users
-      const lockedUsers = await tx.$queryRaw<{ id: string; starBalance: number }[]>`
+      const lockedUsers = await tx.$queryRaw<
+        { id: string; starBalance: number }[]
+      >`
         SELECT id, "starBalance" FROM "User" 
         WHERE id IN (${Prisma.join(sortedIds)}) AND "familyId" = ${familyId} 
         FOR UPDATE
       `;
 
       if (lockedUsers.length !== 2) {
-        throw new BadRequestException('One or both users not found in this family');
+        throw new BadRequestException('BAD_REQUEST_USERS_NOT_IN_FAMILY');
       }
 
-      const sender = lockedUsers.find(u => u.id === senderId);
+      const sender = lockedUsers.find((u) => u.id === senderId);
       if (!sender || sender.starBalance < amount) {
         throw new BadRequestException('Insufficient star balance');
       }

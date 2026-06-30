@@ -143,7 +143,7 @@ export class AuthController {
   @Post('otp/send')
   @ApiOperation({ summary: 'Send OTP to email' })
   @ApiResponse({ status: 200, description: 'OTP sent successfully' })
-  @ApiResponse({ status: 404, description: 'User not found' })
+  @ApiResponse({ status: 404, description: 'BAD_REQUEST_USER_NOT_FOUND' })
   async sendOtp(@Body() dto: SendOtpDto) {
     return this.authService.sendOtp(dto);
   }
