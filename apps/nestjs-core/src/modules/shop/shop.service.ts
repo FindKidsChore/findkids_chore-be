@@ -47,7 +47,9 @@ export class ShopService {
       where: { id: parentId, familyId, role: Role.PARENT },
     });
     if (!parent)
-      throw new UnauthorizedException('Only parents can create custom rewards');
+      throw new UnauthorizedException(
+        'UNAUTHORIZED_ONLY_PARENTS_CREATE_REWARD',
+      );
 
     return this.prisma.shopItem.create({
       data: {
@@ -74,7 +76,7 @@ export class ShopService {
     const kid = await this.prisma.user.findFirst({
       where: { id: kidId, familyId, role: Role.KID },
     });
-    if (!kid) throw new NotFoundException('Kid not found in this family');
+    if (!kid) throw new NotFoundException('NOT_FOUND_KID_IN_FAMILY');
 
     const item = await this.prisma.shopItem.findFirst({
       where: {
@@ -82,16 +84,14 @@ export class ShopService {
         OR: [{ familyId: null }, { familyId }],
       },
     });
-    if (!item) throw new NotFoundException('Item not found');
+    if (!item) throw new NotFoundException('NOT_FOUND_ITEM');
 
     if (kid.level < item.unlockLevel) {
-      throw new BadRequestException(
-        `You need to be level ${item.unlockLevel} to buy this item`,
-      );
+      throw new BadRequestException('BAD_REQUEST_LEVEL_REQUIREMENT');
     }
 
     if (kid.starBalance < item.priceStars) {
-      throw new BadRequestException('Not enough stars');
+      throw new BadRequestException('BAD_REQUEST_NOT_ENOUGH_STARS');
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -105,7 +105,9 @@ export class ShopService {
       }
 
       if (lockedUsers[0].starBalance < item.priceStars) {
-        throw new BadRequestException('Not enough stars (Concurrency check)');
+        throw new BadRequestException(
+          'BAD_REQUEST_NOT_ENOUGH_STARS_CONCURRENCY',
+        );
       }
 
       // 1. Deduct stars
@@ -120,7 +122,9 @@ export class ShopService {
 
       // Prevent overdraft natively via Prisma check if we want, but logic check is sufficient if isolated
       if (updatedKid.starBalance < 0) {
-        throw new BadRequestException('Not enough stars (Concurrency)');
+        throw new BadRequestException(
+          'BAD_REQUEST_NOT_ENOUGH_STARS_CONCURRENCY',
+        );
       }
 
       // 2. Add to inventory
@@ -173,10 +177,10 @@ export class ShopService {
       where: { id: inventoryId, userId: kidId },
       include: { item: true },
     });
-    if (!inv) throw new NotFoundException('Inventory item not found');
+    if (!inv) throw new NotFoundException('NOT_FOUND_INVENTORY_ITEM');
 
     if (inv.item.type === 'REAL_REWARD') {
-      throw new BadRequestException('Cannot equip a real reward');
+      throw new BadRequestException('BAD_REQUEST_CANNOT_EQUIP_REAL_REWARD');
     }
 
     if (dto.isEquipped) {
@@ -216,7 +220,9 @@ export class ShopService {
       where: { id: parentId, familyId, role: Role.PARENT },
     });
     if (!parent)
-      throw new UnauthorizedException('Only parents can consume rewards');
+      throw new UnauthorizedException(
+        'UNAUTHORIZED_ONLY_PARENTS_CONSUME_REWARD',
+      );
 
     const inv = await this.prisma.inventory.findUnique({
       where: { id: inventoryId },
@@ -224,15 +230,15 @@ export class ShopService {
     });
 
     if (!inv || inv.user.familyId !== familyId) {
-      throw new NotFoundException('Inventory item not found in this family');
+      throw new NotFoundException('NOT_FOUND_INVENTORY_IN_FAMILY');
     }
 
     if (inv.item.type !== 'REAL_REWARD') {
-      throw new BadRequestException('Only REAL_REWARD can be consumed');
+      throw new BadRequestException('BAD_REQUEST_ONLY_REAL_REWARD_CONSUMED');
     }
 
     if (inv.rewardStatus === 'DELIVERED') {
-      throw new BadRequestException('Reward is already consumed');
+      throw new BadRequestException('BAD_REQUEST_REWARD_ALREADY_CONSUMED');
     }
 
     const updated = await this.prisma.inventory.update({

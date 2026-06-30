@@ -50,7 +50,7 @@ export class FamilyController {
   @Put('members/:childId')
   @ApiOperation({ summary: 'Update kid profile (Parent only)' })
   @ApiResponse({ status: 200, description: 'Kid profile updated successfully' })
-  @ApiResponse({ status: 404, description: 'Kid not found' })
+  @ApiResponse({ status: 404, description: 'NOT_FOUND_KID' })
   async updateKidProfile(
     @CurrentUser() user: any,
     @Param('childId') childId: string,

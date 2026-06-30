@@ -68,7 +68,7 @@ export class EventsGateway
         client.handshake.headers?.authorization?.split(' ')[1];
 
       if (!token) {
-        throw new UnauthorizedException('Token not provided');
+        throw new UnauthorizedException('UNAUTHORIZED_TOKEN_MISSING');
       }
 
       // 2. Xác thực JWT Token (Xác nhận danh tính người dùng)

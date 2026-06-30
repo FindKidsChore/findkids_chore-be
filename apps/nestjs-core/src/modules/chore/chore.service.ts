@@ -40,12 +40,12 @@ export class ChoreService {
       where: { id: parentId, familyId, role: Role.PARENT },
     });
     if (!parent)
-      throw new UnauthorizedException('Only parents can create chores');
+      throw new UnauthorizedException('UNAUTHORIZED_ONLY_PARENTS_CREATE_CHORE');
 
     const kid = await this.prisma.user.findFirst({
       where: { id: dto.kidId, familyId, role: Role.KID },
     });
-    if (!kid) throw new NotFoundException('Kid not found in this family');
+    if (!kid) throw new NotFoundException('NOT_FOUND_KID_IN_FAMILY');
 
     const chore = await this.prisma.assignedChore.create({
       data: {
@@ -191,14 +191,14 @@ export class ChoreService {
       where: { id: choreId, familyId, kidId },
     });
 
-    if (!chore) throw new NotFoundException('Chore not found');
+    if (!chore) throw new NotFoundException('NOT_FOUND_CHORE');
     if (chore.status !== ChoreStatus.PENDING) {
-      throw new BadRequestException('Chore is not in PENDING status');
+      throw new BadRequestException('BAD_REQUEST_CHORE_NOT_PENDING');
     }
 
     if (chore.requireProof) {
       if (!dto.proofImageUrl) {
-        throw new BadRequestException('Proof image is required for this chore');
+        throw new BadRequestException('BAD_REQUEST_PROOF_REQUIRED');
       }
 
       if (chore.aiReview) {
@@ -345,9 +345,9 @@ export class ChoreService {
       where: { id: choreId, familyId, parentId },
     });
 
-    if (!chore) throw new NotFoundException('Chore not found or access denied');
+    if (!chore) throw new NotFoundException('NOT_FOUND_CHORE_OR_DENIED');
     if (chore.status !== ChoreStatus.WAITING_APPROVAL) {
-      throw new BadRequestException('Chore is not WAITING_APPROVAL');
+      throw new BadRequestException('BAD_REQUEST_CHORE_NOT_WAITING');
     }
 
     if (dto.status === 'APPROVED') {
@@ -402,7 +402,7 @@ export class ChoreService {
       where: { id: parentId, familyId, role: Role.PARENT },
     });
     if (!parent)
-      throw new UnauthorizedException('Only parents can delete chores');
+      throw new UnauthorizedException('UNAUTHORIZED_ONLY_PARENTS_DELETE_CHORE');
 
     const chore = await this.prisma.assignedChore.findFirst({
       where: { id: choreId, familyId },

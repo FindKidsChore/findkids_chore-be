@@ -49,7 +49,7 @@ export class AuthService {
       });
       const payload = ticket.getPayload();
       if (!payload || !payload.email) {
-        throw new UnauthorizedException('Invalid Google Token');
+        throw new UnauthorizedException('UNAUTHORIZED_INVALID_GOOGLE_TOKEN');
       }
       return {
         email: payload.email,
@@ -64,7 +64,7 @@ export class AuthService {
       ) {
         return { email: `${token}@example.com`, name: 'Test Parent' };
       }
-      throw new UnauthorizedException('Google authentication failed');
+      throw new UnauthorizedException('UNAUTHORIZED_GOOGLE_AUTH_FAILED');
     }
   }
 
@@ -95,7 +95,7 @@ export class AuthService {
    */
   async socialLogin(dto: SocialLoginDto) {
     if (dto.provider !== 'GOOGLE') {
-      throw new BadRequestException('Only Google login is supported for now');
+      throw new BadRequestException('BAD_REQUEST_ONLY_GOOGLE_LOGIN');
     }
 
     const { email, name, avatarUrl } = await this.verifyGoogleToken(dto.token);
@@ -169,13 +169,13 @@ export class AuthService {
       where: { id: parentId, familyId, role: Role.PARENT },
     });
     if (!parent)
-      throw new UnauthorizedException('Only parents can invite kids');
+      throw new UnauthorizedException('UNAUTHORIZED_ONLY_PARENTS_INVITE');
 
     // Mặc định tạo inviteCode chung cho Family nếu chưa có, hoặc cấp mới nếu đã cũ
     const family = await this.prisma.family.findUnique({
       where: { id: familyId },
     });
-    if (!family) throw new NotFoundException('Family not found');
+    if (!family) throw new NotFoundException('NOT_FOUND_FAMILY');
 
     const newCode = this.generateRandomCode();
     const expiresAt = new Date();
@@ -216,7 +216,8 @@ export class AuthService {
     const parent = await this.prisma.user.findFirst({
       where: { id: parentId, familyId, role: Role.PARENT },
     });
-    if (!parent) throw new UnauthorizedException('Only parents can invite');
+    if (!parent)
+      throw new UnauthorizedException('UNAUTHORIZED_ONLY_PARENTS_INVITE');
 
     const newCode = this.generateRandomCode();
     const expiresAt = new Date();
@@ -365,7 +366,7 @@ export class AuthService {
         starBalance: true,
       },
     });
-    if (!user) throw new NotFoundException('User not found');
+    if (!user) throw new NotFoundException('BAD_REQUEST_USER_NOT_FOUND');
     return user;
   }
 

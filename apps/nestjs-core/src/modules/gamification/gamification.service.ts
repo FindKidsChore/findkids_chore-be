@@ -148,11 +148,11 @@ export class GamificationService {
   async checkIn(kidId: string, isRetroactive: boolean) {
     const kid = await this.prisma.user.findUnique({ where: { id: kidId } });
     if (!kid || kid.role !== Role.KID)
-      throw new NotFoundException('Kid not found');
+      throw new NotFoundException('NOT_FOUND_KID');
 
     if (isRetroactive) {
       if (kid.retroTickets <= 0) {
-        throw new BadRequestException('Not enough retroactive tickets');
+        throw new BadRequestException('BAD_REQUEST_NOT_ENOUGH_RETRO_TICKETS');
       }
     }
 
