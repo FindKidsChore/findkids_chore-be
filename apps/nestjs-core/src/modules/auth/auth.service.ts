@@ -60,7 +60,7 @@ export class AuthService {
       // FOR DEV MODE: if token starts with "test-token", allow mock login with isolated email
       if (
         token.startsWith('test-token') &&
-        process.env.NODE_ENV !== 'production'
+        this.configService.get<string>('NODE_ENV') !== 'production'
       ) {
         return { email: `${token}@example.com`, name: 'Test Parent' };
       }

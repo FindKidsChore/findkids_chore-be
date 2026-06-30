@@ -19,6 +19,7 @@ import { AnalyticsCronModule } from './modules/analytics-cron/analytics-cron.mod
     ScheduleModule.forRoot(),
     ConfigModule.forRoot({
       isGlobal: true,
+      envFilePath: ['.env', '../../.env'],
       validate: validateEnv,
     }),
     WinstonModule.forRoot(winstonConfig),

@@ -43,6 +43,7 @@ services:
       - apps/nestjs-core/.env
     environment:
       - DATABASE_URL=postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-findkids_chore}?schema=public
+      - MONGO_URI=mongodb://${MONGO_USER:-admin}:${MONGO_PASSWORD:-admin_secret}@mongodb:27017/findkids_ai?authSource=admin
       - REDIS_HOST=redis
       - REDIS_PORT=6379
     depends_on:
@@ -59,6 +60,7 @@ services:
       - apps/nestjs-worker/.env
     environment:
       - DATABASE_URL=postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-findkids_chore}?schema=public
+      - MONGO_URI=mongodb://${MONGO_USER:-admin}:${MONGO_PASSWORD:-admin_secret}@mongodb:27017/findkids_ai?authSource=admin
       - REDIS_HOST=redis
       - REDIS_PORT=6379
     depends_on:
@@ -74,6 +76,7 @@ services:
     environment:
       - REDIS_HOST=redis
       - REDIS_PORT=6379
+      - AI_API_KEY=${AI_API_KEY}
     depends_on:
       redis:
         condition: service_started
