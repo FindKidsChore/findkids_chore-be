@@ -9,6 +9,7 @@ Khi User yêu cầu: _"Tạo nội dung PR release"_, _"Tạo PR cho bản 1.0"_
 ## 2. Nhiệm vụ của AI
 
 - Quét nhanh lại những tính năng nổi bật vừa làm xong (hoặc yêu cầu User tóm tắt ngắn).
+- Đánh giá mức độ hoàn thiện của hệ thống và **tư vấn/đề xuất mốc phiên bản (Semantic Versioning) phù hợp nhất** kèm theo một câu giải thích ngắn gọn (Ví dụ: Nên dùng `v0.9.0` vì vẫn đang Active Development, hoặc `v1.0.0-rc.1` vì đã Feature Freeze, hoặc `v1.0.0` vì mọi thứ đã chạy tốt).
 - Tự động sinh ra bộ template chuẩn hóa bằng **Tiếng Anh chuyên ngành phần mềm** để User chỉ việc 1-click Copy & Paste thẳng lên giao diện GitHub.
 
 ## 3. Mẫu Định Dạng Bắt Buộc (AI phải in ra đúng form này)
