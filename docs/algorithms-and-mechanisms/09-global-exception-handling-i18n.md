@@ -1,4 +1,4 @@
-# Code Flow: Exception Handling & i18n
+# Mechanism: Global Exception Handling & i18n
 
 ## 1. Controller / Service Throws Exception
 
