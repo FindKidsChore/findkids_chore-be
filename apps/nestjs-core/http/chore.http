@@ -1,0 +1,48 @@
+### CHORE API TEST
+
+@baseUrl = http://localhost:3000/api/v1
+@parentToken = YOUR_PARENT_TOKEN
+@kidToken = YOUR_KID_TOKEN
+@kidId = YOUR_KID_ID
+@choreId = YOUR_CHORE_ID
+
+### 1. Parent creates a chore
+POST {{baseUrl}}/chores
+Authorization: Bearer {{parentToken}}
+Content-Type: application/json
+
+{
+  "title": "Clean the living room",
+  "kidId": "{{kidId}}",
+  "starsReward": 10,
+  "dueDate": "2026-06-30T10:00:00Z",
+  "timeOfDay": "AFTERNOON",
+  "requireProof": true,
+  "aiReview": false
+}
+
+### 2. Get family chores (Parent/Kid)
+GET {{baseUrl}}/chores/family
+Authorization: Bearer {{parentToken}}
+
+### 3. Kid submits chore with proof
+PUT {{baseUrl}}/chores/{{choreId}}/submit
+Authorization: Bearer {{kidToken}}
+Content-Type: application/json
+
+{
+  "proofImageUrl": "https://example.com/proof.jpg"
+}
+
+### 4. Parent approves chore
+PUT {{baseUrl}}/chores/{{choreId}}/review
+Authorization: Bearer {{parentToken}}
+Content-Type: application/json
+
+{
+  "status": "APPROVED"
+}
+
+### 5. Check Kid's Star Balance
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{kidToken}}

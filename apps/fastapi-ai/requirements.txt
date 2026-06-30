@@ -1,6 +1,8 @@
 fastapi
 uvicorn
-ultralytics
-transformers
 grpcio
 grpcio-tools
+pydantic-settings
+loguru
+gunicorn
+ultralytics

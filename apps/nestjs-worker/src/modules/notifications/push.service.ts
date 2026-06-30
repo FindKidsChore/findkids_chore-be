@@ -1,0 +1,114 @@
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { initializeApp, cert } from 'firebase-admin/app';
+import { getMessaging, MulticastMessage } from 'firebase-admin/messaging';
+import { SendPushPayload } from '@findkids/ts-types';
+import { PrismaService } from '../../shared/prisma/prisma.service';
+
+@Injectable()
+export class PushService implements OnModuleInit {
+  private readonly logger = new Logger(PushService.name);
+  private isFirebaseInitialized = false;
+
+  constructor(
+    private configService: ConfigService,
+    private prisma: PrismaService,
+  ) {}
+
+  onModuleInit() {
+    const firebaseProjectId = this.configService.get<string>(
+      'FIREBASE_PROJECT_ID',
+    );
+    const firebaseClientEmail = this.configService.get<string>(
+      'FIREBASE_CLIENT_EMAIL',
+    );
+
+    // Config này được mã hóa Base64 trong ENV để tránh lỗi ký tự xuống dòng
+    const firebasePrivateKeyB64 = this.configService.get<string>(
+      'FIREBASE_PRIVATE_KEY_B64',
+    );
+
+    if (firebaseProjectId && firebaseClientEmail && firebasePrivateKeyB64) {
+      try {
+        const privateKey = Buffer.from(firebasePrivateKeyB64, 'base64')
+          .toString('utf8')
+          .replace(/\\n/g, '\n');
+
+        initializeApp({
+          credential: cert({
+            projectId: firebaseProjectId,
+            clientEmail: firebaseClientEmail,
+            privateKey: privateKey,
+          }),
+        });
+
+        this.isFirebaseInitialized = true;
+        this.logger.log('Firebase Admin SDK initialized successfully!');
+      } catch (error) {
+        this.logger.error(
+          'Failed to initialize Firebase Admin SDK',
+          error.stack,
+        );
+      }
+    } else {
+      this.logger.warn(
+        'Firebase configuration is missing in .env. PushService will run in MOCK mode.',
+      );
+    }
+  }
+
+  /**
+   * Xử lý lệnh gửi Push Notification (Tìm deviceTokens từ DB và bắn Push qua Firebase)
+   */
+  async sendPushNotification(payload: SendPushPayload): Promise<void> {
+    try {
+      this.logger.log(
+        `Preparing push notification for User ID: ${payload.userId}`,
+      );
+
+      // Lấy deviceTokens từ DB
+      const user = await this.prisma.user.findUnique({
+        where: { id: payload.userId },
+        select: { deviceTokens: true },
+      });
+
+      if (!user || !user.deviceTokens || user.deviceTokens.length === 0) {
+        this.logger.warn(
+          `User ${payload.userId} has no device tokens. Push skipped.`,
+        );
+        return;
+      }
+
+      const message: MulticastMessage = {
+        tokens: user.deviceTokens,
+        notification: {
+          title: payload.title,
+          body: payload.body,
+        },
+        data: payload.data || {},
+      };
+
+      if (!this.isFirebaseInitialized) {
+        this.logger.log(
+          `[MOCK PUSH] Tới thiết bị: [${user.deviceTokens.join(', ')}] | Title: ${payload.title}`,
+        );
+        return; // Dừng lại ở đây vì chưa có Key Firebase
+      }
+
+      // Gửi thật qua Firebase
+      const response = await getMessaging().sendEachForMulticast(message);
+
+      this.logger.log(
+        `Firebase Push Success: ${response.successCount}, Failed: ${response.failureCount}`,
+      );
+
+      // (Tùy chọn): Có thể lọc ra các token bị lỗi (ví dụ token đã hết hạn) để xóa khỏi DB
+    } catch (error) {
+      this.logger.error(
+        `Failed to send push notification to User ${payload.userId}`,
+        error.stack,
+      );
+      throw error;
+    }
+  }
+}

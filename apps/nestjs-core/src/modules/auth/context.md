@@ -1,0 +1,96 @@
+# FINDKIDS CHORE - Lịch sử cập nhật (Context)
+
+## 🎯 Mô tả Module (Module Description)
+Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thực và phân quyền của hệ thống. Bao gồm: Đăng nhập Google, cấp phát JWT, xác minh mã OTP (qua Email), phân quyền RBAC (Parent/Kid), và luồng đăng nhập nhanh bằng mã PIN 6 số dành cho bé.
+
+## 🔄 Luồng Dữ liệu (Data Flow)
+- Nhận dữ liệu từ REST API Endpoint (Frontend).
+- Tương tác trực tiếp với **PostgreSQL** qua Prisma để tạo/cập nhật `User`, `Family`.
+- Giao tiếp với **Resend API** (Bên thứ ba) để gửi thư chứa mã OTP.
+- Trả kết quả (Token/Profile) về cho Client thông qua chuẩn REST JSON.
+
+## ⚠️ Những lưu ý kỹ thuật (Gotchas/Security)
+- Hệ thống hỗ trợ Sliding Session: API `GET /auth/me` sẽ kiểm tra nếu Token hiện tại còn dưới 24h thì sẽ cấp Token mới ở Header `x-token`.
+- Các API nội bộ đều được bảo vệ bằng `@UseGuards(JwtAuthGuard)` nhằm chống rò rỉ dữ liệu.
+- Phân quyền nghiêm ngặt với `@Roles(Role.PARENT)` hoặc `@Roles(Role.KID)` thông qua `RolesGuard`. Trẻ em tuyệt đối không thể gọi các API quản lý của Phụ huynh.
+
+## 📝 Tình trạng (TODOs)
+- **ĐÃ XONG**: Unit Tests cho luồng tạo và xác minh mã OTP (Đã có trong `auth.service.spec.ts`).
+- **ĐÃ XONG**: Tối ưu hóa lại cấu hình `tsconfig.json` và Jest để khắc phục triệt để lỗi đường dẫn `baseUrl` bị deprecate (Đã giải quyết ở cấp độ project).
+
+---
+## LỊCH SỬ CẬP NHẬT CHI TIẾT
+
+### 1. Triển khai Authentication, Sliding Session & OTP/RBAC
+
+- **JWT & Passport**: Đã cấu hình `AuthModule` thành công với chiến lược JWT.
+- **Sliding Session (Kiểu Facebook)**:
+  - Cấu hình vòng đời Token là **7 ngày**, ngưỡng cấp mới (Threshold) là **1 ngày (24h)**.
+  - API `GET /auth/me` sẽ kiểm tra nếu Token hiện tại còn dưới 24h thì sẽ tự động sinh Token mới và gắn vào header `x-token`.
+  - Frontend sẽ có nhiệm vụ bắt lấy `x-token` này và lưu đè lên Token cũ.
+- **Tính năng Đăng nhập Code cho trẻ em**:
+  - `POST /auth/invite-code`: Phụ huynh có thể tạo mã login 24h cho các bé.
+  - `POST /auth/kid/join`: Trẻ em dùng mã code này để đăng nhập thay vì dùng email/password.
+- **OTP Verification (Resend API)**:
+  - Tích hợp package `resend` để gửi mã OTP 6 số (hạn dùng 15 phút) qua Email.
+  - API `POST /auth/otp/send` và `POST /auth/otp/verify`.
+- **Role-Based Access Control (RBAC)**:
+  - Cung cấp `@Roles(Role.PARENT, Role.KID)` Decorator và `RolesGuard` để phân quyền cụ thể từng API.
+
+## 2. Bảo mật Dữ liệu (Security)
+
+- Cập nhật hàm `validate` trong `jwt.strategy.ts`: Sử dụng `Destructuring` (`const { password, ...result } = user`) để loại bỏ hoàn toàn trường password trước khi trả về `req.user`.
+- Cập nhật hàm `loginWithCode` trong `auth.service.ts`: Chặn việc trả password hoặc chuỗi mã hóa băm ra ngoài thông qua response API.
+- Bằng cách này, mọi API dùng chung thẻ `@UseGuards(JwtAuthGuard)` đều an toàn và không bao giờ rò rỉ mật khẩu.
+
+## 3. Hạ tầng Docker & Database
+
+- Khắc phục thành công lỗi `npm install` bị khựng ở prepare script (Husky) trên môi trường Production của Docker.
+- Khắc phục lỗi tương thích phiên bản Prisma CLI (chốt cố định ở bản `5.21.1`) khi build container.
+- Cấu hình file `docker-compose.yml`:
+  - Mở cổng kết nối `5432` cho PostgreSQL.
+  - Tích hợp `env_file: apps/nestjs-core/.env` để container NestJS nhận diện được biến `JWT_SECRET` và `DATABASE_URL`.
+- Đồng bộ hóa Prisma Schema: Đã chạy thành công `npx prisma migrate dev --name auth_schema`.
+
+## 4. Kiểm thử
+
+- Cung cấp file REST Client `auth.http` trên VS Code.
+- Cấu trúc sẵn các biến `@baseUrl`, `@authToken` hỗ trợ test API theo chuỗi cực kỳ trực quan và nhanh chóng.
+
+## 5. Tài liệu API (Swagger) & Zod Validation
+
+- Tích hợp thành công `@nestjs/swagger` và `nestjs-zod` để tự động hóa tài liệu API dựa trên Zod Schema.
+- Khởi tạo package `@findkids/ts-types` (chia sẻ models):
+  - Chứa `auth.schema.ts` khai báo các Schema Validation như `RegisterSchema`, `LoginSchema`, `LoginGoogleSchema`, `LoginWithCodeSchema`.
+  - Cấu hình `tsconfig.json` trong Monorepo cho phép tự động biên dịch `ts-types` ra `.js` và `.d.ts`.
+- Cập nhật toàn bộ `AuthController`: 
+  - Loại bỏ các tham số `@Body() dto: any` thành các class DTO định nghĩa bằng `createZodDto()`.
+  - Bổ sung đầy đủ Swagger Decorators: `@ApiTags`, `@ApiOperation`, `@ApiResponse`, `@ApiBearerAuth`, `@ApiBody`.
+- Cập nhật `main.ts`: Khởi chạy Swagger UI tại đường dẫn `/api/docs` và bổ sung log thông báo khi khởi động thành công.
+
+## 6. Kiến trúc Microservices Cốt lõi (Core Architecture)
+
+- **MongoDB (Mongoose)**: 
+  - Tích hợp `MongooseModule` để kết nối tới MongoDB (chuyên biệt cho Feed, Tin nhắn Chat và AI sau này).
+  - Cấu hình port MongoDB trên `docker-compose.dev.yml` sang `27018` để tránh xung đột với DB cục bộ của Windows, và sử dụng password `admin_secret` đồng nhất với `root .env`.
+- **Message Broker & Tracking (BullMQ + Bull-Board)**: 
+  - Cài đặt `BullModule` và `ioredis` để xử lý các Job chạy ngầm thông qua Redis (như Push Notification, AI Processing).
+  - Tích hợp **Bull-Board** UI để theo dõi và quản trị Message Queue trực quan tại URL `/api/queues`.
+- **gRPC Client (Inter-service Communication)**:
+  - Khởi tạo package riêng biệt `@findkids/grpc-protos` chứa các file định nghĩa `.proto` (VD: `ai.proto`).
+  - Nhúng `@nestjs/microservices` vào `app.module.ts` dưới vai trò `AI_SERVICE` Client, kết nối tới `fastapi-ai` qua cổng `50051`.
+- Cập nhật quy tắc `.agents/skills/FINDKIDS_BE_SKILL.md` để áp dụng bắt buộc các kiến trúc Microservices này cho mọi luồng code AI tạo ra sau này.
+
+## 7. Cập nhật Google Login & Kid Join
+
+- Tích hợp `google-auth-library` để xác thực token từ Google.
+- Tự động tạo Family mới khi phụ huynh (Parent) đăng nhập lần đầu.
+- Hỗ trợ tạo mã mời 6 số (Invite Code) cho bé đăng nhập (Kid Join) với thời hạn 24h.
+- Cập nhật Auth Guard để phân quyền Role linh hoạt.
+  
+## 8. Khắc phục Flaky E2E Tests và Data Isolation
+- **Vấn đề**: Các file E2E Test chạy tuần tự (runInBand) trên cùng Database dẫn đến xung đột dữ liệu (Flaky test). API kidJoin trước đây thiếu orderBy nên lấy sai Token của bé.
+- **Cách khắc phục**:
+  - Cập nhật hàm kidJoin trong uth.service.ts với orderBy: { createdAt: 'asc' } để đảm bảo luôn lấy đúng thứ tự đứa bé.
+  - Cập nhật Mock Token để tạo ra Email độc lập cho mỗi file test (VD: 	est-token-shop sinh ra 	est-token-shop@example.com).
+  - Các file E2E đã hoàn toàn độc lập và pass 100%.

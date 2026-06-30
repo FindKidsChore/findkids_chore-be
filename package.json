@@ -1,6 +1,7 @@
 {
   "name": "findkids-chore-be",
   "private": true,
+  "packageManager": "npm@10.8.2",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -9,11 +10,14 @@
     "dev": "turbo run dev",
     "build": "turbo run build",
     "lint": "turbo run lint",
+    "docker:dev": "docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d",
+    "docker:staging": "bash scripts/deploy.sh staging",
+    "docker:prod": "bash scripts/deploy.sh prod",
     "prepare": "husky"
   },
   "lint-staged": {
     "*.{js,ts}": [
-      "eslint --fix",
+      "eslint --fix --quiet",
       "prettier --write"
     ],
     "*.{json,md}": [

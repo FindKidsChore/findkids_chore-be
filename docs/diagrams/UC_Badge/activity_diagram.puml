@@ -1,0 +1,42 @@
+@startuml uc_badge_activity
+title Sơ đồ Hoạt động (Activity Diagram) - Tính năng Chuỗi & Thành tựu
+header Tham chiếu Usecase: Nhận huy hiệu (UC_Badge)
+
+|System|
+start
+:Nhận sự kiện 'chore.approved';
+|GamificationService|
+:Lấy currentStreak của Kid;
+
+if (currentStreak >= 7?) then (Yes)
+  :Kiểm tra Achievement '7_DAYS_STREAK';
+  if (Đã tồn tại?) then (No)
+    :Tạo Achievement '7_DAYS_STREAK';
+    :Gửi Push Notification;
+  else (Yes)
+  endif
+else (No)
+endif
+
+if (currentStreak >= 14?) then (Yes)
+  :Kiểm tra Achievement '14_DAYS_STREAK';
+  if (Đã tồn tại?) then (No)
+    :Tạo Achievement '14_DAYS_STREAK';
+    :Gửi Push Notification;
+  else (Yes)
+  endif
+else (No)
+endif
+
+if (currentStreak >= 30?) then (Yes)
+  :Kiểm tra Achievement '30_DAYS_STREAK';
+  if (Đã tồn tại?) then (No)
+    :Tạo Achievement '30_DAYS_STREAK';
+    :Gửi Push Notification;
+  else (Yes)
+  endif
+else (No)
+endif
+
+stop
+@enduml

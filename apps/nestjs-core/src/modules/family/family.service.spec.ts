@@ -1,0 +1,149 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { FamilyService } from './family.service';
+import { PrismaService } from '../../shared/prisma/prisma.service';
+import { UnauthorizedException, NotFoundException } from '@nestjs/common';
+import { Role } from '@prisma/client';
+
+describe('FamilyService', () => {
+  let service: FamilyService;
+  let prisma: PrismaService;
+
+  const mockPrisma = {
+    family: {
+      findUnique: jest.fn(),
+    },
+    user: {
+      findFirst: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    },
+  };
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        FamilyService,
+        { provide: PrismaService, useValue: mockPrisma },
+      ],
+    }).compile();
+
+    service = module.get<FamilyService>(FamilyService);
+    prisma = module.get<PrismaService>(PrismaService);
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
+  describe('getFamilyDetails', () => {
+    // Kịch bản 1: Cố gắng lấy thông tin của một Family không tồn tại.
+    // Kỳ vọng: Bắn ra lỗi NotFoundException (Lỗi 404).
+    it('should throw NotFoundException if family not found', async () => {
+      mockPrisma.family.findUnique.mockResolvedValueOnce(null);
+      await expect(service.getFamilyDetails('f1')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('should return family with nested users on success', async () => {
+      const mockFamily = {
+        id: 'f1',
+        name: 'Fam',
+        users: [{ id: 'u1', name: 'John', role: Role.PARENT }],
+      };
+      mockPrisma.family.findUnique.mockResolvedValueOnce(mockFamily);
+      const result = await service.getFamilyDetails('f1');
+      expect(result).toEqual(mockFamily);
+    });
+  });
+
+  describe('updateKidProfile', () => {
+    // Kịch bản 3: Một tài khoản không phải là Parent gọi API đổi tên bé.
+    // Kỳ vọng: Bắn ra lỗi UnauthorizedException (Cấm quyền truy cập).
+    it('should throw UnauthorizedException if caller is not parent', async () => {
+      mockPrisma.user.findFirst.mockResolvedValueOnce(null);
+      await expect(
+        service.updateKidProfile('p1', 'f1', 'k1', {}),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
+    // Kịch bản 4: Phụ huynh muốn sửa profile cho một bé không tồn tại trong nhà.
+    // Kỳ vọng: Bắn ra lỗi NotFoundException.
+    it('should throw NotFoundException if kid not found', async () => {
+      mockPrisma.user.findFirst.mockResolvedValueOnce({
+        id: 'p1',
+        role: Role.PARENT,
+      });
+      mockPrisma.user.findFirst.mockResolvedValueOnce(null); // Kid search
+      await expect(
+        service.updateKidProfile('p1', 'f1', 'k1', {}),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    // Kịch bản 5: Cập nhật thành công tên và ảnh đại diện cho trẻ.
+    // Kỳ vọng: Hàm Prisma update được gọi với đúng tham số tên mới.
+    it('should update kid profile successfully', async () => {
+      mockPrisma.user.findFirst.mockResolvedValueOnce({
+        id: 'p1',
+        role: Role.PARENT,
+      });
+      mockPrisma.user.findFirst.mockResolvedValueOnce({
+        id: 'k1',
+        role: Role.KID,
+      });
+      mockPrisma.user.update.mockResolvedValueOnce({
+        id: 'k1',
+        name: 'New Name',
+      });
+
+      const result = await service.updateKidProfile('p1', 'f1', 'k1', {
+        fullName: 'New Name',
+      });
+      expect(result.name).toBe('New Name');
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'k1' },
+        data: { name: 'New Name', avatarUrl: undefined },
+      });
+    });
+  });
+
+  describe('deleteKid', () => {
+    // Kịch bản 6: Một tài khoản không phải là Parent gọi API xóa tài khoản trẻ.
+    // Kỳ vọng: Chặn thao tác, báo lỗi UnauthorizedException.
+    it('should throw UnauthorizedException if caller is not parent', async () => {
+      mockPrisma.user.findFirst.mockResolvedValueOnce(null);
+      await expect(service.deleteKid('p1', 'f1', 'k1')).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it('should throw NotFoundException if kid not found', async () => {
+      mockPrisma.user.findFirst.mockResolvedValueOnce({
+        id: 'p1',
+        role: Role.PARENT,
+      });
+      mockPrisma.user.findFirst.mockResolvedValueOnce(null);
+      await expect(service.deleteKid('p1', 'f1', 'k1')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    // Kịch bản 8: Xóa tài khoản của trẻ thành công.
+    // Kỳ vọng: Hàm xóa của Prisma được gọi chính xác với ID của trẻ.
+    it('should successfully delete kid', async () => {
+      mockPrisma.user.findFirst.mockResolvedValueOnce({
+        id: 'p1',
+        role: Role.PARENT,
+      });
+      mockPrisma.user.findFirst.mockResolvedValueOnce({
+        id: 'k1',
+        role: Role.KID,
+      });
+      mockPrisma.user.delete.mockResolvedValueOnce({ id: 'k1' });
+
+      const result = await service.deleteKid('p1', 'f1', 'k1');
+      expect(result.success).toBe(true);
+      expect(prisma.user.delete).toHaveBeenCalledWith({ where: { id: 'k1' } });
+    });
+  });
+});

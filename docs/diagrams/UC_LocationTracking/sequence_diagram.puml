@@ -1,0 +1,16 @@
+@startuml uc_location_tracking_sequence
+title Sơ đồ Tuần tự (Sequence Diagram) - Cập nhật Vị trí
+header Tham chiếu Usecase: UC_LocationTracking
+
+actor "Kid/Parent (Client)" as client
+actor "Parent/Kid (Other Clients)" as other
+boundary "EventsGateway (Socket.io)" as gateway
+database "PostgreSQL (Prisma)" as pg
+
+client -> gateway: emit('update_location', {lat, lng})
+activate gateway
+gateway -> pg: UPDATE User SET lastLocation = {lat, lng}
+gateway -> other: broadcast('location_updated', {lat, lng})
+deactivate gateway
+
+@enduml

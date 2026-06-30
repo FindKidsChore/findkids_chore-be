@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package ai;
+
+service AIService {
+  rpc AnalyzeImage (AnalyzeImageRequest) returns (AnalyzeImageResponse);
+}
+
+message AnalyzeImageRequest {
+  string imageUrl = 1;
+  string choreType = 2; // Ví dụ: "CLEAN_ROOM", "WASH_DISHES", có thể gửi để model nhận biết context nếu cần
+}
+
+message AnalyzeImageResponse {
+  bool isApproved = 1;
+  float confidence = 2;
+  string message = 3;
+}

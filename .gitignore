@@ -46,3 +46,7 @@ coverage/
 .agents/**/.env
 .agents/cache/
 .agents/logs/
+
+# Logs
+logs/
+*.log

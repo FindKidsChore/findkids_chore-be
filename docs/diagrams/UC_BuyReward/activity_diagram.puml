@@ -1,0 +1,29 @@
+@startuml uc_buy_reward_activity
+title Sơ đồ Hoạt động (Activity Diagram)
+header Tham chiếu Usecase: Đổi sao lấy phần thưởng (UC_BuyReward)
+
+|Client|
+start
+:Yêu cầu đổi quà (Buy Item);
+|ShopService|
+:Bắt đầu Transaction;
+:Lock Row User (Pessimistic Locking);
+|LedgerService|
+if (Số dư sao >= Giá vật phẩm?) then (Yes)
+  :Trừ sao trong User;
+  :Lưu Log Transaction;
+  |ShopService|
+  :Tạo bản ghi Inventory;
+  :Commit Transaction;
+  |Client|
+  :Hiển thị thông báo mua thành công;
+else (No)
+  |LedgerService|
+  :Throw InsufficientBalanceException;
+  |ShopService|
+  :Rollback Transaction;
+  |Client|
+  :Hiển thị thông báo Lỗi (Không đủ sao);
+endif
+stop
+@enduml

@@ -1,0 +1,57 @@
+@startuml
+title Sơ đồ Lớp (Class Diagram)
+header Tham chiếu Usecase: Quản lý Việc nhà (UC_Chore)
+
+class User {
+  - String id
+  - String name
+  - String role
+  - Integer starBalance
+  - Integer totalStarsEarned
+}
+
+class AssignedChore {
+  - String id
+  - String title
+  - Integer starsReward
+  - DateTime dueDate
+  - Boolean requireProof
+  - Boolean aiReview
+  - String status
+  - String proofImageUrl
+  - String parentFeedback
+}
+
+class Transaction {
+  - String id
+  - String type
+  - Integer amount
+  - String description
+}
+
+class ChoreController {
+  + createChore(user, dto: CreateChoreDto)
+  + getFamilyChores(user, date: String)
+  + getKidChores(user, kidId: String)
+  + submitChore(user, choreId: String, dto: SubmitChoreDto)
+  + reviewChore(user, choreId: String, dto: ReviewChoreDto)
+}
+
+class ChoreService {
+  + createChore()
+  - executeApproveChoreTransaction()
+  + submitChore()
+  + reviewChore()
+}
+
+class AiService {
+  + analyzeChoreImage(imageUrl, title)
+}
+
+ChoreController "1" *-- "1" ChoreService : uses
+ChoreService "1" *-- "1" AiService : uses
+ChoreService "1" --> "1" AssignedChore : operates on
+User "1" *-- "0..n" AssignedChore : performs (Composition)
+AssignedChore "1" --> "0..1" Transaction : creates on approve
+
+@enduml
