@@ -1,4 +1,4 @@
-# Mechanism: Global Exception Handling & i18n
+# Cơ chế: Global Exception Handling & i18n
 
 ## 1. Controller / Service Throws Exception
 

@@ -23,7 +23,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     const exceptionResponse = exception.getResponse() as any;
 
-    // Default message from exception if not translated
+    // Lấy thông báo mặc định từ exception nếu chưa được dịch
     const originalMessage =
       typeof exceptionResponse === 'string'
         ? exceptionResponse
@@ -32,12 +32,12 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const env = this.configService.get<string>('NODE_ENV', 'development');
     const isDev = env === 'development' || env === 'dev';
 
-    // Retrieve translated message if the original message matches a known constant key
+    // Lấy thông báo đã được dịch nếu chuỗi gốc khớp với một mã lỗi (error code)
     let translatedMessage = originalMessage;
 
-    // Check if the message is an array (e.g. from class-validator)
+    // Kiểm tra nếu thông báo là một mảng (ví dụ: lỗi từ class-validator)
     if (Array.isArray(originalMessage)) {
-      // For validation errors, we might keep them as is for now, or translate later
+      // Đối với lỗi validation, tạm thời giữ nguyên, có thể hỗ trợ dịch sau
       translatedMessage = originalMessage;
     } else if (typeof originalMessage === 'string') {
       const messageDict = isDev ? ERROR_MESSAGES.DEV : ERROR_MESSAGES.PROD;
