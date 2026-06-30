@@ -1,0 +1,24 @@
+@startuml
+title Sơ đồ Tuần tự (Sequence Diagram)
+header Tham chiếu Usecase: Chấm điểm bằng AI YOLOv8 (UC_AiScoring)
+
+control "ChoreService" as chore
+control "AiService (gRPC Client)" as client
+boundary "FastAPI (gRPC Server)" as server
+entity "YOLOv8 Model" as model
+
+chore -> client: analyzeChoreImage(imageUrl, choreType)
+client -> server: gRPC: analyzeImage({imageUrl, choreType})
+server -> server: Tải ảnh từ imageUrl
+server -> model: predict(image)
+model --> server: Trả về Bounding boxes & Confidence
+server -> server: Tính toán & Quyết định (isApproved)
+server --> client: Trả về AnalyzeImageResponse
+
+alt Nếu gRPC thất bại (Timeout/Lỗi mạng)
+  client -> client: Catch Exception
+  client --> chore: Trả về Fallback Response (isApproved=false, confidence=0)
+else Nếu thành công
+  client --> chore: Trả về AnalyzeImageResponse
+end
+@enduml

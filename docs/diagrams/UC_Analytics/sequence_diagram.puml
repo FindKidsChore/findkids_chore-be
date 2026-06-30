@@ -1,0 +1,30 @@
+@startuml
+title Sơ đồ Tuần tự (Sequence Diagram)
+header Tham chiếu Usecase: Tự động sinh Nhận xét (UC_Analytics)
+
+actor "Hệ thống (Cron) / Parent" as trigger
+boundary "AnalyticsController" as api
+control "AnalyticsService" as svc
+control "AiService (gRPC)" as ai
+database "PostgreSQL" as db
+
+trigger -> api: Gọi Cron 2AM / POST /trigger
+api -> svc: generateInsightsForFamily(familyId)
+svc -> db: findMany AssignedChore (Last 7 days)
+db --> svc: Array of Chores
+
+alt Không có dữ liệu
+  svc --> api: Bỏ qua (Return early)
+else Có dữ liệu
+  svc -> svc: Map object thành JSON Prompt
+  svc -> ai: generateDashboardInsights(prompt)
+  ai -> ai: Gọi gRPC tới FastAPI
+  ai --> svc: JSON chuỗi các Insights
+  
+  loop Từng Insight trong mảng
+    svc -> db: create Insight(familyId, type, message)
+    db --> svc: Đã lưu
+  end
+  svc --> api: Success
+end
+@enduml

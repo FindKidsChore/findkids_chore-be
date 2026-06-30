@@ -1,0 +1,48 @@
+@startuml
+title Sơ đồ Hoạt động (Activity Diagram)
+header Tham chiếu Usecase: Báo cáo Thống kê & Phân tích (UC_Analytics)
+
+|Parent|
+start
+:Mở Dashboard Analytics;
+fork
+  :Xem Năng suất (Productivity);
+  |Server (AnalyticsService)|
+  :Tính mốc thời gian (Tuần/Tháng);
+  :Lấy danh sách Chore (Kỳ hiện tại & trước);
+  :Tính tỷ lệ hoàn thành (Completion Rate);
+  :So sánh Trend (UP/DOWN/FLAT);
+  :Tính Family Happiness Index;
+  |Parent|
+fork again
+  :Xem Dòng tiền (Cashflow);
+  |Server (AnalyticsService)|
+  :Lấy giao dịch (Transactions);
+  :Cộng dồn EARN/SPEND;
+  :Gom nhóm theo ngày (Chart Data);
+  :Lọc Top 3 Spenders;
+  |Parent|
+fork again
+  :Xem Nhận xét AI (Insights);
+  |Server (AnalyticsService)|
+  :Lấy 20 Insights gần nhất từ DB;
+  |Parent|
+end merge
+
+if (Parent nhấn "Cập nhật nhanh"?) then (Có)
+  |Server (AnalyticsService)|
+  :Gọi triggerQuickInsightsUpdate();
+  :Thu thập dữ liệu 7 ngày qua;
+  :Gửi gRPC đến FastAPI để sinh Insights;
+  :Lưu kết quả JSON vào DB;
+else (Không)
+  |Hệ thống (Cronjob)|
+  :2:00 AM mỗi ngày;
+  :Quét tất cả Family;
+  :Thu thập dữ liệu 7 ngày qua;
+  :Gửi gRPC đến FastAPI;
+  :Lưu kết quả JSON vào DB;
+endif
+|Parent|
+stop
+@enduml

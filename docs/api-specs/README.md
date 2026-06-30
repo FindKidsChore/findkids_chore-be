@@ -4,12 +4,12 @@ Thư mục này là nơi lưu trữ các tài liệu đặc tả giao tiếp gi�
 
 ## Các tài liệu cần có trong thư mục này:
 
-1. **Postman Collection (`.json`):** 
+1. **Postman Collection (`.json`):**
    - Chứa file Export từ Postman bao gồm toàn bộ các request mẫu đã được setup sẵn Header Authorization (Bearer Token), Body JSON mẫu.
    - Khi có dev Frontend mới vào dự án, chỉ cần gửi file `.json` này để họ import vào Postman là có thể test API ngay.
 
 2. **Swagger/OpenAPI Spec (`.yaml` hoặc `.json`):**
-   - File tài liệu tự động sinh ra từ `@nestjs/swagger`. 
+   - File tài liệu tự động sinh ra từ `@nestjs/swagger`.
    - Dùng để nhúng vào các hệ thống auto-generate code hoặc host lên các trang Document tĩnh (như ReDoc).
 
 3. **gRPC Protobuf Contracts (`.proto`):**

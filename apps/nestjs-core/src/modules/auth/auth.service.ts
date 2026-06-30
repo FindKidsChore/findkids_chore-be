@@ -206,7 +206,12 @@ export class AuthService {
       childId: kid.id,
     };
   }
-
+  /**
+   * Tạo mã mời (Invite Code) cho một Phụ huynh khác tham gia vào gia đình.
+   * Mã có hiệu lực trong vòng 24 giờ.
+   * @param parentId ID của phụ huynh tạo mã mời.
+   * @param familyId ID của gia đình.
+   */
   async createInviteCodeForParent(parentId: string, familyId: string) {
     const parent = await this.prisma.user.findFirst({
       where: { id: parentId, familyId, role: Role.PARENT },
@@ -278,7 +283,11 @@ export class AuthService {
       },
     };
   }
-
+  /**
+   * Phụ huynh tham gia vào gia đình thông qua mã mời (Invite Code).
+   * @param parentId ID của phụ huynh muốn tham gia.
+   * @param dto Chứa mã mời 6 chữ số.
+   */
   async parentJoin(parentId: string, dto: ParentJoinDto) {
     const parent = await this.prisma.user.findUnique({
       where: { id: parentId },
@@ -310,7 +319,11 @@ export class AuthService {
       familyId: familyToJoin.id,
     };
   }
-
+  /**
+   * Thiết lập mã PIN bảo mật cho Phụ huynh.
+   * @param parentId ID của phụ huynh.
+   * @param dto Chứa mã PIN cần thiết lập.
+   */
   async setParentPin(parentId: string, dto: ParentPinDto) {
     await this.prisma.user.update({
       where: { id: parentId },
@@ -318,7 +331,12 @@ export class AuthService {
     });
     return { success: true };
   }
-
+  /**
+   * Xác thực mã PIN của Phụ huynh.
+   * Dùng khi Phụ huynh thực hiện các tác vụ quan trọng (ví dụ: duyệt việc nhà, rút sao).
+   * @param parentId ID của phụ huynh.
+   * @param dto Chứa mã PIN cần xác thực.
+   */
   async verifyParentPin(parentId: string, dto: ParentPinDto) {
     const parent = await this.prisma.user.findUnique({
       where: { id: parentId },
@@ -352,7 +370,9 @@ export class AuthService {
   }
 
   /**
-   * Send OTP to parent's email using Resend
+   * Gửi mã OTP xác thực tới Email của người dùng thông qua Resend.
+   * Mã OTP có hiệu lực trong vòng 15 phút.
+   * @param dto Chứa email cần gửi mã.
    */
   async sendOtp(dto: SendOtpDto) {
     const user = await this.prisma.user.findUnique({
@@ -388,7 +408,9 @@ export class AuthService {
   }
 
   /**
-   * Verify the provided OTP code
+   * Xác minh mã OTP do người dùng nhập vào.
+   * Nếu hợp lệ, hệ thống sẽ cấp JWT Token để người dùng đăng nhập.
+   * @param dto Chứa email và mã OTP.
    */
   async verifyOtp(dto: VerifyOtpDto) {
     const user = await this.prisma.user.findUnique({

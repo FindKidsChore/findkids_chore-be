@@ -1,0 +1,1371 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "AppController_getHello",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": ["App"]
+      }
+    },
+    "/api/v1/auth/parent/social-login": {
+      "post": {
+        "operationId": "AuthController_socialLogin",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SocialLoginDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful"
+          }
+        },
+        "summary": "Parent Social Login (Google/Apple)",
+        "tags": ["Authentication"]
+      }
+    },
+    "/api/v1/auth/invite-code": {
+      "post": {
+        "operationId": "AuthController_createInviteCode",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInviteCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create invite code for a kid",
+        "tags": ["Authentication"]
+      }
+    },
+    "/api/v1/auth/parent/invite-code": {
+      "post": {
+        "operationId": "AuthController_createParentInviteCode",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create invite code for another parent",
+        "tags": ["Authentication"]
+      }
+    },
+    "/api/v1/auth/parent/join": {
+      "post": {
+        "operationId": "AuthController_parentJoin",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParentJoinDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Parent joins existing family using invite code",
+        "tags": ["Authentication"]
+      }
+    },
+    "/api/v1/auth/kid/join": {
+      "post": {
+        "operationId": "AuthController_kidJoin",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KidJoinDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Kid login using 6-digit invite code",
+        "tags": ["Authentication"]
+      }
+    },
+    "/api/v1/auth/parent/pin": {
+      "post": {
+        "operationId": "AuthController_setParentPin",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParentPinDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set Parent PIN",
+        "tags": ["Authentication"]
+      }
+    },
+    "/api/v1/auth/parent/verify-pin": {
+      "post": {
+        "operationId": "AuthController_verifyParentPin",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParentPinDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Verify Parent PIN",
+        "tags": ["Authentication"]
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "operationId": "AuthController_getMe",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get current user profile & Sliding Session",
+        "tags": ["Authentication"]
+      }
+    },
+    "/api/v1/auth/otp/send": {
+      "post": {
+        "operationId": "AuthController_sendOtp",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendOtpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OTP sent successfully"
+          },
+          "404": {
+            "description": "User not found"
+          }
+        },
+        "summary": "Send OTP to email",
+        "tags": ["Authentication"]
+      }
+    },
+    "/api/v1/auth/otp/verify": {
+      "post": {
+        "operationId": "AuthController_verifyOtp",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyOtpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Returns access token and profile"
+          },
+          "400": {
+            "description": "Invalid or expired OTP"
+          }
+        },
+        "summary": "Verify OTP and get JWT tokens",
+        "tags": ["Authentication"]
+      }
+    },
+    "/api/v1/family": {
+      "get": {
+        "operationId": "FamilyController_getFamilyDetails",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Returns family details and members"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get family space details and members",
+        "tags": ["Family Management"]
+      },
+      "patch": {
+        "operationId": "FamilyController_updateFamilyDetails",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFamilyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Family settings updated successfully"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update family settings (name, etc) - Parent only",
+        "tags": ["Family Management"]
+      }
+    },
+    "/api/v1/family/members/{childId}": {
+      "put": {
+        "operationId": "FamilyController_updateKidProfile",
+        "parameters": [
+          {
+            "name": "childId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateKidProfileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kid profile updated successfully"
+          },
+          "404": {
+            "description": "Kid not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update kid profile (Parent only)",
+        "tags": ["Family Management"]
+      },
+      "delete": {
+        "operationId": "FamilyController_removeKid",
+        "parameters": [
+          {
+            "name": "childId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kid removed successfully"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a kid from the family (Parent only)",
+        "tags": ["Family Management"]
+      }
+    },
+    "/api/v1/family/leave": {
+      "post": {
+        "operationId": "FamilyController_leaveFamily",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successfully left the family"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Leave the family and transfer chores (Parent only)",
+        "tags": ["Family Management"]
+      }
+    },
+    "/api/v1/chores": {
+      "post": {
+        "operationId": "ChoreController_createChore",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateChoreDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Chore created successfully"
+          },
+          "400": {
+            "description": "Bad Request (Validation failed)"
+          },
+          "401": {
+            "description": "Unauthorized (Only parents can create)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a new chore for a kid (Parent only)",
+        "tags": ["Chores Management"]
+      }
+    },
+    "/api/v1/chores/templates": {
+      "get": {
+        "operationId": "ChoreController_getTemplates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Returns an array of chore templates"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get list of task templates for quick chore creation",
+        "tags": ["Chores Management"]
+      }
+    },
+    "/api/v1/chores/family": {
+      "get": {
+        "operationId": "ChoreController_getFamilyChores",
+        "parameters": [
+          {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "description": "Filter by date (YYYY-MM-DD)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Returns an array of chores"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get all chores for the family",
+        "tags": ["Chores Management"]
+      }
+    },
+    "/api/v1/chores/kid/{kidId}": {
+      "get": {
+        "operationId": "ChoreController_getKidChores",
+        "parameters": [
+          {
+            "name": "kidId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Returns an array of chores assigned to the kid"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get all chores for a specific kid",
+        "tags": ["Chores Management"]
+      }
+    },
+    "/api/v1/chores/{id}/submit": {
+      "put": {
+        "operationId": "ChoreController_submitChore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitChoreDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Chore submitted successfully (Waiting for approval or auto-approved)"
+          },
+          "400": {
+            "description": "Bad Request (e.g., proof required but missing)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Kid submits a chore (Kid only)",
+        "tags": ["Chores Management"]
+      }
+    },
+    "/api/v1/chores/{id}/review": {
+      "put": {
+        "operationId": "ChoreController_reviewChore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewChoreDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Chore reviewed successfully (Stars awarded if approved)"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Parent reviews a chore (Parent only)",
+        "tags": ["Chores Management"]
+      }
+    },
+    "/api/v1/chores/{id}": {
+      "delete": {
+        "operationId": "ChoreController_deleteChore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Chore deleted successfully"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete a chore (Parent only)",
+        "tags": ["Chores Management"]
+      }
+    },
+    "/api/v1/shop": {
+      "get": {
+        "operationId": "ShopController_getShopItems",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Returns an array of shop items"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get all shop items available to the family",
+        "tags": ["Shop & Inventory"]
+      },
+      "post": {
+        "operationId": "ShopController_createCustomReward",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateShopItemDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Reward created successfully"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a custom real reward (Parent only)",
+        "tags": ["Shop & Inventory"]
+      }
+    },
+    "/api/v1/shop/{itemId}/buy": {
+      "post": {
+        "operationId": "ShopController_buyItem",
+        "parameters": [
+          {
+            "name": "itemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Item bought successfully, added to inventory"
+          },
+          "400": {
+            "description": "Bad Request (Not enough stars or low level)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Kid buys an item from the shop (Kid only)",
+        "tags": ["Shop & Inventory"]
+      }
+    },
+    "/api/v1/shop/inventory": {
+      "get": {
+        "operationId": "ShopController_getInventory",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Returns an array of inventory items"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get kid inventory items",
+        "tags": ["Shop & Inventory"]
+      }
+    },
+    "/api/v1/shop/inventory/{id}/equip": {
+      "put": {
+        "operationId": "ShopController_equipItem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EquipItemDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Item equipped status updated"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Equip or unequip an avatar item (Kid only)",
+        "tags": ["Shop & Inventory"]
+      }
+    },
+    "/api/v1/shop/inventory/{id}/deliver": {
+      "put": {
+        "operationId": "ShopController_deliverReward",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reward marked as delivered"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mark a real reward as delivered (Parent only)",
+        "tags": ["Shop & Inventory"]
+      }
+    },
+    "/api/v1/shop/avatar-metadata": {
+      "get": {
+        "operationId": "ShopController_getAvatarMetadata",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Returns array of avatar items with metadata"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get avatar metadata for 3D Engine",
+        "tags": ["Shop & Inventory"]
+      }
+    },
+    "/ledger/manual-transaction": {
+      "post": {
+        "operationId": "LedgerController_createManualTransaction",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualTransactionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Manual transaction created successfully"
+          },
+          "400": {
+            "description": "Bad Request"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Parent manually adds or deducts stars for a kid (EARN or PENALTY)",
+        "tags": ["Ledger"]
+      }
+    },
+    "/ledger/history/{childId}": {
+      "get": {
+        "operationId": "LedgerController_getHistory",
+        "parameters": [
+          {
+            "name": "childId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "exclusiveMinimum": true,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "maximum": 50,
+              "exclusiveMaximum": false,
+              "exclusiveMinimum": true,
+              "default": 10,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Returns transaction history"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get transaction history of a kid (Both Parent and Kid can view)",
+        "tags": ["Ledger"]
+      }
+    },
+    "/ledger/transfer": {
+      "post": {
+        "operationId": "LedgerController_transferStars",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferStarsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Stars transferred successfully"
+          },
+          "400": {
+            "description": "Insufficient stars or invalid transfer"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Kid transfers stars to another kid in the family",
+        "tags": ["Ledger"]
+      }
+    },
+    "/api/v1/gamification/checkin": {
+      "post": {
+        "operationId": "GamificationController_checkIn",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Check-in successful"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Kid daily check-in (Kid only)",
+        "tags": ["Gamification"]
+      }
+    },
+    "/api/v1/gamification/check-level": {
+      "post": {
+        "operationId": "GamificationController_checkLevel",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckLevelDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Level checked successfully"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Check and update kid level",
+        "tags": ["Gamification"]
+      }
+    },
+    "/api/v1/gamification/titles": {
+      "get": {
+        "operationId": "GamificationController_getTitlesRoadmap",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Titles roadmap retrieved successfully"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get titles roadmap",
+        "tags": ["Gamification"]
+      }
+    },
+    "/analytics/productivity": {
+      "get": {
+        "operationId": "AnalyticsController_getProductivity",
+        "parameters": [
+          {
+            "name": "timeframe",
+            "required": false,
+            "in": "query",
+            "x-enumNames": ["WEEK", "MONTH"],
+            "schema": {
+              "default": "WEEK",
+              "type": "string",
+              "enum": ["WEEK", "MONTH"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Trả về tỷ lệ hoàn thành công việc và xu hướng"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lấy thống kê năng suất hoàn thành việc nhà",
+        "tags": ["Analytics"]
+      }
+    },
+    "/analytics/cashflow": {
+      "get": {
+        "operationId": "AnalyticsController_getCashflow",
+        "parameters": [
+          {
+            "name": "timeframe",
+            "required": false,
+            "in": "query",
+            "x-enumNames": ["WEEK", "MONTH"],
+            "schema": {
+              "default": "WEEK",
+              "type": "string",
+              "enum": ["WEEK", "MONTH"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Trả về tổng thu, chi, và dữ liệu biểu đồ"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lấy thống kê thu chi sao",
+        "tags": ["Analytics"]
+      }
+    },
+    "/analytics/insights": {
+      "get": {
+        "operationId": "AnalyticsController_getInsights",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Trả về mảng lịch sử các nhận xét"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lấy nhận xét tự động từ AI (đã lưu trong DB)",
+        "tags": ["Analytics"]
+      }
+    },
+    "/analytics/insights/trigger": {
+      "post": {
+        "operationId": "AnalyticsController_triggerInsightsUpdate",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Bắt đầu quá trình sinh nhận xét thủ công"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cập nhật nhanh: Yêu cầu AI sinh nhận xét mới ngay lập tức",
+        "tags": ["Analytics"]
+      }
+    }
+  },
+  "info": {
+    "title": "FindKids Chore API",
+    "description": "The FindKids Chore API documentation",
+    "version": "1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "SocialLoginDto": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": ["GOOGLE", "APPLE"]
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "deviceToken": {
+            "type": "string"
+          }
+        },
+        "required": ["provider", "token"]
+      },
+      "CreateInviteCodeDto": {
+        "type": "object",
+        "properties": {
+          "childName": {
+            "type": "string",
+            "minLength": 2
+          }
+        },
+        "required": ["childName"]
+      },
+      "ParentJoinDto": {
+        "type": "object",
+        "properties": {
+          "inviteCode": {
+            "type": "string"
+          }
+        },
+        "required": ["inviteCode"]
+      },
+      "KidJoinDto": {
+        "type": "object",
+        "properties": {
+          "inviteCode": {
+            "type": "string"
+          },
+          "deviceToken": {
+            "type": "string"
+          }
+        },
+        "required": ["inviteCode"]
+      },
+      "ParentPinDto": {
+        "type": "object",
+        "properties": {
+          "pin": {
+            "type": "string",
+            "pattern": "^\\d+$"
+          }
+        },
+        "required": ["pin"]
+      },
+      "SendOtpDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "required": ["email"]
+      },
+      "VerifyOtpDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "otpCode": {
+            "type": "string"
+          }
+        },
+        "required": ["email", "otpCode"]
+      },
+      "UpdateKidProfileDto": {
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string"
+          },
+          "avatarUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "UpdateFamilyDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 2
+          }
+        }
+      },
+      "CreateChoreDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 2
+          },
+          "kidId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "starsReward": {
+            "type": "integer",
+            "minimum": 1,
+            "exclusiveMinimum": false
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeOfDay": {
+            "type": "string",
+            "enum": ["MORNING", "AFTERNOON", "EVENING", "ANYTIME"],
+            "default": "ANYTIME"
+          },
+          "alarmTime": {
+            "type": "string"
+          },
+          "requireProof": {
+            "type": "boolean",
+            "default": false
+          },
+          "aiReview": {
+            "type": "boolean",
+            "default": false
+          },
+          "repeatSchedule": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+            }
+          }
+        },
+        "required": ["title", "kidId", "starsReward", "dueDate"]
+      },
+      "SubmitChoreDto": {
+        "type": "object",
+        "properties": {
+          "proofImageUrl": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      },
+      "ReviewChoreDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["APPROVED", "REJECTED"]
+          },
+          "parentFeedback": {
+            "type": "string"
+          }
+        },
+        "required": ["status"]
+      },
+      "CreateShopItemDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 2
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "REAL_REWARD",
+              "AVATAR_HEAD",
+              "AVATAR_FACE",
+              "AVATAR_BODY",
+              "AVATAR_BACK",
+              "AVATAR_AURA"
+            ]
+          },
+          "priceStars": {
+            "type": "integer",
+            "minimum": 1,
+            "exclusiveMinimum": false
+          },
+          "unlockLevel": {
+            "type": "integer",
+            "minimum": 1,
+            "exclusiveMinimum": false,
+            "default": 1
+          },
+          "buffEffect": {
+            "type": "object",
+            "additionalProperties": {},
+            "x-nestjs_zod-self-required": false
+          },
+          "imageUrl": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uri"
+              },
+              {
+                "type": "string",
+                "enum": [""]
+              }
+            ],
+            "x-nestjs_zod-empty-type": true
+          }
+        },
+        "required": ["name", "type", "priceStars", "imageUrl"]
+      },
+      "EquipItemDto": {
+        "type": "object",
+        "properties": {
+          "isEquipped": {
+            "type": "boolean"
+          }
+        },
+        "required": ["isEquipped"]
+      },
+      "ManualTransactionDto": {
+        "type": "object",
+        "properties": {
+          "childId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["EARN", "PENALTY"]
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 255
+          }
+        },
+        "required": ["childId", "type", "amount"]
+      },
+      "TransferStarsDto": {
+        "type": "object",
+        "properties": {
+          "receiverId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          }
+        },
+        "required": ["receiverId", "amount"]
+      },
+      "CheckInDto": {
+        "type": "object",
+        "properties": {
+          "isRetroactive": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "CheckLevelDto": {
+        "type": "object",
+        "properties": {
+          "childId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": ["childId"]
+      }
+    }
+  }
+}

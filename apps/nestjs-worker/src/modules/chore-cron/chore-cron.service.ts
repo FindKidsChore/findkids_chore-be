@@ -11,7 +11,12 @@ export class ChoreCronService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  // Run every minute to check for alarms/chores that should be generated
+  /**
+   * Chạy Cronjob định kỳ mỗi phút.
+   * Quét cơ sở dữ liệu để tìm các việc nhà (Chore Template) có cài đặt lịch lặp lại (repeatSchedule).
+   * Nếu đúng ngày và giờ (alarmTime) hiện tại, hệ thống sẽ sinh ra một bản sao (Clone) của việc nhà đó
+   * để Trẻ em thực hiện trong ngày.
+   */
   @Cron(CronExpression.EVERY_MINUTE)
   async handleRecurringChores() {
     try {
@@ -19,7 +24,7 @@ export class ChoreCronService {
       const currentHour = now.getHours().toString().padStart(2, '0');
       const currentMinute = now.getMinutes().toString().padStart(2, '0');
       const currentTime = `${currentHour}:${currentMinute}`;
-      
+
       const currentDayStr = DAY_MAP[now.getDay()];
 
       const whereOr: any[] = [{ alarmTime: currentTime }];
@@ -37,7 +42,9 @@ export class ChoreCronService {
       });
 
       if (!templates.length) return;
-      this.logger.log(`Found ${templates.length} recurring chore(s) to process for time ${currentTime}`);
+      this.logger.log(
+        `Found ${templates.length} recurring chore(s) to process for time ${currentTime}`,
+      );
 
       const startOfToday = new Date(now);
       startOfToday.setHours(0, 0, 0, 0);
@@ -59,8 +66,8 @@ export class ChoreCronService {
               createdAt: {
                 gte: startOfToday,
                 lte: endOfToday,
-              }
-            }
+              },
+            },
           });
 
           if (existingClone) continue;
@@ -82,12 +89,17 @@ export class ChoreCronService {
               repeatSchedule: Prisma.DbNull, // Clone thì không lặp lại nữa
               baseChoreId: template.id, // Liên kết lại với template gốc
               dueDate: endOfToday, // Hạn chót là cuối ngày hôm nay
-            }
+            },
           });
 
-          this.logger.log(`Generated chore instance for template ID ${template.id} (Kid: ${template.kidId})`);
+          this.logger.log(
+            `Generated chore instance for template ID ${template.id} (Kid: ${template.kidId})`,
+          );
         } catch (err) {
-          this.logger.error(`Error cloning chore template ${template.id}:`, err);
+          this.logger.error(
+            `Error cloning chore template ${template.id}:`,
+            err,
+          );
         }
       }
     } catch (error) {

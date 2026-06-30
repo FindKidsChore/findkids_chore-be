@@ -10,7 +10,12 @@ export class AnalyticsProcessor extends WorkerHost {
   constructor(private prisma: PrismaService) {
     super();
   }
-
+  /**
+   * Xử lý background job từ hàng đợi 'analytics'.
+   * Nhận payload chứa familyId, sau đó truy vấn DB để tính toán và tổng hợp số liệu
+   * (tổng số việc nhà hoàn thành, tổng sao đạt được...)
+   * @param job Chứa tên job và payload (familyId).
+   */
   async process(job: Job<any, any, string>): Promise<any> {
     const { familyId } = job.data;
     this.logger.log(`Đang tính toán thống kê cho gia đình: ${familyId}`);
