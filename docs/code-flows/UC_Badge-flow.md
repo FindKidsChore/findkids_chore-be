@@ -5,7 +5,7 @@ Tài liệu này giải thích chi tiết luồng cấp phát huy hiệu.
 ## 1. Gamification (Badges & Streak)
 
 - **Tên tính năng / Tên hàm xử lý chính**: Cấp phát huy hiệu khi duy trì chuỗi làm việc. Hàm xử lý chính là `handleChoreApproved`.
-- **Vị trí file**: [gamification.service.ts](../../apps/nestjs-core/src/modules/gamification/gamification.service.ts#L97-L138)
+- **Vị trí file**: [gamification.service.ts: L97-L138](../../apps/nestjs-core/src/modules/gamification/gamification.service.ts#L97-L138)
 - **Giải thích thuật toán / Kỹ thuật khó**:
   - **Kiến trúc Hướng Sự Kiện (Event-Driven)**: Tách logic cấp Huy hiệu khỏi `ChoreService` bằng cách sử dụng `EventEmitter2`. Khi việc nhà được duyệt, sự kiện `chore.approved` được bắn ra và `GamificationService` tự xử lý ngầm, giảm tight-coupling.
 - **Luồng gọi (Call Flow)**:

@@ -5,7 +5,7 @@ Tài liệu này giúp bạn ôn tập để trả lời Hội đồng Bảo v�
 ## 1. Tính năng Đổi quà (Shop)
 
 - **Tên tính năng / Tên hàm xử lý chính**: Tính năng mua vật phẩm trong Shop. Hàm xử lý chính là `buyItem`.
-- **Vị trí file**: [shop.service.ts](../../apps/nestjs-core/src/modules/shop/shop.service.ts#L73-L148)
+- **Vị trí file**: [shop.service.ts: L73-L148](../../apps/nestjs-core/src/modules/shop/shop.service.ts#L73-L148)
 - **Giải thích thuật toán / Kỹ thuật khó**:
   - **Khóa bi quan (Pessimistic Lock)**: Lệnh `FOR UPDATE` ép PostgreSQL khóa cứng (lock) dòng dữ liệu của User này. Nếu lúc đó bé dùng điện thoại khác bấm mua liên tục, các luồng sau phải **chờ** luồng đầu tiên chạy xong. Nhờ vậy, không bao giờ bị âm sao (Overdraft).
 - **Luồng gọi (Call Flow)**:

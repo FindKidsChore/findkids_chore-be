@@ -20,8 +20,8 @@ Tài liệu Code Flow BẮT BUỘC phải bao gồm các yếu tố sau:
 Tuyệt đối **KHÔNG ĐƯỢC** dùng đường dẫn tuyệt đối (Absolute Path) như `file:///C:/...` hoặc `file:///e:/...` vì nó sẽ phá vỡ tính di động (Portability) của dự án.
 
 **Cú pháp Markdown bắt buộc:**
-`[tên-file.ts](../../apps/đường-dẫn-tương-đối/tên-file.ts#L<start>-L<end>)`
+`[tên-file.ts: L<start>-L<end>](../../apps/đường-dẫn-tương-đối/tên-file.ts#L<start>-L<end>)`
 
 **Ví dụ đúng:**
 
-- **Vị trí file:** (Xem [shop.service.ts](../../apps/nestjs-core/src/modules/shop/shop.service.ts#L71-L100))
+- **Vị trí file:** (Xem [shop.service.ts: L71-L100](../../apps/nestjs-core/src/modules/shop/shop.service.ts#L71-L100))

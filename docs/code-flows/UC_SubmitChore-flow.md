@@ -5,7 +5,7 @@ Tài liệu này giải thích chi tiết luồng xử lý việc tạo, nộp v
 ## 1. ACID Database Transaction Duyệt Việc
 
 - **Tên tính năng / Tên hàm xử lý chính**: Cập nhật dữ liệu khi Duyệt việc nhà. Hàm xử lý chính là `executeApproveChoreTransaction`.
-- **Vị trí file**: [chore.service.ts](../../apps/nestjs-core/src/modules/chore/chore.service.ts#L136-L174)
+- **Vị trí file**: [chore.service.ts: L136-L174](../../apps/nestjs-core/src/modules/chore/chore.service.ts#L136-L174)
 - **Giải thích thuật toán / Kỹ thuật khó**:
   - **ACID Database Transaction**: Quá trình duyệt một Chore bao gồm 3 bước: (1) Đổi trạng thái Chore thành `APPROVED`, (2) Cộng sao vào `starBalance` của Kid, (3) Ghi nhận log lịch sử vào bảng `Transaction`. Để đảm bảo tính toàn vẹn dữ liệu (nếu lỗi ở bước nào thì toàn bộ bị Rollback), hệ thống bọc cả 3 bước này trong hàm `prisma.$transaction()`.
 - **Luồng gọi (Call Flow)**:
@@ -19,7 +19,7 @@ Tài liệu này giải thích chi tiết luồng xử lý việc tạo, nộp v
 ## 2. Nộp Việc Nhà và Duyệt bằng AI (AI Review)
 
 - **Tên tính năng / Tên hàm xử lý chính**: Bé nộp ảnh việc nhà. Hàm xử lý là `submitChore`.
-- **Vị trí file**: [chore.service.ts](../../apps/nestjs-core/src/modules/chore/chore.service.ts#L207-L210)
+- **Vị trí file**: [chore.service.ts: L207-L210](../../apps/nestjs-core/src/modules/chore/chore.service.ts#L207-L210)
 - **Giải thích thuật toán / Kỹ thuật khó**:
   - **Fallback Handling (Xử lý lỗi rủi ro)**: Khi gửi ảnh qua gRPC đến FastAPI (AI), nếu AI đánh giá đạt (`isApproved = true`) thì Chore tự động được duyệt. Ngược lại, nếu AI sập, hệ thống sử dụng khối `try-catch` để chuyển Chore thành trạng thái `WAITING_APPROVAL` thay vì làm vỡ API.
 - **Luồng gọi (Call Flow)**:

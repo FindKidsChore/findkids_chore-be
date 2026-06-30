@@ -5,7 +5,7 @@ Tài liệu này giải thích chi tiết luồng xử lý nhận phần thưở
 ## 1. Giao phần thưởng thực tế (Shop Reward Delivery)
 
 - **Tên tính năng / Tên hàm xử lý chính**: Phụ huynh xác nhận đã giao quà cho trẻ. Hàm xử lý là `consumeReward`.
-- **Vị trí file**: [shop.service.ts](../../apps/nestjs-core/src/modules/shop/shop.service.ts#L214-L260)
+- **Vị trí file**: [shop.service.ts: L214-L260](../../apps/nestjs-core/src/modules/shop/shop.service.ts#L214-L260)
 - **Giải thích thuật toán / Kỹ thuật khó**:
   - **Kiểm soát trạng thái**: Vật phẩm chỉ được tiêu thụ khi ở trạng thái `AVAILABLE`. Tránh việc gọi API liên tục (spam) cho một món quà đã được nhận.
 - **Luồng gọi (Call Flow)**:

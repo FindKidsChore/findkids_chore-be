@@ -6,8 +6,8 @@ Tài liệu này giải thích chi tiết cơ chế giao tiếp gRPC giữa hệ
 
 - **Tên tính năng / Tên hàm xử lý chính**: Chấm điểm minh chứng việc nhà. Client gửi request tại `analyzeChoreImage` và Server xử lý tại `analyzeImage`.
 - **Vị trí file**:
-  - [ai.service.ts](../../apps/nestjs-core/src/modules/ai/ai.service.ts#L48-L63) (Client)
-  - [main.py](../../apps/fastapi-ai/main.py#L40-L54) (Server)
+  - [ai.service.ts: L42-L64](../../apps/nestjs-core/src/modules/ai/ai.service.ts#L42-L64) (Client)
+  - [main.py: L40-L53](../../apps/fastapi-ai/main.py#L40-L53) (Server)
 - **Giải thích thuật toán / Kỹ thuật khó**:
   - **Kiến trúc Microservices qua gRPC**: Sử dụng gRPC thay vì RESTful API truyền thống giúp giao tiếp nhị phân (Protobuf + HTTP/2) giữa NodeJS và Python cực nhanh, phù hợp cho AI.
   - **Cơ chế Fallback an toàn (Resilience Pattern)**: AI Worker có thể sập (OOM). Khối `try-catch` bọc lời gọi gRPC giúp chặn lỗi treo server; nếu sập, trả về trạng thái Fallback (Duyệt tay) thay vì lỗi API.

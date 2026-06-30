@@ -5,7 +5,7 @@ Tài liệu này giúp bạn trả lời khi bị hội đồng hỏi: _"Nếu d
 ## 1. Luồng Phân Tích (Analytics)
 
 - **Tên tính năng / Tên hàm xử lý chính**: Xử lý Background Job tạo báo cáo thống kê. Hàm xử lý chính là `process` (trong Processor).
-- **Vị trí file**: [analytics.processor.ts](../../apps/nestjs-worker/src/modules/analytics-cron/analytics.processor.ts#L13-L20)
+- **Vị trí file**: [analytics.processor.ts: L13-L20](../../apps/nestjs-worker/src/modules/analytics-cron/analytics.processor.ts#L13-L20)
 - **Giải thích thuật toán / Kỹ thuật khó**:
   - **Background Jobs (Redis + BullMQ)**: Việc thống kê lượng dữ liệu lớn rất tốn CPU và có thể gây nghẽn Event Loop của NodeJS. Server `nestjs-core` (REST API) đóng vai trò Producer đẩy Job vào Queue trên Redis. Sau đó, Server độc lập `nestjs-worker` đóng vai trò Consumer sẽ kéo Job từ Queue ra và tính toán ngầm, giữ API chính luôn có tốc độ phản hồi cực nhanh.
 - **Luồng gọi (Call Flow)**:
