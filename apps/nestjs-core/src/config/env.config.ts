@@ -14,7 +14,10 @@ export const envSchema = z.object({
   RESEND_API_KEY: z.string().default(''),
   JWT_SECRET: z
     .string()
-    .min(10, 'JWT Secret must be at least 10 characters long'),
+    .min(10, 'JWT Secret must be at least 10 characters long')
+    .default('super_secret_dev_key_123!'),
+  PORT: z.coerce.number().default(3000),
+  GOOGLE_CLIENT_ID: z.string().default(''),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

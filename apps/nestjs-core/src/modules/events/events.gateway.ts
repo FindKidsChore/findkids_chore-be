@@ -12,6 +12,7 @@ import { Logger, UnauthorizedException } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../shared/prisma/prisma.service';
+import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import {
@@ -40,6 +41,7 @@ export class EventsGateway
   constructor(
     private readonly jwtService: JwtService,
     private readonly prisma: PrismaService,
+    private readonly configService: ConfigService,
     @InjectModel(ChatMessage.name)
     private readonly chatMessageModel: Model<ChatMessageDocument>,
   ) {}
@@ -73,7 +75,7 @@ export class EventsGateway
       // Lưu ý: Cần đồng bộ secret key này với AuthModule.
       // Dùng biến môi trường JWT_SECRET để đảm bảo bảo mật trên Production.
       const payload = this.jwtService.verify(token, {
-        secret: process.env.JWT_SECRET || 'fallback_secret_key_change_me',
+        secret: this.configService.get<string>('JWT_SECRET'),
       });
 
       // 3. Gắn user vào client socket để truy xuất sau này

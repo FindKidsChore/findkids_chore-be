@@ -9,6 +9,6 @@ class Settings(BaseSettings):
 
     class Config:
         # Pydantic sẽ tự động nạp biến môi trường từ .env nếu chạy local
-        env_file = ".env" if os.path.exists(".env") else None
+        env_file = [".env", "../../.env"]
 
 settings = Settings()

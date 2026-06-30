@@ -12,9 +12,10 @@ export const envSchema = z.object({
   REDIS_HOST: z.string().default('localhost'),
   REDIS_PORT: z.coerce.number().default(6379),
   RESEND_API_KEY: z.string().default(''),
-  JWT_SECRET: z
-    .string()
-    .min(10, 'JWT Secret must be at least 10 characters long'),
+  WORKER_PORT: z.coerce.number().default(3001),
+  FIREBASE_PROJECT_ID: z.string().default(''),
+  FIREBASE_CLIENT_EMAIL: z.string().default(''),
+  FIREBASE_PRIVATE_KEY_B64: z.string().default(''),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

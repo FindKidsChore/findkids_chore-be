@@ -30,6 +30,7 @@ import { GamificationModule } from './modules/gamification/gamification.module';
     ScheduleModule.forRoot(),
     ConfigModule.forRoot({
       isGlobal: true, // Biến env sẽ dùng được ở mọi Module
+      envFilePath: ['.env', '../../.env'],
       validate: validateEnv, // Ép Zod kiểm duyệt
     }),
     WinstonModule.forRoot(winstonConfig),

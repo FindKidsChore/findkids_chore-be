@@ -30,10 +30,9 @@ export class PushService implements OnModuleInit {
 
     if (firebaseProjectId && firebaseClientEmail && firebasePrivateKeyB64) {
       try {
-        const privateKey = Buffer.from(
-          firebasePrivateKeyB64,
-          'base64',
-        ).toString('utf8');
+        const privateKey = Buffer.from(firebasePrivateKeyB64, 'base64')
+          .toString('utf8')
+          .replace(/\\n/g, '\n');
 
         initializeApp({
           credential: cert({
