@@ -1,0 +1,31 @@
+import { z } from 'zod';
+
+// TimeOfDay matches Prisma enum
+export const TimeOfDayEnum = z.enum(['MORNING', 'AFTERNOON', 'EVENING', 'ANYTIME']);
+
+export const CreateChoreSchema = z.object({
+  title: z.string().min(2, 'Title is required'),
+  kidId: z.string().uuid('kidId must be a valid UUID'),
+  starsReward: z.number().int().min(1, 'Stars reward must be at least 1'),
+  dueDate: z.string().datetime('dueDate must be a valid ISO Date'),
+  timeOfDay: TimeOfDayEnum.optional().default('ANYTIME'),
+  alarmTime: z.string().optional(),
+  requireProof: z.boolean().optional().default(false),
+  aiReview: z.boolean().optional().default(false),
+  repeatSchedule: z
+    .array(z.enum(['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']))
+    .optional(),
+});
+
+export const SubmitChoreSchema = z.object({
+  proofImageUrl: z.string().url().optional(),
+});
+
+export const ReviewChoreSchema = z.object({
+  status: z.enum(['APPROVED', 'REJECTED']),
+  parentFeedback: z.string().optional(),
+});
+
+export type CreateChoreDtoType = z.infer<typeof CreateChoreSchema>;
+export type SubmitChoreDtoType = z.infer<typeof SubmitChoreSchema>;
+export type ReviewChoreDtoType = z.infer<typeof ReviewChoreSchema>;

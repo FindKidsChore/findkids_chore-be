@@ -1,0 +1,293 @@
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { PrismaService } from '../../shared/prisma/prisma.service';
+import { CreateShopItemDto, EquipItemDto } from './dto/shop.dto';
+import { Role, TransactionType } from '@prisma/client';
+import { NotificationService } from '../notifications/notification.service';
+import { EventsGateway } from '../events/events.gateway';
+
+@Injectable()
+export class ShopService {
+  constructor(
+    private prisma: PrismaService,
+    private notificationService: NotificationService,
+    private eventsGateway: EventsGateway,
+  ) {}
+
+  /**
+   * Lấy danh sách các vật phẩm trong Shop.
+   * Bao gồm các vật phẩm hệ thống mặc định (familyId = null) và các vật phẩm custom do phụ huynh tạo.
+   * @param familyId ID của gia đình.
+   */
+  async getShopItems(familyId: string) {
+    return this.prisma.shopItem.findMany({
+      where: {
+        OR: [{ familyId: null }, { familyId }],
+      },
+      orderBy: { priceStars: 'asc' },
+    });
+  }
+
+  /**
+   * Phụ huynh tự tạo phần thưởng thực tế (Real Reward) cho bé (Ví dụ: Mua đồ chơi, Đi xem phim).
+   * @param parentId ID của phụ huynh.
+   * @param familyId ID của gia đình.
+   * @param dto Thông tin phần thưởng (Tên, Giá, Ảnh).
+   */
+  async createCustomReward(
+    parentId: string,
+    familyId: string,
+    dto: CreateShopItemDto,
+  ) {
+    const parent = await this.prisma.user.findFirst({
+      where: { id: parentId, familyId, role: Role.PARENT },
+    });
+    if (!parent)
+      throw new UnauthorizedException(
+        'UNAUTHORIZED_ONLY_PARENTS_CREATE_REWARD',
+      );
+
+    return this.prisma.shopItem.create({
+      data: {
+        familyId,
+        name: dto.name,
+        type: dto.type,
+        priceStars: dto.priceStars,
+        unlockLevel: dto.unlockLevel,
+        buffEffect: dto.buffEffect,
+        imageUrl: dto.imageUrl,
+      },
+    });
+  }
+
+  /**
+   * Bé mua vật phẩm bằng Sao (Stars).
+   * Yêu cầu Transaction ACID để: Trừ sao -> Thêm vào túi đồ (Inventory) -> Ghi log (Spend).
+   * Ngăn chặn tình trạng số dư âm hoặc race condition (mua 2 lần).
+   * @param kidId ID của trẻ.
+   * @param familyId ID của gia đình.
+   * @param itemId ID vật phẩm.
+   */
+  async buyItem(kidId: string, familyId: string, itemId: string) {
+    const kid = await this.prisma.user.findFirst({
+      where: { id: kidId, familyId, role: Role.KID },
+    });
+    if (!kid) throw new NotFoundException('NOT_FOUND_KID_IN_FAMILY');
+
+    const item = await this.prisma.shopItem.findFirst({
+      where: {
+        id: itemId,
+        OR: [{ familyId: null }, { familyId }],
+      },
+    });
+    if (!item) throw new NotFoundException('NOT_FOUND_ITEM');
+
+    if (kid.level < item.unlockLevel) {
+      throw new BadRequestException('BAD_REQUEST_LEVEL_REQUIREMENT');
+    }
+
+    if (kid.starBalance < item.priceStars) {
+      throw new BadRequestException('BAD_REQUEST_NOT_ENOUGH_STARS');
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      // 0. Pessimistic Lock: Khóa dòng dữ liệu của User này lại
+      const lockedUsers = await tx.$queryRaw<{ starBalance: number }[]>`
+        SELECT "starBalance" FROM "User" WHERE id = ${kidId} FOR UPDATE
+      `;
+
+      if (!lockedUsers || lockedUsers.length === 0) {
+        throw new NotFoundException('Kid not found during transaction');
+      }
+
+      if (lockedUsers[0].starBalance < item.priceStars) {
+        throw new BadRequestException(
+          'BAD_REQUEST_NOT_ENOUGH_STARS_CONCURRENCY',
+        );
+      }
+
+      // 1. Deduct stars
+      const updatedKid = await tx.user.update({
+        where: { id: kid.id },
+        data: {
+          starBalance: {
+            decrement: item.priceStars,
+          },
+        },
+      });
+
+      // Prevent overdraft natively via Prisma check if we want, but logic check is sufficient if isolated
+      if (updatedKid.starBalance < 0) {
+        throw new BadRequestException(
+          'BAD_REQUEST_NOT_ENOUGH_STARS_CONCURRENCY',
+        );
+      }
+
+      // 2. Add to inventory
+      const inventory = await tx.inventory.create({
+        data: {
+          userId: kid.id,
+          itemId: item.id,
+        },
+      });
+
+      // 3. Log transaction
+      await tx.transaction.create({
+        data: {
+          familyId,
+          userId: kid.id,
+          type: TransactionType.SPEND,
+          amount: item.priceStars,
+          description: `Bought item: ${item.name}`,
+          referenceId: item.id,
+        },
+      });
+
+      return inventory;
+    });
+  }
+
+  /**
+   * Lấy danh sách các vật phẩm đang sở hữu trong túi đồ (Inventory).
+   * @param userId ID của người dùng.
+   */
+  async getInventory(userId: string) {
+    return this.prisma.inventory.findMany({
+      where: { userId },
+      include: {
+        item: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  /**
+   * Trẻ trang bị hoặc tháo vật phẩm kỹ thuật số (như quần áo Avatar).
+   * Lưu ý: Hiện tại chưa có thuật toán Mutually Exclusive, sẽ được cải tiến sau.
+   * @param kidId ID của trẻ.
+   * @param inventoryId ID của bản ghi inventory.
+   * @param dto Cờ isEquipped.
+   */
+  async equipItem(kidId: string, inventoryId: string, dto: EquipItemDto) {
+    const inv = await this.prisma.inventory.findFirst({
+      where: { id: inventoryId, userId: kidId },
+      include: { item: true },
+    });
+    if (!inv) throw new NotFoundException('NOT_FOUND_INVENTORY_ITEM');
+
+    if (inv.item.type === 'REAL_REWARD') {
+      throw new BadRequestException('BAD_REQUEST_CANNOT_EQUIP_REAL_REWARD');
+    }
+
+    if (dto.isEquipped) {
+      // Logic Mutually Exclusive: Tháo tất cả các món đồ cùng loại đang được mặc
+      const sameTypeItems = await this.prisma.inventory.findMany({
+        where: {
+          userId: kidId,
+          isEquipped: true,
+          item: { type: inv.item.type },
+        },
+      });
+
+      if (sameTypeItems.length > 0) {
+        await this.prisma.inventory.updateMany({
+          where: { id: { in: sameTypeItems.map((i) => i.id) } },
+          data: { isEquipped: false },
+        });
+      }
+    }
+
+    return this.prisma.inventory.update({
+      where: { id: inventoryId },
+      data: { isEquipped: dto.isEquipped },
+    });
+    return { success: true, message: 'Item equipped successfully' };
+  }
+
+  /**
+   * Phụ huynh đánh dấu đã trao phần thưởng thực tế (Real Reward) cho bé.
+   * Cập nhật trạng thái thành DELIVERED và gửi Push Notification.
+   * @param parentId ID của phụ huynh.
+   * @param familyId ID của gia đình.
+   * @param inventoryId ID của bản ghi Inventory (Túi đồ).
+   */
+  async consumeReward(parentId: string, familyId: string, inventoryId: string) {
+    const parent = await this.prisma.user.findFirst({
+      where: { id: parentId, familyId, role: Role.PARENT },
+    });
+    if (!parent)
+      throw new UnauthorizedException(
+        'UNAUTHORIZED_ONLY_PARENTS_CONSUME_REWARD',
+      );
+
+    const inv = await this.prisma.inventory.findUnique({
+      where: { id: inventoryId },
+      include: { user: true, item: true },
+    });
+
+    if (!inv || inv.user.familyId !== familyId) {
+      throw new NotFoundException('NOT_FOUND_INVENTORY_IN_FAMILY');
+    }
+
+    if (inv.item.type !== 'REAL_REWARD') {
+      throw new BadRequestException('BAD_REQUEST_ONLY_REAL_REWARD_CONSUMED');
+    }
+
+    if (inv.rewardStatus === 'DELIVERED') {
+      throw new BadRequestException('BAD_REQUEST_REWARD_ALREADY_CONSUMED');
+    }
+
+    const updated = await this.prisma.inventory.update({
+      where: { id: inventoryId },
+      data: { rewardStatus: 'DELIVERED' },
+    });
+
+    // Notify kid
+    this.notificationService.queuePush({
+      userId: inv.userId,
+      title: 'Quà đã được trao! 🎁',
+      body: `Bố/mẹ đã trao cho con phần thưởng: ${inv.item.name}.`,
+      data: { inventoryId, type: 'REWARD_DELIVERED' },
+    });
+
+    // Phát event qua Socket.io
+    this.eventsGateway.emitToFamily(familyId, 'reward_delivered', {
+      inventoryId,
+      itemName: inv.item.name,
+      userId: inv.userId,
+    });
+
+    return updated;
+  }
+
+  /**
+   * Lấy metadata của các vật phẩm Avatar dành cho 3D Engine.
+   * @param familyId ID của gia đình
+   */
+  async getAvatarMetadata(familyId: string) {
+    return this.prisma.shopItem.findMany({
+      where: {
+        OR: [{ familyId: null }, { familyId }],
+        type: {
+          in: [
+            'AVATAR_HEAD',
+            'AVATAR_FACE',
+            'AVATAR_BODY',
+            'AVATAR_BACK',
+            'AVATAR_AURA',
+          ],
+        },
+      },
+      select: {
+        id: true,
+        name: true,
+        type: true,
+        metadata: true,
+      },
+    });
+  }
+}

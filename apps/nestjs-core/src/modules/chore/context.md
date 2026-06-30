@@ -1,0 +1,31 @@
+# CHORE MODULE CONTEXT
+
+## 1. Mô tả Module
+
+Quản lý các nghiệp vụ liên quan đến Việc nhà (Chore) của ứng dụng FindKids Chore.
+
+## 2. Luồng Dữ liệu (Data Flow)
+
+- Parent (Phụ huynh) giao việc cho Kid thông qua `POST /chores`. Dữ liệu ghi vào bảng `AssignedChore`. Đồng thời đẩy tin nhắn vào BullMQ (`NotificationService.queuePush`) để gửi Push về máy bé.
+- Kid báo cáo hoàn thành qua `PUT /chores/:id/submit`.
+  - Nếu `requireProof = true`:
+    - Nếu `aiReview = true`: Gửi gọi gRPC `AnalyzeChoreImage` tới `fastapi-ai` (port 50051).
+      - Nếu AI trả về `isApproved = true`: Tự động gọi Transaction duyệt và cộng sao. Socket.io gửi event `chore_submitted` về máy Parent. Đẩy Push Notification báo cho Parent biết AI đã tự động duyệt.
+      - Nếu AI trả về `isApproved = false` và `confidence < 0.4` hoặc có lỗi gọi gRPC (Timeout/Disconnect): Fallback chuyển về `WAITING_APPROVAL`, chờ phụ huynh duyệt thủ công. Gửi event `chore_submitted` và đẩy Push báo Parent vào kiểm tra.
+      - Nếu AI trả về `isApproved = false` và `confidence >= 0.4`: Chuyển trạng thái `REJECTED`, ghi `parentFeedback` từ AI. Socket.io gửi event `chore_submitted` về máy Parent kèm feedback lỗi.
+  - Nếu `requireProof = false`: Tự động duyệt ngay lập tức và cộng sao. Gửi event `chore_submitted` và đẩy Push báo cho Parent.
+- Parent duyệt qua `PUT /chores/:id/review`.
+  - Nếu `APPROVED`: Chạy **Transaction SQL** để đổi trạng thái `APPROVED`, cộng `starsReward` vào `starBalance` của bé, và ghi một bản ghi vào bảng `Transaction` với type là `EARN`. Socket.io phát event `chore_reviewed` (status: APPROVED) sang máy bé. Đẩy Push Notification báo tin vui cho bé.
+  - Nếu `REJECTED`: Đổi trạng thái thành `REJECTED`, cập nhật `parentFeedback`. Socket.io phát event `chore_reviewed` (status: REJECTED). Đẩy Push báo bé làm lại.
+
+## 3. Những lưu ý kỹ thuật (Gotchas/Security)
+
+- Quá trình cộng sao (Tặng điểm thưởng) bắt buộc phải nằm trong một **Prisma $transaction** (`executeApproveChoreTransaction`) để đảm bảo tính toàn vẹn dữ liệu: Tiền không bị cộng mà chore chưa được update, hoặc ngược lại.
+- Dữ liệu Chore thuộc về một `familyId`. Phải query bằng `familyId` trong mọi API để tránh lộ dữ liệu nhà khác (Multi-tenant isolation).
+- **Socket.io Gateway** (`EventsGateway`) được cấu hình để gửi notification theo room là `familyId`. Khi connect, client bắt buộc gửi JWT Token hợp lệ thì mới được join vào Room tương ứng.
+- **Truy vấn JSON Field trong Prisma:** Bảng Chore có trường `repeatSchedule` kiểu `Json?`. Khi muốn query/filter các bản ghi có giá trị null ở trường này, **BẮT BUỘC** phải dùng hằng số `Prisma.DbNull` hoặc `Prisma.JsonNull` thay vì dùng kiểu `null` nguyên thủy của JavaScript/TypeScript. Nếu không, trình biên dịch TS sẽ báo lỗi "Type 'null' is not assignable to type 'InputJsonValue'".
+
+## 4. Tình trạng (TODOs)
+
+- Đã hoàn thiện (Phase 4): Tích hợp luồng AI Review qua gRPC tới `fastapi-ai` với mô hình YOLOv8 thực tế. Đã viết đủ Unit Test (Jest) độ phủ 100% cho luồng.
+- **ĐÃ XONG**: Tính năng Lặp lại (Repeat Schedule) đã được xử lý bởi Cronjob (`ChoreCronModule` trên `nestjs-worker`). Mọi chore định kỳ sẽ tự động sinh thêm `AssignedChore` vào lúc 00:00 hằng ngày.

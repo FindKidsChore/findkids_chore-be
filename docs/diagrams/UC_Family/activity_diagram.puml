@@ -1,0 +1,27 @@
+@startuml uc_family_leave_activity
+title Sơ đồ Hoạt động (Activity Diagram) - Rời khỏi Gia đình
+header Tham chiếu Usecase: UC_Family
+
+start
+
+:Parent (Thứ 2) yêu cầu rời gia đình (POST /family/leave);
+:Controller gọi FamilyService.leaveFamily();
+
+if (User có phải là Parent duy nhất / Chủ gia đình?) then (Yes)
+  :Báo lỗi không thể rời (Phải giải tán gia đình);
+  stop
+else (No)
+  :Tìm các AssignedChore do Parent này giao (chưa hoàn thành);
+  
+  if (Có Chore nào không?) then (Yes)
+    :Đổi ChoreStatus sang OVERDUE hoặc Bàn giao cho Parent khác;
+  else (No)
+  endif
+  
+  :Xóa User khỏi Database;
+  :Gửi thông báo (Event/Socket) cho gia đình;
+endif
+
+stop
+
+@enduml
