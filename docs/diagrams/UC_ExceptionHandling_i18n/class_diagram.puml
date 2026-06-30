@@ -1,0 +1,36 @@
+@startuml
+title Sơ đồ Lớp (Class Diagram)
+header Tham chiếu Usecase: Quản lý Đa ngôn ngữ và Ngoại lệ (UC_ExceptionHandling_i18n)
+
+class ConfigService {
+  + get(key: string, defaultValue?: any): any
+}
+
+class HttpExceptionFilter {
+  - logger: Logger
+  - configService: ConfigService
+  + constructor(configService: ConfigService)
+  + catch(exception: HttpException, host: ArgumentsHost): void
+}
+
+class ERROR_MESSAGES << (C, #FFAA00) Constant >> {
+  + DEV: Record<string, string>
+  + PROD: Record<string, string>
+}
+
+interface ExceptionFilter {
+  + catch(exception: T, host: ArgumentsHost): any
+}
+
+HttpExceptionFilter ..|> ExceptionFilter : implements
+HttpExceptionFilter --> ConfigService : injects (Dependency)
+HttpExceptionFilter ..> ERROR_MESSAGES : uses for lookup
+
+note right of HttpExceptionFilter
+  Nhiệm vụ:
+  1. Bắt tất cả HttpException
+  2. Tra cứu ERROR_MESSAGES
+  3. Định dạng lại JSON cho Client
+end note
+
+@enduml

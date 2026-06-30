@@ -1,0 +1,40 @@
+@startuml
+title Sơ đồ Tuần tự (Sequence Diagram)
+header Tham chiếu Usecase: Quản lý Đa ngôn ngữ và Ngoại lệ (UC_ExceptionHandling_i18n)
+
+actor Client
+boundary Controller
+control Service
+boundary HttpExceptionFilter
+entity ConfigService
+database ErrorMessagesConstant
+
+Client -> Controller : Gửi Request API
+activate Controller
+
+Controller -> Service : Xử lý nghiệp vụ
+activate Service
+
+Service -> Service : Phát hiện lỗi logic
+Service --> Controller : throw new HttpException("ERROR_CODE")
+deactivate Service
+
+Controller --> HttpExceptionFilter : Bắt lỗi
+deactivate Controller
+activate HttpExceptionFilter
+
+HttpExceptionFilter -> ConfigService : get('NODE_ENV')
+activate ConfigService
+ConfigService --> HttpExceptionFilter : "development" | "production"
+deactivate ConfigService
+
+HttpExceptionFilter -> ErrorMessagesConstant : Tra cứu ERROR_CODE dựa trên ENV
+activate ErrorMessagesConstant
+ErrorMessagesConstant --> HttpExceptionFilter : Thông báo (Translated Message)
+deactivate ErrorMessagesConstant
+
+HttpExceptionFilter -> HttpExceptionFilter : Định dạng JSON Response\n(statusCode, timestamp, message, error)
+HttpExceptionFilter --> Client : Trả về JSON 4xx/5xx
+deactivate HttpExceptionFilter
+
+@enduml
