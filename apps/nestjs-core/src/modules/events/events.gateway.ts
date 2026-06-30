@@ -19,6 +19,11 @@ import {
   ChatMessageDocument,
 } from './schemas/chat-message.schema';
 
+/**
+ * Gateway quản lý kết nối WebSocket cho toàn bộ hệ thống FINDKIDS CHORE.
+ * Đóng vai trò là Real-time Engine, xử lý Chat gia đình và Tracking vị trí GPS.
+ * Sử dụng kiến trúc Event-Driven kết hợp với Socket.io Rooms để cô lập dữ liệu.
+ */
 @WebSocketGateway({
   cors: {
     origin: '*',
@@ -39,12 +44,23 @@ export class EventsGateway
     private readonly chatMessageModel: Model<ChatMessageDocument>,
   ) {}
 
+  /**
+   * Callback vòng đời: Được gọi ngay khi WebSocket Server khởi tạo thành công.
+   */
   afterInit() {
     this.logger.log('Socket.io Gateway Initialized');
   }
 
+  /**
+   * Xử lý khi có Client kết nối tới WebSocket Server.
+   * Tại đây thực hiện xác thực (Authentication) và cấp quyền truy cập vào Room gia đình.
+   * Nếu xác thực thất bại, kết nối sẽ bị ngắt lập tức để bảo mật.
+   *
+   * @param client Socket client vừa kết nối
+   */
   handleConnection(client: Socket) {
     try {
+      // 1. Trích xuất Token (Hỗ trợ cả Auth Handshake của socket.io và Header chuẩn)
       const token =
         client.handshake.auth?.token ||
         client.handshake.headers?.authorization?.split(' ')[1];
@@ -53,9 +69,9 @@ export class EventsGateway
         throw new UnauthorizedException('Token not provided');
       }
 
-      // 2. Xác thực JWT Token
-      // Trong môi trường thực tế, nên dùng ConfigService để lấy secret,
-      // ở đây tạm dùng process.env.JWT_SECRET hoặc config mặc định nếu chưa import ConfigService vào context này.
+      // 2. Xác thực JWT Token (Xác nhận danh tính người dùng)
+      // Lưu ý: Cần đồng bộ secret key này với AuthModule.
+      // Dùng biến môi trường JWT_SECRET để đảm bảo bảo mật trên Production.
       const payload = this.jwtService.verify(token, {
         secret: process.env.JWT_SECRET || 'fallback_secret_key_change_me',
       });
@@ -93,7 +109,11 @@ export class EventsGateway
   }
 
   /**
-   * Nhận tin nhắn chat từ Client và broadcast cho toàn bộ Gia đình.
+   * Nhận tin nhắn chat từ Client (người dùng) và Broadcast cho toàn bộ thành viên trong Gia đình.
+   * Kết hợp lưu trữ MongoDB (Lưu dữ liệu cấu trúc linh hoạt) và phát sóng Real-time.
+   *
+   * @param payload Nội dung tin nhắn và thời gian
+   * @param client Kết nối Socket của người gửi
    */
   @SubscribeMessage('send_message')
   async handleChatMessage(
@@ -122,7 +142,12 @@ export class EventsGateway
   }
 
   /**
-   * Cập nhật vị trí GPS (Live Tracking)
+   * Cập nhật vị trí GPS (Live Tracking) của người dùng liên tục.
+   * Thay vì gọi REST API tốn kém, Client push qua Socket để giảm tải băng thông và Overhead.
+   * Dữ liệu được lưu vào PostgreSQL (Bảng User) và Broadcast cho mọi người trong gia đình.
+   *
+   * @param payload Tọa độ Kinh độ (lng) - Vĩ độ (lat)
+   * @param client Kết nối Socket của người gửi
    */
   @SubscribeMessage('update_location')
   async handleLocationUpdate(

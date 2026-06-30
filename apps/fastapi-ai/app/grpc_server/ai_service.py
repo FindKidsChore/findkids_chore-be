@@ -20,8 +20,26 @@ except Exception as e:
 class AiServiceServicer(ai_pb2_grpc.AIServiceServicer):
     """
     gRPC Servicer xử lý các request phân tích hình ảnh từ NestJS Core.
+    Sử dụng kiến trúc Microservices để cô lập khối lượng tính toán (CPU Bound) của AI
+    khỏi luồng xử lý IO (I/O Bound) của API Node.js.
     """
     async def AnalyzeImage(self, request, context):
+        """
+        Hàm chính nhận ảnh việc nhà và đưa qua mô hình AI (YOLOv8) để phân tích.
+        
+        Quy trình xử lý (Call Flow):
+        1. Nhận URL ảnh từ NestJS qua gRPC request.
+        2. Tải ảnh tạm thời xuống bộ nhớ cục bộ bằng urllib.
+        3. Đưa ảnh qua mô hình YOLOv8 để nhận diện đối tượng (Object Detection).
+        4. Tính toán độ tin cậy (Confidence Score) của Bounding Box cao nhất.
+        5. Đưa ra quyết định:
+           - Tự động duyệt (Approved) nếu Confidence > 0.6.
+           - Đẩy về cho Phụ huynh duyệt tay nếu thấp hơn.
+        6. Dọn dẹp tệp ảnh tạm thời để tránh tràn ổ cứng.
+        
+        Cơ chế Fallback (An toàn): Nếu AI sập (model None), hệ thống vẫn trả kết quả 
+        (Mock) thay vì làm gãy (Crash) phía NodeJS REST API.
+        """
         logger.info(f"Received request to analyze chore image: {request.choreType} with URL: {request.imageUrl}")
         
         is_approved = False
@@ -45,8 +63,10 @@ class AiServiceServicer(ai_pb2_grpc.AIServiceServicer):
                 # Thực hiện predict bằng YOLOv8
                 results = model(temp_img_path)
                 
-                # Logic xác định Approval (Ví dụ: Nếu YOLO detect được vật thể nào đó)
-                # Trong thực tế, cần huấn luyện model riêng cho việc nhà
+                # Logic xác định Approval:
+                # Trong thực tế, AI Model (YOLO) cần được huấn luyện Fine-Tuning với tệp dữ liệu hình ảnh 
+                # việc nhà thực tế (VD: Chổi quét, Bát đĩa rửa, Giường xếp gọn).
+                # Tại đây sử dụng mô hình mẫu YOLOv8n để kiểm chứng kiến trúc Pipeline.
                 if len(results) > 0 and len(results[0].boxes) > 0:
                     # Lấy bounding box có confidence cao nhất
                     best_box = max(results[0].boxes, key=lambda b: float(b.conf[0]))

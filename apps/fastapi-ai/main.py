@@ -2,6 +2,15 @@ import time
 import sys
 import os
 
+"""
+File khởi chạy (Entrypoint) cho hệ thống AI Microservice (Python).
+Hệ thống này cung cấp 2 giao thức đồng thời:
+1. HTTP (REST API) thông qua FastAPI (Mặc định cổng 8000) phục vụ Health Check.
+2. gRPC Server thông qua thư viện grpcio (Mặc định cổng 50051) phục vụ truyền tải nhị phân tốc độ cao với NestJS.
+
+Mô hình AI nhận diện vật thể: Ultralytics YOLOv8.
+"""
+
 # Fix cho PyTorch khi chạy qua Turbo/NodeJS bị mất biến môi trường (gây lỗi getuser)
 if "USERNAME" not in os.environ and "USER" not in os.environ:
     os.environ["USERNAME"] = "fastapi_user"
@@ -22,6 +31,10 @@ app = FastAPI(title="FindKids Chore AI Analytics")
 
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
+    """
+    Middleware chặn mọi HTTP request để tính toán thời gian phản hồi (Process Time)
+    và log ra màn hình với màu sắc phân loại trạng thái (Thành công/Lỗi).
+    """
     start_time = time.time()
     response = await call_next(request)
     process_time = (time.time() - start_time) * 1000
@@ -39,6 +52,11 @@ async def log_requests(request: Request, call_next):
 
 @app.on_event("startup")
 async def startup_event():
+    """
+    Sự kiện được kích hoạt khi FastAPI Server vừa mới khởi động.
+    Sử dụng Lifecycle Event để khởi tạo song song gRPC Server ngầm (Async Background).
+    Việc này giúp cả 2 giao thức HTTP và gRPC cùng chia sẻ một process.
+    """
     logger.info("FastAPI AI Service is starting up...")
     
     # Bật gRPC server chạy ngầm

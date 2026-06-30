@@ -5,6 +5,12 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { PrismaModule } from '../../shared/prisma/prisma.module';
 import { ChatMessage, ChatMessageSchema } from './schemas/chat-message.schema';
 
+/**
+ * Module quản lý toàn bộ hệ thống WebSockets (Real-time).
+ * - Tích hợp JWT để xác thực kết nối.
+ * - Tích hợp Prisma (PostgreSQL) để cập nhật GPS.
+ * - Tích hợp Mongoose (MongoDB) để lưu lịch sử Chat tin nhắn.
+ */
 @Module({
   imports: [
     JwtModule,
