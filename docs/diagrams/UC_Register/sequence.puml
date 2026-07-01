@@ -1,0 +1,77 @@
+@startuml EmailAuth_Sequence
+title Sequence Diagram - Email/Password Authentication
+
+actor User
+participant "Mobile App\n(React Native)" as FE
+participant "AuthController" as Controller
+participant "AuthService" as Service
+participant "Prisma DB" as DB
+participant "NotificationService" as Notify
+queue "BullMQ Queue" as Queue
+participant "EmailService\n(Worker)" as Worker
+participant "Resend API" as Resend
+
+== Register / Login ==
+User -> FE: Nhập Email, Password, (Họ tên)
+FE -> Controller: POST /api/v1/auth/register (or login)
+activate Controller
+Controller -> Service: register() / login()
+activate Service
+
+alt Login
+  Service -> DB: findUnique(email)
+  DB --> Service: user
+  Service -> Service: bcrypt.compare(password)
+  alt isVerified == false
+    Service -> DB: update(otpCode, otpExpiresAt)
+    Service -> Notify: queueEmail(OTP)
+    Notify -> Queue: add('send-email')
+    Service --> Controller: throw UNAUTHORIZED_EMAIL
+    Controller --> FE: 401 Unverified Email
+  else isVerified == true
+    Service -> Service: generateToken()
+    Service --> Controller: { accessToken, user }
+    Controller --> FE: 200 OK + JWT
+  end
+else Register
+  Service -> DB: create(user, isVerified: false)
+  DB --> Service: user
+  Service -> DB: update(otpCode, otpExpiresAt)
+  Service -> Notify: queueEmail(OTP)
+  Notify -> Queue: add('send-email')
+  Service --> Controller: { success: true }
+  Controller --> FE: 200 OK
+end
+deactivate Service
+deactivate Controller
+
+== Background Worker (OTP Email) ==
+Queue -> Worker: process('send-email')
+activate Worker
+Worker -> Worker: render(OtpEmail)
+Worker -> Resend: emails.send({ html })
+Resend --> Worker: success
+deactivate Worker
+
+== OTP Verification ==
+User -> FE: Nhập OTP từ Email
+FE -> Controller: POST /api/v1/auth/otp/verify
+activate Controller
+Controller -> Service: verifyOtp(email, otp)
+activate Service
+Service -> DB: findUnique(email)
+DB --> Service: user
+Service -> Service: check OTP & expiration
+alt Hợp lệ
+  Service -> DB: update(otpCode: null, isVerified: true)
+  Service -> Service: generateToken()
+  Service --> Controller: { accessToken, user }
+  Controller --> FE: 200 OK + JWT
+else Không hợp lệ
+  Service --> Controller: throw BadRequest
+  Controller --> FE: 400 Bad Request
+end
+deactivate Service
+deactivate Controller
+
+@enduml

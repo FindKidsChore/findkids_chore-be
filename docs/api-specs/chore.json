@@ -1,0 +1,497 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/chores": {
+      "post": {
+        "operationId": "ChoreController_createChore",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateChoreDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Chore created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChoreDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request (Validation failed)"
+          },
+          "401": {
+            "description": "Unauthorized (Only parents can create)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a new chore for a kid (Parent only)",
+        "tags": [
+          "Chores Management"
+        ]
+      }
+    },
+    "/api/v1/chores/templates": {
+      "get": {
+        "operationId": "ChoreController_getTemplates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Returns an array of chore templates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChoreTemplateDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get list of task templates for quick chore creation",
+        "tags": [
+          "Chores Management"
+        ]
+      }
+    },
+    "/api/v1/chores/family": {
+      "get": {
+        "operationId": "ChoreController_getFamilyChores",
+        "parameters": [
+          {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "description": "Filter by date (YYYY-MM-DD)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Returns an array of chores",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChoreDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get all chores for the family",
+        "tags": [
+          "Chores Management"
+        ]
+      }
+    },
+    "/api/v1/chores/kid/{kidId}": {
+      "get": {
+        "operationId": "ChoreController_getKidChores",
+        "parameters": [
+          {
+            "name": "kidId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Returns an array of chores assigned to the kid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChoreDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get all chores for a specific kid",
+        "tags": [
+          "Chores Management"
+        ]
+      }
+    },
+    "/api/v1/chores/{id}/submit": {
+      "put": {
+        "operationId": "ChoreController_submitChore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitChoreDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Chore submitted successfully (Waiting for approval or auto-approved)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request (e.g., proof required but missing)"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Chore not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Kid submits a chore (Kid only)",
+        "tags": [
+          "Chores Management"
+        ]
+      }
+    },
+    "/api/v1/chores/{id}/review": {
+      "put": {
+        "operationId": "ChoreController_reviewChore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewChoreDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Chore reviewed successfully (Stars awarded if approved)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Chore not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Parent reviews a chore (Parent only)",
+        "tags": [
+          "Chores Management"
+        ]
+      }
+    },
+    "/api/v1/chores/{id}": {
+      "delete": {
+        "operationId": "ChoreController_deleteChore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Chore deleted successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Chore not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete a chore (Parent only)",
+        "tags": [
+          "Chores Management"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "FindKids Chore API - Chore Module",
+    "description": "The FindKids Chore API documentation",
+    "version": "1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "CreateChoreDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 2
+          },
+          "kidId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "starsReward": {
+            "type": "integer",
+            "minimum": 1,
+            "exclusiveMinimum": false
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeOfDay": {
+            "type": "string",
+            "enum": [
+              "MORNING",
+              "AFTERNOON",
+              "EVENING",
+              "ANYTIME"
+            ],
+            "default": "ANYTIME"
+          },
+          "alarmTime": {
+            "type": "string"
+          },
+          "requireProof": {
+            "type": "boolean",
+            "default": false
+          },
+          "aiReview": {
+            "type": "boolean",
+            "default": false
+          },
+          "repeatSchedule": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "MON",
+                "TUE",
+                "WED",
+                "THU",
+                "FRI",
+                "SAT",
+                "SUN"
+              ]
+            }
+          }
+        },
+        "required": [
+          "title",
+          "kidId",
+          "starsReward",
+          "dueDate"
+        ]
+      },
+      "ChoreDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "example": "Lau nhà"
+          },
+          "description": {
+            "type": "string",
+            "example": "Lau sạch các phòng"
+          },
+          "rewardStars": {
+            "type": "number",
+            "example": 10
+          },
+          "status": {
+            "type": "string",
+            "example": "PENDING"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "rewardStars",
+          "status"
+        ]
+      },
+      "ChoreTemplateDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "example": "Lau nhà"
+          },
+          "suggestedStars": {
+            "type": "number",
+            "example": 10
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "suggestedStars"
+        ]
+      },
+      "SubmitChoreDto": {
+        "type": "object",
+        "properties": {
+          "proofImageUrl": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      },
+      "SuccessResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "message": {
+            "type": "string",
+            "example": "Operation completed"
+          }
+        },
+        "required": [
+          "success"
+        ]
+      },
+      "ReviewChoreDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "APPROVED",
+              "REJECTED"
+            ]
+          },
+          "parentFeedback": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      }
+    }
+  }
+}

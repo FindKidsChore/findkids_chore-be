@@ -8,17 +8,18 @@ start
 :Controller gọi FamilyService.leaveFamily();
 
 if (User có phải là Parent duy nhất / Chủ gia đình?) then (Yes)
-  :Báo lỗi không thể rời (Phải giải tán gia đình);
-  stop
+  :Xóa toàn bộ Gia đình (Family) khỏi Database;
+  :Cập nhật familyId của User thành null;
 else (No)
   :Tìm các AssignedChore do Parent này giao (chưa hoàn thành);
   
   if (Có Chore nào không?) then (Yes)
-    :Đổi ChoreStatus sang OVERDUE hoặc Bàn giao cho Parent khác;
+    :Đổi chủ (bàn giao) các Chore cho Parent khác;
+    :Xóa các Chore PENDING / REJECTED;
   else (No)
   endif
   
-  :Xóa User khỏi Database;
+  :Cập nhật familyId của User thành null;
   :Gửi thông báo (Event/Socket) cho gia đình;
 endif
 

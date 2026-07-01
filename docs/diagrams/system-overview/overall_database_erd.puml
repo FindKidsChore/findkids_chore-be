@@ -19,7 +19,10 @@ TABLE(Family, "Family") {
 TABLE(User, "User") {
   PK(id) : UUID
   email : VARCHAR [UNIQUE]
-  hashedPassword : VARCHAR
+  password : VARCHAR
+  isVerified : BOOLEAN
+  otpCode : VARCHAR
+  otpExpiresAt : TIMESTAMP
   role : ENUM('PARENT', 'KID')
   starBalance : INT
   totalStarsEarned : INT

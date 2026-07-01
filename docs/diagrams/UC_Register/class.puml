@@ -1,0 +1,49 @@
+@startuml EmailAuth_Class
+title Class Diagram - Email/Password Authentication
+
+class AuthController {
+  + register(dto: RegisterDto)
+  + login(dto: LoginDto)
+  + verifyOtp(dto: VerifyOtpDto)
+}
+
+class AuthService {
+  + register(dto: RegisterDto): Promise<Response>
+  + login(dto: LoginDto): Promise<TokenResponse>
+  + verifyOtp(dto: VerifyOtpDto): Promise<TokenResponse>
+  + sendOtp(dto: SendOtpDto): Promise<Response>
+  - generateToken(user: User): Tokens
+}
+
+class NotificationService {
+  + queueEmail(payload: SendEmailPayload)
+}
+
+class EmailService {
+  + sendOtpEmail(email: string, otp: string)
+  + sendEmail(payload: SendEmailPayload)
+}
+
+class PrismaService {
+  + user: UserDelegate
+  + family: FamilyDelegate
+}
+
+entity User {
+  + id: String
+  + email: String
+  + password: String?
+  + name: String
+  + role: Role
+  + familyId: String
+  + isVerified: Boolean
+  + otpCode: String?
+  + otpExpiresAt: DateTime?
+}
+
+AuthController --> AuthService
+AuthService --> NotificationService
+AuthService --> PrismaService
+PrismaService --> User
+NotificationService ..> EmailService : Queue -> Worker
+@enduml

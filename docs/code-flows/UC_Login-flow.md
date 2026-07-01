@@ -39,3 +39,18 @@ Tài liệu này giải thích chi tiết luồng xử lý xác thực (Authenti
   2. Server query DB lấy Profile.
   3. Kẹp JWT Token mới vào header `x-token`.
   4. Trả về kết quả Profile.
+
+## 4. Đăng nhập bằng Email & Mật khẩu (Email/Password Login)
+
+- **Tên tính năng / Tên hàm xử lý chính**: Xác thực Phụ huynh bằng Email và Mật khẩu. Hàm xử lý là `login`.
+- **Vị trí file**: [auth.service.ts: L75-L107](../../apps/nestjs-core/src/modules/auth/auth.service.ts#L75-L107)
+- **Giải thích thuật toán / Kỹ thuật khó**:
+  - **Bảo mật mật khẩu**: Mật khẩu được mã hóa một chiều bằng thuật toán `bcrypt` trước khi lưu vào DB. Khi đăng nhập, hàm `bcrypt.compare` sẽ đối chiếu mật khẩu người dùng gửi lên với hash trong DB.
+  - **Kiểm soát Email chưa xác thực (OTP)**: Nếu tài khoản tạo thành công nhưng chưa xác thực email (`isVerified = false`), hệ thống sẽ ném lỗi `UNVERIFIED_EMAIL` thay vì cấp quyền đăng nhập, đồng thời tự động kích hoạt gửi lại mã OTP (Background Worker) để người dùng xác thực.
+- **Luồng gọi (Call Flow)**:
+  1. Client gửi `Email` và `Password` vào API `POST /api/v1/auth/login`.
+  2. `AuthController.login` gọi `AuthService.login()`.
+  3. Tìm User theo Email trong Database. Ném lỗi `UnauthorizedException` nếu không tìm thấy hoặc tài khoản không có mật khẩu.
+  4. Sử dụng `bcrypt.compare` đối chiếu mật khẩu. Ném lỗi nếu sai.
+  5. Kiểm tra `user.isVerified`. Nếu `false`, gọi `sendOtp` và ném lỗi báo chưa xác thực.
+  6. Sinh JWT Access Token bằng `generateToken()` và trả về cho Client.

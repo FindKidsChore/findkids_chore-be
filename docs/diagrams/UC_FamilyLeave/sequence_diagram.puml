@@ -19,11 +19,13 @@ db --> s: Số lượng Parent
 deactivate db
 
 alt Chỉ có 1 Parent
-    s --> c: Throw BadRequestException
-    c --> p2: 400 Bad Request
+    s -> db: delete(Family)
+    s -> db: update User SET familyId = null
+    s --> c: Thành công (Đã xóa gia đình)
+    c --> p2: 200 OK
 else Có nhiều hơn 1 Parent
-    s -> db: updateMany(Chore) SET status = OVERDUE
-    s -> db: delete(User)
+    s -> db: updateMany(Chore) SET parentId = otherParent.id
+    s -> db: update User SET familyId = null
     s -> event: emitToFamily('member_left')
     s --> c: Thành công
     c --> p2: 200 OK

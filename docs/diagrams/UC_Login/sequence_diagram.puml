@@ -1,4 +1,4 @@
-@startuml
+@startuml UC_Login_Sequence_Diagram
 title Sơ đồ Tuần tự (Sequence Diagram)
 header Tham chiếu Usecase: Đăng nhập Social (UC_Login)
 
@@ -7,6 +7,8 @@ boundary "AuthController" as api
 control "AuthService" as svc
 entity "Google OAuth2" as google
 database "PostgreSQL" as db
+
+== Đăng nhập bằng Google (Social Login) ==
 
 client -> google: Yêu cầu xác thực Google
 google --> client: Trả về ID Token
@@ -29,4 +31,29 @@ db --> svc: Updated User
 svc -> svc: generateToken(user)
 svc --> api: Trả về Tokens & User Info
 api --> client: 200 OK (Tokens)
+
+== Đăng nhập bằng Email & Mật khẩu ==
+
+client -> api: POST /api/v1/auth/login (email, password)
+api -> svc: login(dto)
+svc -> db: findUnique User(email)
+db --> svc: User
+svc -> svc: bcrypt.compare(password, hash)
+
+alt Mật khẩu hợp lệ và Đã xác minh Email (isVerified = true)
+  svc -> db: update Device Token
+  db --> svc: Updated User
+  svc -> svc: generateToken(user)
+  svc --> api: Trả về Tokens & User Info
+  api --> client: 200 OK (Tokens)
+else Chưa xác minh Email (isVerified = false)
+  svc -> svc: sendOtp(email)
+  svc --> api: UnauthorizedException (UNVERIFIED_EMAIL)
+  api --> client: 401 Unauthorized
+else Sai mật khẩu hoặc không tìm thấy
+  svc --> api: UnauthorizedException (Invalid credentials)
+  api --> client: 401 Unauthorized
+end
+
+
 @enduml

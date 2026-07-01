@@ -15,11 +15,14 @@
 ## Phần 2: Luồng tương tác (Flow & Architecture)
 
 ### 1. Đăng nhập cơ bản & Sliding Session
+
+- **Parent Email/Password Login (MỚI):** Phụ huynh đăng ký tài khoản và đăng nhập bằng Email/Mật khẩu. Mật khẩu được mã hóa an toàn bằng `bcrypt`. Bắt buộc xác thực OTP (`isVerified = true`) trước khi cấp quyền truy cập.
 - **Parent Social Login:** Client gửi Token (Google/Apple) tới `AuthController`. `AuthService` xác thực, tạo `User` & `Family` nếu chưa có, và cấp phát JWT.
 - **Kid Join (Đăng nhập cho bé):** Phụ huynh tạo Invite Code (6 số). Bé nhập mã này để được tự động sinh JWT (Role = KID).
 - **Sliding Session:** API `GET /me` luôn được gọi khi mở app. Nếu token sắp hết hạn (< 24h), hệ thống tự động sinh token mới và gắn vào header `x-token`.
 
 ### 2. Xác thực OTP & Phân quyền RBAC
+
 Quy trình xác thực OTP kết hợp phân quyền RBAC hoạt động theo mô hình khép kín:
 
 ```mermaid
@@ -68,20 +71,25 @@ sequenceDiagram
 Em xin trình bày về tính năng Cốt lõi đầu tiên của hệ thống: **Module Xác thực (Authentication) và Phân quyền (RBAC)**.
 
 **1. Vấn đề đặt ra (Problem):**
+
 > Ứng dụng của chúng ta phục vụ hai đối tượng hoàn toàn khác biệt: Phụ huynh (Parent) - người quản lý, giao việc; và Trẻ em (Kid) - người nhận việc. Một hệ thống đăng nhập truyền thống bằng User/Pass sẽ không khả thi cho trẻ em. Đồng thời, việc đảm bảo trẻ em không thể vô tình hay cố ý truy cập vào các chức năng của phụ huynh (như phê duyệt việc hay đổi quà) là một bài toán bảo mật sống còn. Thao tác cấp lại mật khẩu hoặc xác định danh tính cũng cần an toàn và tránh bị giả mạo.
 
 **2. Cách giải quyết (Solution):**
+
 > Chúng em đã thiết kế một luồng xác thực "Hai lớp - Đa vai trò":
-> - **Đối với Phụ huynh:** Áp dụng **Social Login (SSO)** giúp quá trình onboard diễn ra chỉ trong 1 chạm. Đồng thời triển khai **Hệ thống gửi & xác thực OTP qua Email** (15 phút) thay thế cho luồng gửi link truyền thống tiềm ẩn rủi ro. Có thêm lớp **Mã PIN 4 số** để khóa các thao tác nhạy cảm.
+>
+> - **Đối với Phụ huynh:** Triển khai luồng **Đăng nhập Email/Mật khẩu truyền thống** để thân thiện với mọi người dùng. Áp dụng song song **Social Login (SSO)** giúp quá trình onboard diễn ra chỉ trong 1 chạm. Đồng thời triển khai **Hệ thống gửi & xác thực OTP qua Email** (15 phút) thay thế cho luồng gửi link rườm rà. Có thêm lớp **Mã PIN 4 số** để khóa các thao tác nhạy cảm.
 > - **Đối với Trẻ em:** Phụ huynh sinh ra một **Mã mời (Invite Code) 6 số**. Trẻ em chỉ cần nhập mã này là được kết nối vào Family Space một cách an toàn.
 > - **Phân quyền ngầm:** Hệ thống RBAC hoạt động ngầm sẽ đính kèm Role vào chuỗi JWT, giúp backend chặn đứng ngay lập tức mọi hành vi xâm nhập vượt quyền từ phía bé.
 
 **3. Điểm nhấn Công nghệ (Technical Highlights):**
+
 > - **Bảo mật không lưu trữ State (Stateless Security) & Sliding Session:** Sử dụng JWT kết hợp Sliding Session. Khi token sắp hết hạn, hệ thống tự động gia hạn ngầm qua Header `x-token`, giảm tải Database mà vẫn giữ trải nghiệm liền mạch.
 > - **Zod Validation xuyên suốt:** Validate từ DTO Backend đến Interface Frontend qua package `ts-types` dùng chung.
 > - **Chống Replay Attack OTP:** Ngay khi OTP xác thực thành công, DB lập tức set giá trị đó thành NULL, đảm bảo mã OTP chỉ dùng 1 lần duy nhất.
 > - **Custom Decorator (@Roles):** Việc gán quyền API giờ đây chỉ đơn giản là đặt một Annotation lên hàm, giúp kiến trúc module hóa và dễ bảo trì.
 
 **4. Kết quả & Tương lai (Outcome & Future work):**
+
 > Hệ thống xác thực hiện tại đáp ứng hoàn hảo tiêu chí "Bảo mật cho Mẹ - Đơn giản cho Bé". Với nền tảng Auth và RBAC vững chắc này, hệ thống đã hoàn toàn sẵn sàng cho việc mở rộng, cụ thể là Module Sổ cái (Ledger) thực hiện các giao dịch điểm số an toàn tuyệt đối.
 > Em xin cảm ơn!

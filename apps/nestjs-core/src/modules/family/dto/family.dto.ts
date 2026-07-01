@@ -1,5 +1,45 @@
 import { createZodDto } from 'nestjs-zod';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { UpdateKidProfileSchema, UpdateFamilySchema } from '@findkids/ts-types';
 
 export class UpdateKidProfileDto extends createZodDto(UpdateKidProfileSchema) {}
 export class UpdateFamilyDto extends createZodDto(UpdateFamilySchema) {}
+
+export class FamilyMemberDto {
+  @ApiProperty({ example: 'uuid-1234' })
+  id: string;
+
+  @ApiProperty({ example: 'John Doe' })
+  name: string;
+
+  @ApiProperty({ example: 'PARENT' })
+  role: string;
+
+  @ApiPropertyOptional({ example: 'https://avatar.url/image.png' })
+  avatarUrl?: string;
+
+  @ApiPropertyOptional({ example: 50 })
+  stars?: number;
+}
+
+export class FamilyDetailsResponseDto {
+  @ApiProperty({ example: 'family-uuid' })
+  id: string;
+
+  @ApiProperty({ example: 'Smith Family' })
+  name: string;
+
+  @ApiPropertyOptional({ example: '123456' })
+  inviteCode?: string;
+
+  @ApiProperty({ type: [FamilyMemberDto] })
+  members: FamilyMemberDto[];
+}
+
+export class SuccessResponseDto {
+  @ApiProperty({ example: true })
+  success: boolean;
+
+  @ApiPropertyOptional({ example: 'Operation completed' })
+  message?: string;
+}

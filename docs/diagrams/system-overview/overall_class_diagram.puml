@@ -12,6 +12,10 @@ class Family {
 class User {
   - String id
   - String email
+  - String password
+  - Boolean isVerified
+  - String otpCode
+  - DateTime otpExpiresAt
   - String role "PARENT/KID"
   - Integer starBalance
   - Integer totalStarsEarned

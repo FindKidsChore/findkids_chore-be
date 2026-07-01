@@ -2,6 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Resend } from 'resend';
 import { SendEmailPayload } from '@findkids/ts-types';
+import { render } from '@react-email/render';
+import { OtpEmail } from './templates/otp-email';
 
 @Injectable()
 export class EmailService {
@@ -20,8 +22,22 @@ export class EmailService {
     try {
       this.logger.log(`Sending email to ${payload.to}...`);
 
+      const apiKey = this.configService.get<string>('RESEND_API_KEY');
+
+      // LOG CONTENT FOR DEV/TESTING (Để bạn thấy OTP ngay cả khi Resend lỗi)
+      this.logger.log(
+        `[EMAIL CONTENT TO ${payload.to}]: ${payload.html || payload.text}`,
+      );
+
+      if (!apiKey) {
+        this.logger.warn(
+          `[MOCK EMAIL] RESEND_API_KEY is not configured. Mocking email delivery.`,
+        );
+        return;
+      }
+
       const { data, error } = await this.resend.emails.send({
-        from: 'FindKids Chore <onboarding@resend.dev>', // Thay bằng domain thật sau này
+        from: 'FindKids Chore <onboarding@rumlongan.id.vn>', // Đã cập nhật sang domain thật của bạn
         to: payload.to,
         subject: payload.subject,
         html: payload.html || `<p>${payload.text}</p>`,
@@ -43,14 +59,7 @@ export class EmailService {
    * Template tiện ích: Gửi OTP
    */
   async sendOtpEmail(email: string, otp: string) {
-    const html = `
-      <div style="font-family: Arial, sans-serif; padding: 20px;">
-        <h2>FindKids Chore - Xác thực tài khoản</h2>
-        <p>Mã xác thực (OTP) của bạn là:</p>
-        <h1 style="color: #4CAF50; letter-spacing: 5px;">${otp}</h1>
-        <p>Mã này sẽ hết hạn sau 10 phút. Vui lòng không chia sẻ mã này cho bất kỳ ai.</p>
-      </div>
-    `;
+    const html = await render(OtpEmail({ otpCode: otp }));
 
     // Lưu ý: Không ném vào Queue ở đây, gọi thẳng logic Send (để processor gọi)
     await this.sendEmail({

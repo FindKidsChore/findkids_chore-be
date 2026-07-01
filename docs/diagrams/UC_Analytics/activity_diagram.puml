@@ -1,4 +1,4 @@
-@startuml
+@startuml UC_Analytics_Activity_Diagram
 title Sơ đồ Hoạt động (Activity Diagram)
 header Tham chiếu Usecase: Báo cáo Thống kê & Phân tích (UC_Analytics)
 

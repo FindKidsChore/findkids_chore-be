@@ -54,6 +54,8 @@ Toàn bộ tài liệu quy hoạch kiến trúc (Planning) đã được soạn 
 
 - **`docs/onboarding/`**: Hướng dẫn cho Developer mới (Kiến trúc, Cách chạy, Luồng nghiệp vụ, Turborepo).
 - **`docs/plans/`**: Chia thành 10 Module chi tiết từ `01` đến `10` chứa API Contract, JSON Schema và thiết kế Database (Postgres & MongoDB).
+- **`docs/code-flows/`**: Chứa các luồng nghiệp vụ chi tiết (ví dụ: `UC_EmailAuth-flow.md`).
+- **`docs/diagrams/`**: Chứa sơ đồ thiết kế chi tiết (ví dụ: `UC_EmailAuth` activity, sequence, class diagrams).
 
 ---
 

@@ -14,7 +14,8 @@ import {
   ApiResponse,
 } from '@nestjs/swagger';
 import { ShopService } from './shop.service';
-import { CreateShopItemDto, EquipItemDto } from './dto/shop.dto';
+import { CreateShopItemDto, EquipItemDto, ShopItemDto, InventoryDto } from './dto/shop.dto';
+import { SuccessResponseDto } from '../family/dto/family.dto';
 import { JwtAuthGuard } from '../auth/strategies/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
@@ -33,7 +34,8 @@ export class ShopController {
    */
   @Get()
   @ApiOperation({ summary: 'Get all shop items available to the family' })
-  @ApiResponse({ status: 200, description: 'Returns an array of shop items' })
+  @ApiResponse({ status: 200, type: [ShopItemDto], description: 'Returns an array of shop items' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
   async getShopItems(@CurrentUser() user: any) {
     return this.shopService.getShopItems(user.familyId);
   }
@@ -47,7 +49,8 @@ export class ShopController {
    */
   @Post()
   @ApiOperation({ summary: 'Create a custom real reward (Parent only)' })
-  @ApiResponse({ status: 201, description: 'Reward created successfully' })
+  @ApiResponse({ status: 201, type: ShopItemDto, description: 'Reward created successfully' })
+  @ApiResponse({ status: 400, description: 'Bad Request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async createCustomReward(
     @CurrentUser() user: any,
@@ -66,12 +69,14 @@ export class ShopController {
   @ApiOperation({ summary: 'Kid buys an item from the shop (Kid only)' })
   @ApiResponse({
     status: 201,
+    type: InventoryDto,
     description: 'Item bought successfully, added to inventory',
   })
   @ApiResponse({
     status: 400,
     description: 'Bad Request (Not enough stars or low level)',
   })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
   async buyItem(@CurrentUser() user: any, @Param('itemId') itemId: string) {
     return this.shopService.buyItem(user.id, user.familyId, itemId);
   }
@@ -86,8 +91,10 @@ export class ShopController {
   @ApiOperation({ summary: 'Get kid inventory items' })
   @ApiResponse({
     status: 200,
+    type: [InventoryDto],
     description: 'Returns an array of inventory items',
   })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
   async getInventory(@CurrentUser() user: any) {
     // Cả Phụ huynh (Parent) và Trẻ em (Kid) đều có thể xem túi đồ (inventory) của Kid?
     // Khoan đã, nếu Parent gọi API này, hệ thống sẽ lấy túi đồ của Parent (vốn dĩ rỗng).
@@ -104,7 +111,9 @@ export class ShopController {
    */
   @Put('inventory/:id/equip')
   @ApiOperation({ summary: 'Equip or unequip an avatar item (Kid only)' })
-  @ApiResponse({ status: 200, description: 'Item equipped status updated' })
+  @ApiResponse({ status: 200, type: SuccessResponseDto, description: 'Item equipped status updated' })
+  @ApiResponse({ status: 400, description: 'Bad Request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
   async equipItem(
     @CurrentUser() user: any,
     @Param('id') inventoryId: string,
@@ -121,7 +130,9 @@ export class ShopController {
    */
   @Put('inventory/:id/deliver')
   @ApiOperation({ summary: 'Mark a real reward as delivered (Parent only)' })
-  @ApiResponse({ status: 200, description: 'Reward marked as delivered' })
+  @ApiResponse({ status: 200, type: SuccessResponseDto, description: 'Reward marked as delivered' })
+  @ApiResponse({ status: 400, description: 'Bad Request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
   async deliverReward(
     @CurrentUser() user: any,
     @Param('id') inventoryId: string,
@@ -138,8 +149,10 @@ export class ShopController {
   @ApiOperation({ summary: 'Get avatar metadata for 3D Engine' })
   @ApiResponse({
     status: 200,
+    type: [ShopItemDto],
     description: 'Returns array of avatar items with metadata',
   })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
   async getAvatarMetadata(@CurrentUser() user: any) {
     return this.shopService.getAvatarMetadata(user.familyId);
   }

@@ -1,24 +1,29 @@
 # FINDKIDS CHORE - Lịch sử cập nhật (Context)
 
 ## 🎯 Mô tả Module (Module Description)
+
 Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thực và phân quyền của hệ thống. Bao gồm: Đăng nhập Google, cấp phát JWT, xác minh mã OTP (qua Email), phân quyền RBAC (Parent/Kid), và luồng đăng nhập nhanh bằng mã PIN 6 số dành cho bé.
 
 ## 🔄 Luồng Dữ liệu (Data Flow)
+
 - Nhận dữ liệu từ REST API Endpoint (Frontend).
 - Tương tác trực tiếp với **PostgreSQL** qua Prisma để tạo/cập nhật `User`, `Family`.
 - Giao tiếp với **Resend API** (Bên thứ ba) để gửi thư chứa mã OTP.
 - Trả kết quả (Token/Profile) về cho Client thông qua chuẩn REST JSON.
 
 ## ⚠️ Những lưu ý kỹ thuật (Gotchas/Security)
+
 - Hệ thống hỗ trợ Sliding Session: API `GET /auth/me` sẽ kiểm tra nếu Token hiện tại còn dưới 24h thì sẽ cấp Token mới ở Header `x-token`.
 - Các API nội bộ đều được bảo vệ bằng `@UseGuards(JwtAuthGuard)` nhằm chống rò rỉ dữ liệu.
 - Phân quyền nghiêm ngặt với `@Roles(Role.PARENT)` hoặc `@Roles(Role.KID)` thông qua `RolesGuard`. Trẻ em tuyệt đối không thể gọi các API quản lý của Phụ huynh.
 
 ## 📝 Tình trạng (TODOs)
+
 - **ĐÃ XONG**: Unit Tests cho luồng tạo và xác minh mã OTP (Đã có trong `auth.service.spec.ts`).
 - **ĐÃ XONG**: Tối ưu hóa lại cấu hình `tsconfig.json` và Jest để khắc phục triệt để lỗi đường dẫn `baseUrl` bị deprecate (Đã giải quyết ở cấp độ project).
 
 ---
+
 ## LỊCH SỬ CẬP NHẬT CHI TIẾT
 
 ### 1. Triển khai Authentication, Sliding Session & OTP/RBAC
@@ -63,17 +68,17 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
 - Khởi tạo package `@findkids/ts-types` (chia sẻ models):
   - Chứa `auth.schema.ts` khai báo các Schema Validation như `RegisterSchema`, `LoginSchema`, `LoginGoogleSchema`, `LoginWithCodeSchema`.
   - Cấu hình `tsconfig.json` trong Monorepo cho phép tự động biên dịch `ts-types` ra `.js` và `.d.ts`.
-- Cập nhật toàn bộ `AuthController`: 
+- Cập nhật toàn bộ `AuthController`:
   - Loại bỏ các tham số `@Body() dto: any` thành các class DTO định nghĩa bằng `createZodDto()`.
   - Bổ sung đầy đủ Swagger Decorators: `@ApiTags`, `@ApiOperation`, `@ApiResponse`, `@ApiBearerAuth`, `@ApiBody`.
 - Cập nhật `main.ts`: Khởi chạy Swagger UI tại đường dẫn `/api/docs` và bổ sung log thông báo khi khởi động thành công.
 
 ## 6. Kiến trúc Microservices Cốt lõi (Core Architecture)
 
-- **MongoDB (Mongoose)**: 
+- **MongoDB (Mongoose)**:
   - Tích hợp `MongooseModule` để kết nối tới MongoDB (chuyên biệt cho Feed, Tin nhắn Chat và AI sau này).
   - Cấu hình port MongoDB trên `docker-compose.dev.yml` sang `27018` để tránh xung đột với DB cục bộ của Windows, và sử dụng password `admin_secret` đồng nhất với `root .env`.
-- **Message Broker & Tracking (BullMQ + Bull-Board)**: 
+- **Message Broker & Tracking (BullMQ + Bull-Board)**:
   - Cài đặt `BullModule` và `ioredis` để xử lý các Job chạy ngầm thông qua Redis (như Push Notification, AI Processing).
   - Tích hợp **Bull-Board** UI để theo dõi và quản trị Message Queue trực quan tại URL `/api/queues`.
 - **gRPC Client (Inter-service Communication)**:
@@ -81,16 +86,33 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
   - Nhúng `@nestjs/microservices` vào `app.module.ts` dưới vai trò `AI_SERVICE` Client, kết nối tới `fastapi-ai` qua cổng `50051`.
 - Cập nhật quy tắc `.agents/skills/FINDKIDS_BE_SKILL.md` để áp dụng bắt buộc các kiến trúc Microservices này cho mọi luồng code AI tạo ra sau này.
 
-## 7. Cập nhật Google Login & Kid Join
+## 7. Cập nhật Google Login, Parent Join & Kid Join
 
 - Tích hợp `google-auth-library` để xác thực token từ Google.
 - Tự động tạo Family mới khi phụ huynh (Parent) đăng nhập lần đầu.
+- **Parent Join**: Kiểm tra trạng thái của phụ huynh khi tham gia gia đình qua mã mời. Nếu phụ huynh đã ở trong một gia đình (có `familyId`), hệ thống sẽ ném lỗi `BadRequestException` yêu cầu người dùng phải rời gia đình cũ trước khi gia nhập gia đình mới.
 - Hỗ trợ tạo mã mời 6 số (Invite Code) cho bé đăng nhập (Kid Join) với thời hạn 24h.
 - Cập nhật Auth Guard để phân quyền Role linh hoạt.
-  
+
 ## 8. Khắc phục Flaky E2E Tests và Data Isolation
+
 - **Vấn đề**: Các file E2E Test chạy tuần tự (runInBand) trên cùng Database dẫn đến xung đột dữ liệu (Flaky test). API kidJoin trước đây thiếu orderBy nên lấy sai Token của bé.
 - **Cách khắc phục**:
   - Cập nhật hàm kidJoin trong uth.service.ts với orderBy: { createdAt: 'asc' } để đảm bảo luôn lấy đúng thứ tự đứa bé.
-  - Cập nhật Mock Token để tạo ra Email độc lập cho mỗi file test (VD: 	est-token-shop sinh ra 	est-token-shop@example.com).
+  - Cập nhật Mock Token để tạo ra Email độc lập cho mỗi file test (VD: est-token-shop sinh ra est-token-shop@example.com).
   - Các file E2E đã hoàn toàn độc lập và pass 100%.
+
+## 9. Cập nhật Tài liệu Sơ đồ (Diagram Fix)
+
+- **Vấn đề**: Cảnh báo `Diagram unnamed. Try "@startuml name"` tại file `sequence_diagram.puml` của module Auth (thuộc `UC_Login`).
+- **Cách khắc phục**: Bổ sung định danh `UC_Login_Sequence_Diagram` ngay sau thẻ `@startuml` để đảm bảo tương thích hoàn toàn với các extension/plugin render sơ đồ PlantUML.
+
+## 10. Bổ sung Avatar URL vào Payload Đăng nhập (Login Payload)
+
+- **Cập nhật**: Bổ sung trường `avatarUrl: user.avatarUrl` vào object `user` được trả về khi người dùng đăng nhập thành công trong `auth.service.ts`.
+- **Mục đích**: Giúp Frontend (Mobile) có thể hiển thị ảnh đại diện ngay lập tức ở màn hình Cài đặt mà không cần phải thực hiện thêm 1 request API lấy thông tin (Get Me) hay phải lấy gián tiếp từ danh sách thành viên của gia đình. Frontend (`useAuthStore`) cũng đã được cập nhật tương ứng để hứng và lưu trữ trường dữ liệu này.
+
+## 11. Hoàn thiện Tài liệu API (Swagger Exceptions)
+
+- **Cập nhật**: Bổ sung đầy đủ các decorator `@ApiResponse` chứa thông tin về mã lỗi ngoại lệ (400 Bad Request, 401 Unauthorized, 404 Not Found) cho tất cả các endpoint trong `AuthController` cũng như các module khác (`Chore`, `Ledger`, v.v.). Đã cấu hình tool sinh swagger chạy độc lập để ghi đè file `swagger.json` chính xác.
+- **Mục đích**: Đảm bảo Swagger UI hiển thị rõ ràng và chi tiết mọi trường hợp lỗi có thể xảy ra, giúp Frontend/Mobile dễ dàng xử lý ngoại lệ và hiển thị thông báo lỗi phù hợp.

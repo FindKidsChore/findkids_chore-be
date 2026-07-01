@@ -15,9 +15,11 @@ Chịu trách nhiệm về Hệ thống Game hóa (Gamification) để tạo đ�
 - `TITLES_ROADMAP` được hardcode trong Service vì đây là luật cố định của game. Nếu sau này cần cấu hình động, phải đưa vào Database hoặc Redis.
 - Lượt điểm danh bù (`retroTickets`) phải được kiểm tra (>= 0) chặt chẽ bằng `BadRequestException` để chống spam API.
 - Chỉ User role `KID` mới được phép check-in. Sử dụng `RolesGuard` với decorator `@Roles('KID')`.
+- **I18n Exception Handling**: Các ngoại lệ ném ra (VD: `NotFoundException`, `BadRequestException`) sử dụng các key dịch thuật (như `NOT_FOUND_KID`, `BAD_REQUEST_NOT_ENOUGH_RETRO_TICKETS`) thay vì chuỗi tiếng Anh cứng, để Global Exception Filter có thể xử lý đa ngôn ngữ.
 
 ## 4. Tình trạng (TODOs)
 
-- Đã hoàn thành hệ thống Event Listener (@nestjs/event-emitter) để lắng nghe sự kiện `chore.approved`.
-- Đã hoàn thành cấp phát Badge dựa theo Streak (7 ngày, 30 ngày).
-- Tích hợp Push Notifications khi nhận Badge mới.
+- **ĐÃ XONG**: Hệ thống Event Listener (`@nestjs/event-emitter`) để lắng nghe sự kiện `chore.approved`.
+- **ĐÃ XONG**: Cấp phát Badge dựa theo Streak (7 ngày, 30 ngày) kèm lưu vào bảng `Achievement`.
+- **ĐÃ XONG**: Tích hợp Push Notifications khi nhận Badge mới.
+- **ĐÃ XONG**: Tích hợp Swagger (ApiTags, ApiOperation, ApiResponse) và Zod schema cho Controller.

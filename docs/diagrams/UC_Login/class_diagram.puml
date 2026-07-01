@@ -1,10 +1,12 @@
-@startuml
+@startuml UC_Login_Class_Diagram
 title Sơ đồ Lớp (Class Diagram)
 header Tham chiếu Usecase: Đăng nhập & Xác thực (UC_Login)
 
 class User {
   - String id
   - String email
+  - String password
+  - Boolean isVerified
   - String name
   - String role
   - String[] deviceTokens
@@ -21,6 +23,7 @@ class Family {
 }
 
 class AuthController {
+  + login(dto: LoginDto): Promise<Object>
   + socialLogin(dto: SocialLoginDto): Promise<Object>
   + kidJoin(dto: KidJoinDto): Promise<Object>
   + parentJoin(parentId: String, dto: ParentJoinDto): Promise<Object>
@@ -32,6 +35,7 @@ class AuthController {
 class AuthService {
   - googleClient: OAuth2Client
   + verifyGoogleToken(token: String): Promise<Object>
+  + login(dto: LoginDto): Promise<Object>
   + socialLogin(dto: SocialLoginDto): Promise<Object>
   + generateToken(user: Object): Object
   + createInviteCodeForKid(parentId: String, familyId: String, childName: String): Promise<Object>

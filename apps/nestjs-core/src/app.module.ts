@@ -4,8 +4,7 @@ import { ConfigModule } from '@nestjs/config';
 import { WinstonModule } from 'nest-winston';
 import { validateEnv } from './config/env.config';
 import { winstonConfig } from './config/logger.config';
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
+
 import { LoggerMiddleware } from './common/middleware/logger.middleware';
 import { MongooseModule } from '@nestjs/mongoose';
 import { BullModule } from '@nestjs/bullmq';
@@ -87,13 +86,12 @@ import { HttpExceptionFilter } from './shared/filters/http-exception.filter';
     GamificationModule,
     SharedModule,
   ],
-  controllers: [AppController],
+  controllers: [],
   providers: [
     {
       provide: APP_FILTER,
       useClass: HttpExceptionFilter,
     },
-    AppService,
   ],
 })
 export class AppModule implements NestModule {
