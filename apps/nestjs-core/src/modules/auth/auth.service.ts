@@ -105,6 +105,7 @@ export class AuthService {
         fullName: user.name,
         role: user.role,
         familyId: user.familyId,
+        avatarUrl: user.avatarUrl
       },
     };
   }

@@ -106,3 +106,13 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
 
 - **Vấn đề**: Cảnh báo `Diagram unnamed. Try "@startuml name"` tại file `sequence_diagram.puml` của module Auth (thuộc `UC_Login`).
 - **Cách khắc phục**: Bổ sung định danh `UC_Login_Sequence_Diagram` ngay sau thẻ `@startuml` để đảm bảo tương thích hoàn toàn với các extension/plugin render sơ đồ PlantUML.
+
+## 10. Bổ sung Avatar URL vào Payload Đăng nhập (Login Payload)
+
+- **Cập nhật**: Bổ sung trường `avatarUrl: user.avatarUrl` vào object `user` được trả về khi người dùng đăng nhập thành công trong `auth.service.ts`.
+- **Mục đích**: Giúp Frontend (Mobile) có thể hiển thị ảnh đại diện ngay lập tức ở màn hình Cài đặt mà không cần phải thực hiện thêm 1 request API lấy thông tin (Get Me) hay phải lấy gián tiếp từ danh sách thành viên của gia đình. Frontend (`useAuthStore`) cũng đã được cập nhật tương ứng để hứng và lưu trữ trường dữ liệu này.
+
+## 11. Hoàn thiện Tài liệu API (Swagger Exceptions)
+
+- **Cập nhật**: Bổ sung đầy đủ các decorator `@ApiResponse` chứa thông tin về mã lỗi ngoại lệ (400 Bad Request, 401 Unauthorized, 404 Not Found) cho tất cả các endpoint trong `AuthController` cũng như các module khác (`Chore`, `Ledger`, v.v.). Đã cấu hình tool sinh swagger chạy độc lập để ghi đè file `swagger.json` chính xác.
+- **Mục đích**: Đảm bảo Swagger UI hiển thị rõ ràng và chi tiết mọi trường hợp lỗi có thể xảy ra, giúp Frontend/Mobile dễ dàng xử lý ngoại lệ và hiển thị thông báo lỗi phù hợp.

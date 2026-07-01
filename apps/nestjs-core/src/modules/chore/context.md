@@ -29,3 +29,4 @@ Quản lý các nghiệp vụ liên quan đến Việc nhà (Chore) của ứng 
 
 - Đã hoàn thiện (Phase 4): Tích hợp luồng AI Review qua gRPC tới `fastapi-ai` với mô hình YOLOv8 thực tế. Đã viết đủ Unit Test (Jest) độ phủ 100% cho luồng.
 - **ĐÃ XONG**: Tính năng Lặp lại (Repeat Schedule) đã được xử lý bởi Cronjob (`ChoreCronModule` trên `nestjs-worker`). Mọi chore định kỳ sẽ tự động sinh thêm `AssignedChore` vào lúc 00:00 hằng ngày.
+- **ĐÃ XONG**: Hoàn thiện tài liệu API (Swagger Exceptions) - Bổ sung đầy đủ các mã lỗi `400`, `401`, `404` cho các endpoint quan trọng (nộp việc nhà, duyệt việc nhà, xoá việc nhà).

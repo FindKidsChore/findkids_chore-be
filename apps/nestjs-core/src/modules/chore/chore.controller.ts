@@ -21,7 +21,10 @@ import {
   CreateChoreDto,
   SubmitChoreDto,
   ReviewChoreDto,
+  ChoreDto,
+  ChoreTemplateDto
 } from './dto/chore.dto';
+import { SuccessResponseDto } from '../family/dto/family.dto';
 import { JwtAuthGuard } from '../auth/strategies/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
@@ -41,7 +44,7 @@ export class ChoreController {
 
   @Post()
   @ApiOperation({ summary: 'Create a new chore for a kid (Parent only)' })
-  @ApiResponse({ status: 201, description: 'Chore created successfully' })
+  @ApiResponse({ status: 201, type: ChoreDto, description: 'Chore created successfully' })
   @ApiResponse({ status: 400, description: 'Bad Request (Validation failed)' })
   @ApiResponse({
     status: 401,
@@ -60,8 +63,10 @@ export class ChoreController {
   })
   @ApiResponse({
     status: 200,
+    type: [ChoreTemplateDto],
     description: 'Returns an array of chore templates',
   })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
   async getTemplates() {
     return this.choreService.getTemplates();
   }
@@ -79,7 +84,8 @@ export class ChoreController {
     type: String,
     description: 'Filter by date (YYYY-MM-DD)',
   })
-  @ApiResponse({ status: 200, description: 'Returns an array of chores' })
+  @ApiResponse({ status: 200, type: [ChoreDto], description: 'Returns an array of chores' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
   async getFamilyChores(
     @CurrentUser() user: any,
     @Query('date') date?: string,
@@ -95,8 +101,10 @@ export class ChoreController {
   @ApiOperation({ summary: 'Get all chores for a specific kid' })
   @ApiResponse({
     status: 200,
+    type: [ChoreDto],
     description: 'Returns an array of chores assigned to the kid',
   })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
   async getKidChores(@CurrentUser() user: any, @Param('kidId') kidId: string) {
     return this.choreService.getKidChores(user.familyId, kidId);
   }
@@ -111,6 +119,7 @@ export class ChoreController {
   @ApiOperation({ summary: 'Kid submits a chore (Kid only)' })
   @ApiResponse({
     status: 200,
+    type: SuccessResponseDto,
     description:
       'Chore submitted successfully (Waiting for approval or auto-approved)',
   })
@@ -118,6 +127,8 @@ export class ChoreController {
     status: 400,
     description: 'Bad Request (e.g., proof required but missing)',
   })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Chore not found' })
   async submitChore(
     @CurrentUser() user: any,
     @Param('id') choreId: string,
@@ -130,9 +141,12 @@ export class ChoreController {
   @ApiOperation({ summary: 'Parent reviews a chore (Parent only)' })
   @ApiResponse({
     status: 200,
+    type: SuccessResponseDto,
     description: 'Chore reviewed successfully (Stars awarded if approved)',
   })
+  @ApiResponse({ status: 400, description: 'Bad Request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Chore not found' })
   async reviewChore(
     @CurrentUser() user: any,
     @Param('id') choreId: string,
@@ -143,8 +157,9 @@ export class ChoreController {
 
   @Delete(':id')
   @ApiOperation({ summary: 'Delete a chore (Parent only)' })
-  @ApiResponse({ status: 200, description: 'Chore deleted successfully' })
+  @ApiResponse({ status: 200, type: SuccessResponseDto, description: 'Chore deleted successfully' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Chore not found' })
   async deleteChore(@CurrentUser() user: any, @Param('id') choreId: string) {
     return this.choreService.deleteChore(user.id, user.familyId, choreId);
   }

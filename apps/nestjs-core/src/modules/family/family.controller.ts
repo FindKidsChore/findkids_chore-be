@@ -16,7 +16,7 @@ import {
   ApiResponse,
 } from '@nestjs/swagger';
 import { FamilyService } from './family.service';
-import { UpdateKidProfileDto, UpdateFamilyDto } from './dto/family.dto';
+import { UpdateKidProfileDto, UpdateFamilyDto, FamilyDetailsResponseDto, SuccessResponseDto } from './dto/family.dto';
 import { JwtAuthGuard } from '../auth/strategies/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
@@ -35,8 +35,10 @@ export class FamilyController {
   @ApiOperation({ summary: 'Get family space details and members' })
   @ApiResponse({
     status: 200,
+    type: FamilyDetailsResponseDto,
     description: 'Returns family details and members',
   })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
   async getFamilyDetails(@CurrentUser() user: any) {
     return this.familyService.getFamilyDetails(user.familyId);
   }
@@ -49,7 +51,9 @@ export class FamilyController {
    */
   @Put('members/:childId')
   @ApiOperation({ summary: 'Update kid profile (Parent only)' })
-  @ApiResponse({ status: 200, description: 'Kid profile updated successfully' })
+  @ApiResponse({ status: 200, type: SuccessResponseDto, description: 'Kid profile updated successfully' })
+  @ApiResponse({ status: 400, description: 'Bad Request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 404, description: 'NOT_FOUND_KID' })
   async updateKidProfile(
     @CurrentUser() user: any,
@@ -72,7 +76,9 @@ export class FamilyController {
    */
   @Delete('members/:childId')
   @ApiOperation({ summary: 'Remove a kid from the family (Parent only)' })
-  @ApiResponse({ status: 200, description: 'Kid removed successfully' })
+  @ApiResponse({ status: 200, type: SuccessResponseDto, description: 'Kid removed successfully' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'NOT_FOUND_KID' })
   async removeKid(@CurrentUser() user: any, @Param('childId') childId: string) {
     return this.familyService.deleteKid(user.id, user.familyId, childId);
   }
@@ -87,8 +93,11 @@ export class FamilyController {
   @ApiOperation({ summary: 'Update family settings (name, etc) - Parent only' })
   @ApiResponse({
     status: 200,
+    type: SuccessResponseDto,
     description: 'Family settings updated successfully',
   })
+  @ApiResponse({ status: 400, description: 'Bad Request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
   async updateFamilyDetails(
     @CurrentUser() user: any,
     @Body() dto: UpdateFamilyDto,
@@ -105,7 +114,9 @@ export class FamilyController {
   @ApiOperation({
     summary: 'Leave the family and transfer chores (Parent only)',
   })
-  @ApiResponse({ status: 200, description: 'Successfully left the family' })
+  @ApiResponse({ status: 200, type: SuccessResponseDto, description: 'Successfully left the family' })
+  @ApiResponse({ status: 400, description: 'Bad Request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
   async leaveFamily(@CurrentUser() user: any) {
     return this.familyService.leaveFamily(user.id, user.familyId);
   }

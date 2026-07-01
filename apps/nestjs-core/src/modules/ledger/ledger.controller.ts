@@ -22,6 +22,9 @@ import {
   ManualTransactionDto,
   TransactionHistoryQueryDto,
   TransferStarsDto,
+  TransactionDto,
+  TransactionHistoryResponseDto,
+  ManualTransactionResponseDto
 } from './dto/ledger.dto';
 import { Role } from '@prisma/client';
 
@@ -40,9 +43,12 @@ export class LedgerController {
   })
   @ApiResponse({
     status: 201,
+    type: ManualTransactionResponseDto,
     description: 'Manual transaction created successfully',
   })
   @ApiResponse({ status: 400, description: 'Bad Request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Child not found' })
   async createManualTransaction(
     @Req() req: any,
     @Body() dto: ManualTransactionDto,
@@ -61,7 +67,9 @@ export class LedgerController {
   @ApiOperation({
     summary: 'Get transaction history of a kid (Both Parent and Kid can view)',
   })
-  @ApiResponse({ status: 200, description: 'Returns transaction history' })
+  @ApiResponse({ status: 200, type: TransactionHistoryResponseDto, description: 'Returns transaction history' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Child not found' })
   async getHistory(
     @Req() req: any,
     @Param('childId') childId: string,
@@ -81,11 +89,13 @@ export class LedgerController {
   @ApiOperation({
     summary: 'Kid transfers stars to another kid in the family',
   })
-  @ApiResponse({ status: 201, description: 'Stars transferred successfully' })
+  @ApiResponse({ status: 201, type: TransactionDto, description: 'Stars transferred successfully' })
   @ApiResponse({
     status: 400,
     description: 'Insufficient stars or invalid transfer',
   })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Receiver not found' })
   async transferStars(@Req() req: any, @Body() dto: TransferStarsDto) {
     const familyId = req.user.familyId;
     const senderId = req.user.id;
