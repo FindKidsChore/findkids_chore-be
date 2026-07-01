@@ -1,0 +1,70 @@
+@startuml uc_family_join_sequence
+title Sơ đồ Tuần tự (Sequence Diagram) - Tham gia Gia đình bằng Mã mời (Invite Code)
+header Tham chiếu Usecase: Tham gia Gia đình (UC_Join)
+
+actor "Kid Client" as kid
+actor "Parent Client" as parent
+boundary "AuthController" as api
+control "AuthService" as svc
+database "PostgreSQL (Prisma)" as db
+
+== Trẻ em (Kid) tham gia bằng mã mời ==
+
+kid -> api: POST /api/v1/auth/kid/join (inviteCode)
+activate api
+api -> svc: kidJoin(dto)
+activate svc
+
+svc -> db: findUnique Family (by inviteCode)
+activate db
+db --> svc: Kết quả (Family kèm danh sách Kid)
+deactivate db
+
+alt Mã hợp lệ & Chưa hết hạn
+  svc -> svc: Xác định Kid profile
+  svc -> db: update Device Token (nếu có)
+  activate db
+  db --> svc: Updated Kid User
+  deactivate db
+  svc -> svc: generateToken(kid)
+  svc --> api: Trả về Tokens & User Info
+  api --> kid: 200 OK (Tokens)
+else Mã sai hoặc hết hạn
+  svc --> api: BadRequestException
+  api --> kid: 400 Bad Request
+end
+deactivate svc
+deactivate api
+
+== Phụ huynh (Parent) tham gia bằng mã mời ==
+note right of parent: Phụ huynh đã đăng nhập \n(có Access Token)
+parent -> api: POST /api/v1/auth/parent/join (inviteCode)
+activate api
+api -> svc: parentJoin(parentId, dto)
+activate svc
+
+svc -> db: findUnique User (parentId)
+activate db
+db --> svc: Parent User
+deactivate db
+
+svc -> db: findUnique Family (by inviteCode)
+activate db
+db --> svc: Kết quả (Family)
+deactivate db
+
+alt Mã hợp lệ & Chưa hết hạn
+  svc -> db: update User (set familyId = newFamilyId)
+  activate db
+  db --> svc: Updated Parent User
+  deactivate db
+  svc --> api: { success: true, familyId }
+  api --> parent: 200 OK
+else Mã sai hoặc hết hạn
+  svc --> api: BadRequestException
+  api --> parent: 400 Bad Request
+end
+deactivate svc
+deactivate api
+
+@enduml

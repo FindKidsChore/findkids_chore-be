@@ -1,0 +1,35 @@
+@startuml uc_family_join_activity
+title Sơ đồ Hoạt động (Activity Diagram) - Tham gia Gia đình bằng Mã mời
+header Tham chiếu Usecase: UC_Join
+
+start
+:Người dùng (Phụ huynh hoặc Trẻ em) chọn Tham gia Gia đình;
+:Nhập mã mời (Invite Code 6 số);
+
+if (Là Phụ huynh (đã đăng nhập)?) then (Đúng)
+  :Gọi API POST /api/v1/auth/parent/join;
+  :AuthController.parentJoin();
+  :AuthService xác thực User hiện tại;
+  if (Mã hợp lệ & Còn hạn?) then (Có)
+    :Cập nhật familyId của User sang Family mới;
+    :Trả về thành công;
+  else (Không)
+    :Báo lỗi "Mã không hợp lệ hoặc đã hết hạn";
+    stop
+  endif
+else (Là Trẻ em (chưa đăng nhập))
+  :Gọi API POST /api/v1/auth/kid/join;
+  :AuthController.kidJoin();
+  :AuthService tìm Family theo mã;
+  if (Mã hợp lệ & Còn hạn?) then (Có)
+    :Lấy thông tin profile của Trẻ em trong Family;
+    :Cập nhật Device Token (nếu có);
+    :Sinh JWT Token (Access, Refresh);
+    :Trả về Token đăng nhập;
+  else (Không)
+    :Báo lỗi "Mã không hợp lệ hoặc đã hết hạn";
+    stop
+  endif
+endif
+stop
+@enduml
