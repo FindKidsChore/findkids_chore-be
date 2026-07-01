@@ -1,4 +1,4 @@
-@startuml
+@startuml UC_Chore_Class_Diagram
 title Sơ đồ Lớp (Class Diagram)
 header Tham chiếu Usecase: Quản lý Việc nhà (UC_Chore)
 

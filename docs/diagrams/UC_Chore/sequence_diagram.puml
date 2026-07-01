@@ -1,4 +1,4 @@
-@startuml
+@startuml UC_Chore_Sequence_Diagram
 title Sơ đồ Tuần tự (Sequence Diagram)
 header Tham chiếu Usecase: Nộp và Duyệt việc nhà (UC_Chore)
 
