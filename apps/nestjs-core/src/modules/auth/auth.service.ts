@@ -66,7 +66,11 @@ export class AuthService {
 
     // Send OTP
     await this.sendOtp({ email: dto.email });
-    return { success: true, message: 'User registered. OTP sent to email.', userId: user.id };
+    return {
+      success: true,
+      message: 'User registered. OTP sent to email.',
+      userId: user.id,
+    };
   }
 
   /**
@@ -366,6 +370,12 @@ export class AuthService {
       where: { id: parentId },
     });
     if (!parent) throw new NotFoundException('Parent not found');
+
+    if (parent.familyId) {
+      throw new BadRequestException(
+        'Bạn đã ở trong một gia đình. Vui lòng rời gia đình hiện tại trước khi tham gia gia đình khác.',
+      );
+    }
 
     const familyToJoin = await this.prisma.family.findUnique({
       where: { inviteCode: dto.inviteCode },

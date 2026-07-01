@@ -35,8 +35,8 @@ model Family {
 
 model User {
   id       String @id @default(uuid())
-  familyId String // Thuộc về gia đình nào
-  family   Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  familyId String? // Thuộc về gia đình nào
+  family   Family? @relation(fields: [familyId], references: [id], onDelete: Cascade)
 
   role         Role // Vai trò (PARENT hoặc KID)
   name         String // Tên hiển thị

@@ -130,17 +130,27 @@ export class FamilyService {
     });
     if (!parent) throw new UnauthorizedException('UNAUTHORIZED_NOT_A_PARENT');
 
-    // Tìm Parent còn lại để bàn giao quyền
     const otherParent = await this.prisma.user.findFirst({
       where: { familyId, role: Role.PARENT, id: { not: parentId } },
       orderBy: { createdAt: 'asc' }, // Ưu tiên Parent 1 (người tạo trước)
     });
 
-    if (!otherParent) {
-      throw new UnauthorizedException('UNAUTHORIZED_ONLY_PARENT_LEFT');
-    }
-
     return this.prisma.$transaction(async (tx) => {
+      if (!otherParent) {
+        // Nếu không còn phụ huynh nào, xóa gia đình
+        await tx.family.delete({
+          where: { id: familyId },
+        });
+        await tx.user.update({
+          where: { id: parentId },
+          data: { familyId: null },
+        });
+        return {
+          success: true,
+          message: 'Gia đình đã bị xóa do không còn phụ huynh nào.',
+        };
+      }
+
       // 1. Xóa các Chore PENDING, REJECTED do parent này tạo
       await tx.assignedChore.deleteMany({
         where: {
@@ -162,11 +172,7 @@ export class FamilyService {
         },
       });
 
-      // (Các chore APPROVED tự động giữ nguyên do liên kết parentId vẫn hợp lệ nếu dùng SetNull hoặc không có action xóa DB?
-      // Wait, Schema says: parent User @relation("ParentChores", fields: [parentId], references: [id], onDelete: Cascade)
-      // Nếu ta xóa User (parent này), CASCADE sẽ xóa sạch mọi Chore do parent này giao! Bao gồm cả APPROVED.
-      // Điều này sẽ làm mất lịch sử làm việc của trẻ. Để giữ lịch sử, ta phải đổi parentId của các chore APPROVED sang otherParent luôn, hoặc SetNull.
-      // Vì schema yêu cầu parentId không được null, ta sẽ gán cho otherParent.
+      // 3. Đổi chủ chore APPROVED để giữ lịch sử
       await tx.assignedChore.updateMany({
         where: {
           parentId,
@@ -190,9 +196,10 @@ export class FamilyService {
         },
       });
 
-      // Cuối cùng, xóa tài khoản của Parent này (sẽ kích hoạt trigger xóa/cascading các thứ còn lại)
-      await tx.user.delete({
+      // Cập nhật tài khoản của Parent này thành không có gia đình
+      await tx.user.update({
         where: { id: parentId },
+        data: { familyId: null },
       });
 
       return {
