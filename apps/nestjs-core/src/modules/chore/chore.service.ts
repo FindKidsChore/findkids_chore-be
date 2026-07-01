@@ -60,6 +60,7 @@ export class ChoreService {
         requireProof: dto.requireProof,
         aiReview: dto.aiReview,
         repeatSchedule: dto.repeatSchedule ? dto.repeatSchedule : Prisma.DbNull,
+        description: dto.description,
         status: ChoreStatus.PENDING,
       },
     });
