@@ -1,5 +1,7 @@
 import { createZodDto } from 'nestjs-zod';
 import {
+  RegisterSchema,
+  LoginSchema,
   SocialLoginSchema,
   CreateInviteCodeSchema,
   ParentJoinSchema,
@@ -9,6 +11,8 @@ import {
   VerifyOtpSchema,
 } from '@findkids/ts-types';
 
+export class RegisterDto extends createZodDto(RegisterSchema) {}
+export class LoginDto extends createZodDto(LoginSchema) {}
 export class SocialLoginDto extends createZodDto(SocialLoginSchema) {}
 export class CreateInviteCodeDto extends createZodDto(CreateInviteCodeSchema) {}
 export class ParentJoinDto extends createZodDto(ParentJoinSchema) {}

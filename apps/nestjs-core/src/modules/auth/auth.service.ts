@@ -16,7 +16,10 @@ import {
   ParentPinDto,
   SendOtpDto,
   VerifyOtpDto,
+  RegisterDto,
+  LoginDto,
 } from './dto/auth.dto';
+import * as bcrypt from 'bcrypt';
 import { NotificationService } from '../notifications/notification.service';
 
 @Injectable()
@@ -31,6 +34,75 @@ export class AuthService {
   ) {
     const clientId = this.configService.get<string>('GOOGLE_CLIENT_ID');
     this.googleClient = new OAuth2Client(clientId);
+  }
+
+  /**
+   * Đăng ký tài khoản Phụ huynh bằng Email và Mật khẩu.
+   * Sinh mã OTP và gửi qua Email.
+   */
+  async register(dto: RegisterDto) {
+    const existingUser = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+    });
+    if (existingUser) {
+      throw new BadRequestException('Email already in use');
+    }
+
+    const hashedPassword = await bcrypt.hash(dto.password, 10);
+    const family = await this.prisma.family.create({
+      data: { name: `${dto.lastName} Family` },
+    });
+
+    const user = await this.prisma.user.create({
+      data: {
+        email: dto.email,
+        password: hashedPassword,
+        name: `${dto.firstName} ${dto.lastName}`.trim(),
+        role: Role.PARENT,
+        familyId: family.id,
+        isVerified: false,
+      },
+    });
+
+    // Send OTP
+    await this.sendOtp({ email: dto.email });
+    return { success: true, message: 'User registered. OTP sent to email.', userId: user.id };
+  }
+
+  /**
+   * Đăng nhập bằng Email và Mật khẩu.
+   */
+  async login(dto: LoginDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+    });
+
+    if (!user || !user.password) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    const isMatch = await bcrypt.compare(dto.password, user.password);
+    if (!isMatch) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    if (!user.isVerified) {
+      // Gửi lại OTP nếu chưa verify
+      await this.sendOtp({ email: dto.email });
+      throw new UnauthorizedException('UNVERIFIED_EMAIL');
+    }
+
+    const tokens = this.generateToken(user);
+    return {
+      ...tokens,
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.name,
+        role: user.role,
+        familyId: user.familyId,
+      },
+    };
   }
 
   /**
@@ -437,6 +509,7 @@ export class AuthService {
       data: {
         otpCode: null,
         otpExpiresAt: null,
+        isVerified: true,
       },
     });
 

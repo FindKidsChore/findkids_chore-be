@@ -46,6 +46,7 @@ model User {
   pinCode      String? // Mã PIN 4 số của Phụ huynh để khóa ứng dụng bảo mật
   otpCode      String? // Mã OTP dùng để xác thực email hoặc quên mật khẩu
   otpExpiresAt DateTime? // Hạn sử dụng của mã OTP
+  isVerified   Boolean @default(false) // Trạng thái xác thực email/tài khoản
 
   // Gamification for KID (Hệ thống điểm thưởng cho Bé)
   starBalance      Int @default(0) // Số dư Sao hiện tại bé đang có (dùng để tiêu xài)

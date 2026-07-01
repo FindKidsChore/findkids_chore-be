@@ -14,6 +14,8 @@ import {
   ParentPinDto,
   SendOtpDto,
   VerifyOtpDto,
+  RegisterDto,
+  LoginDto,
 } from './dto/auth.dto';
 import { JwtAuthGuard } from './strategies/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -23,6 +25,24 @@ import type { Response } from 'express';
 @Controller('api/v1/auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
+
+  /**
+   * Đăng ký tài khoản Phụ huynh bằng Email và Mật khẩu
+   */
+  @Post('register')
+  @ApiOperation({ summary: 'Register Parent with Email & Password' })
+  async register(@Body() dto: RegisterDto) {
+    return this.authService.register(dto);
+  }
+
+  /**
+   * Đăng nhập Phụ huynh bằng Email và Mật khẩu
+   */
+  @Post('login')
+  @ApiOperation({ summary: 'Login Parent with Email & Password' })
+  async login(@Body() dto: LoginDto) {
+    return this.authService.login(dto);
+  }
 
   /**
    * Đăng nhập thông qua Google/Apple dành cho Phụ huynh.

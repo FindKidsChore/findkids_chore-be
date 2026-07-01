@@ -90,14 +90,21 @@ graph TD
 
 - Node.js (>= 22)
 - npm (>= 10)
+- Python (>= 3.10)
 - Docker & Docker Compose (cho Database)
 
 ### 1. Cài đặt các gói phụ thuộc
 
-Tại thư mục gốc của dự án, chạy lệnh:
+Tại thư mục gốc của dự án, chạy lệnh cài đặt thư viện cho Node.js:
 
 ```bash
 npm install
+```
+
+Tiếp theo, chạy lệnh setup để tự động tạo môi trường ảo (Virtual Environment) và cài đặt thư viện cho các service Python (FastAPI/AI):
+
+```bash
+npx turbo run setup
 ```
 
 ### 2. Khởi chạy Database
