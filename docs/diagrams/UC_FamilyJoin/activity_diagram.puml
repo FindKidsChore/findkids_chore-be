@@ -6,7 +6,13 @@ start
 :Người dùng (Phụ huynh hoặc Trẻ em) chọn Tham gia Gia đình;
 :Nhập mã mời (Invite Code 6 số);
 
-if (Là Phụ huynh (đã đăng nhập)?) then (Đúng)
+if (Là Phụ huynh?) then (Đúng)
+  if (Đã đăng nhập?) then (Chưa)
+    :App lưu tạm mã mời;
+    :Yêu cầu Đăng ký / Đăng nhập (Email hoặc Social);
+    :Trả về Access Token;
+  else (Rồi)
+  endif
   :Gọi API POST /api/v1/auth/parent/join;
   :AuthController.parentJoin();
   :AuthService xác thực User hiện tại;
