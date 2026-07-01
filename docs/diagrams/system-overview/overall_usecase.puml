@@ -9,7 +9,8 @@ actor "Hệ thống ngầm (Cron/AI Worker)" as system
 rectangle "Hệ thống FINDKIDS CHORE" {
     
     package "1. Quản lý Tài khoản & Gia đình" {
-        usecase "Đăng nhập Social (Google/Apple)" as UC_Login
+        usecase "Đăng ký & Xác minh Email (OTP)" as UC_Register
+        usecase "Đăng nhập (Email & Social)" as UC_Login
         usecase "Tạo/Rời Gia đình" as UC_Family
         usecase "Tạo mã mời (Invite Code)" as UC_Invite
         usecase "Nhập mã tham gia gia đình" as UC_Join
@@ -42,6 +43,7 @@ rectangle "Hệ thống FINDKIDS CHORE" {
 }
 
 ' Phân quyền Parent
+parent --> UC_Register
 parent --> UC_Login
 parent --> UC_Family
 parent --> UC_Invite
