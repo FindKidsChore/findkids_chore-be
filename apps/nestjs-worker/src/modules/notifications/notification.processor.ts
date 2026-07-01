@@ -29,8 +29,15 @@ export class NotificationProcessor extends WorkerHost {
         const emailPayload = job.data as SendEmailPayload;
         // Kiểm tra nếu là gửi OTP thì gọi hàm template riêng
         if (emailPayload.subject.includes('OTP')) {
-          // Bóc tách OTP từ HTML hoặc Text (Ở cấu trúc hiện tại ta gọi luôn sendEmail gốc cho tiện)
-          // Để linh hoạt, ta chỉ truyền payload gốc. Service đẩy vào Queue đã render HTML sẵn.
+          // Bóc tách OTP từ chuỗi HTML được gửi qua queue
+          const match = emailPayload.html?.match(/<strong>(\d+)<\/strong>/);
+          if (match && match[1]) {
+            this.logger.debug(
+              `[Queue Worker] Extracted OTP ${match[1]}, rendering react-email template...`,
+            );
+            await this.emailService.sendOtpEmail(emailPayload.to, match[1]);
+            break;
+          }
         }
         await this.emailService.sendEmail(emailPayload);
         break;

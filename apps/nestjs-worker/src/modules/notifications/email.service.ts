@@ -22,8 +22,22 @@ export class EmailService {
     try {
       this.logger.log(`Sending email to ${payload.to}...`);
 
+      const apiKey = this.configService.get<string>('RESEND_API_KEY');
+
+      // LOG CONTENT FOR DEV/TESTING (Để bạn thấy OTP ngay cả khi Resend lỗi)
+      this.logger.log(
+        `[EMAIL CONTENT TO ${payload.to}]: ${payload.html || payload.text}`,
+      );
+
+      if (!apiKey) {
+        this.logger.warn(
+          `[MOCK EMAIL] RESEND_API_KEY is not configured. Mocking email delivery.`,
+        );
+        return;
+      }
+
       const { data, error } = await this.resend.emails.send({
-        from: 'FindKids Chore <onboarding@resend.dev>', // Thay bằng domain thật sau này
+        from: 'FindKids Chore <onboarding@rumlongan.id.vn>', // Đã cập nhật sang domain thật của bạn
         to: payload.to,
         subject: payload.subject,
         html: payload.html || `<p>${payload.text}</p>`,
