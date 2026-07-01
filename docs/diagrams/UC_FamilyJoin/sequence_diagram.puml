@@ -62,7 +62,11 @@ activate db
 db --> svc: Kết quả (Family)
 deactivate db
 
-alt Mã hợp lệ & Chưa hết hạn
+alt Đã có familyId
+  svc --> api: BadRequestException (Vui lòng rời gia đình cũ)
+  api --> parent: 400 Bad Request
+else Chưa có familyId hoặc familyId = null
+  alt Mã hợp lệ & Chưa hết hạn
   svc -> db: update User (set familyId = newFamilyId)
   activate db
   db --> svc: Updated Parent User
@@ -72,6 +76,7 @@ alt Mã hợp lệ & Chưa hết hạn
 else Mã sai hoặc hết hạn
   svc --> api: BadRequestException
   api --> parent: 400 Bad Request
+  end
 end
 deactivate svc
 deactivate api

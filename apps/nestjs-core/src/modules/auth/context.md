@@ -86,10 +86,11 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
   - Nhúng `@nestjs/microservices` vào `app.module.ts` dưới vai trò `AI_SERVICE` Client, kết nối tới `fastapi-ai` qua cổng `50051`.
 - Cập nhật quy tắc `.agents/skills/FINDKIDS_BE_SKILL.md` để áp dụng bắt buộc các kiến trúc Microservices này cho mọi luồng code AI tạo ra sau này.
 
-## 7. Cập nhật Google Login & Kid Join
+## 7. Cập nhật Google Login, Parent Join & Kid Join
 
 - Tích hợp `google-auth-library` để xác thực token từ Google.
 - Tự động tạo Family mới khi phụ huynh (Parent) đăng nhập lần đầu.
+- **Parent Join**: Kiểm tra trạng thái của phụ huynh khi tham gia gia đình qua mã mời. Nếu phụ huynh đã ở trong một gia đình (có `familyId`), hệ thống sẽ ném lỗi `BadRequestException` yêu cầu người dùng phải rời gia đình cũ trước khi gia nhập gia đình mới.
 - Hỗ trợ tạo mã mời 6 số (Invite Code) cho bé đăng nhập (Kid Join) với thời hạn 24h.
 - Cập nhật Auth Guard để phân quyền Role linh hoạt.
 

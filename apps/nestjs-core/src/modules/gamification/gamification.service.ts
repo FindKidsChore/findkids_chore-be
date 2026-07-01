@@ -212,12 +212,14 @@ export class GamificationService {
       });
 
       // Thông báo realtime cho gia đình bé đã thăng cấp
-      this.eventsGateway.emitToFamily(kid.familyId, 'leveled_up', {
-        kidId: kid.id,
-        kidName: kid.name,
-        newLevel: newLevel,
-        title: unlockedTitle.title,
-      });
+      if (kid.familyId) {
+        this.eventsGateway.emitToFamily(kid.familyId, 'leveled_up', {
+          kidId: kid.id,
+          kidName: kid.name,
+          newLevel: newLevel,
+          title: unlockedTitle.title,
+        });
+      }
 
       return {
         leveledUp: true,

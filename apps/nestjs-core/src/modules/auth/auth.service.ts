@@ -149,7 +149,7 @@ export class AuthService {
    * Payload đính kèm Role và FamilyId để xác thực cấp quyền ở Guards.
    * @param user Đối tượng chứa id, role, familyId.
    */
-  generateToken(user: { id: string; role: Role; familyId: string }) {
+  generateToken(user: { id: string; role: Role; familyId: string | null }) {
     const payload = { sub: user.id, role: user.role, familyId: user.familyId };
     return {
       accessToken: this.jwtService.sign(payload, { expiresIn: '7d' }),
