@@ -15,6 +15,7 @@ export const CreateChoreSchema = z.object({
   repeatSchedule: z
     .array(z.enum(['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']))
     .optional(),
+  description: z.string().optional(),
 });
 
 export const SubmitChoreSchema = z.object({

@@ -51,8 +51,8 @@ sequenceDiagram
     S->>DB: fetch User by email
     S->>S: So khớp mã OTP & Thời gian hết hạn
     S->>DB: Clear otpCode (set null) để chống Replay Attack
-    S->>S: Generate JWT Tokens (Access/Refresh) đính kèm Role
-    A-->>C: 200 OK + JWT Tokens
+    S->>S: Generate JWT Token (Access) không đính kèm Role
+    A-->>C: 200 OK + JWT Token
 
     %% Flow RBAC Guard
     Note over C,DB: 3. Luồng phân quyền (RBAC) trên các API khác
@@ -80,7 +80,7 @@ Em xin trình bày về tính năng Cốt lõi đầu tiên của hệ thống: 
 >
 > - **Đối với Phụ huynh:** Triển khai luồng **Đăng nhập Email/Mật khẩu truyền thống** để thân thiện với mọi người dùng. Áp dụng song song **Social Login (SSO)** giúp quá trình onboard diễn ra chỉ trong 1 chạm. Đồng thời triển khai **Hệ thống gửi & xác thực OTP qua Email** (15 phút) thay thế cho luồng gửi link rườm rà. Có thêm lớp **Mã PIN 4 số** để khóa các thao tác nhạy cảm.
 > - **Đối với Trẻ em:** Phụ huynh sinh ra một **Mã mời (Invite Code) 6 số**. Trẻ em chỉ cần nhập mã này là được kết nối vào Family Space một cách an toàn.
-> - **Phân quyền ngầm:** Hệ thống RBAC hoạt động ngầm sẽ đính kèm Role vào chuỗi JWT, giúp backend chặn đứng ngay lập tức mọi hành vi xâm nhập vượt quyền từ phía bé.
+> - **Phân quyền ngầm:** Hệ thống RBAC hoạt động ngầm sẽ đọc `userId` từ JWT và trích xuất Role từ Database, giúp backend chặn đứng ngay lập tức mọi hành vi xâm nhập vượt quyền từ phía bé mà không lộ Role ra ngoài Token.
 
 **3. Điểm nhấn Công nghệ (Technical Highlights):**
 

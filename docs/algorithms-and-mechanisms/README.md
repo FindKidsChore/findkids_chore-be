@@ -26,4 +26,8 @@ Bất cứ khi nào một tính năng phức tạp được phát triển, lập
    - **Chủ đề:** Chống gian lận khi mua đồ (Double-Spending) bằng kỹ thuật khóa cơ sở dữ liệu.
    - **Từ khóa:** _Race Condition, Pessimistic Locking (SELECT FOR UPDATE), Data Integrity._
 
+6. **[10-jwt-sliding-session-stateless.md](./10-jwt-sliding-session-stateless.md)**
+   - **Chủ đề:** Tối ưu hóa Authentication với mô hình Không trạng thái và Phiên trượt.
+   - **Từ khóa:** _Sliding Session, Stateless JWT, Refresh Token Elimination, Real-time RBAC._
+
 _(Thư mục này sẽ liên tục được cập nhật khi dự án mở rộng thêm các tính năng như AI Training Pipeline, NLP Sentiment Analysis, v.v.)_

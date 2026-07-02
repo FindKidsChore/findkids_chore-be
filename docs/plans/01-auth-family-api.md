@@ -22,7 +22,6 @@ Phụ huynh sử dụng Social Login (Google, Apple) để đăng nhập hoặc 
   ```json
   {
     "accessToken": "string",
-    "refreshToken": "string",
     "user": {
       "id": "uuid",
       "email": "string",
@@ -105,7 +104,6 @@ Bé nhập mã 6 số để tham gia gia đình.
   ```json
   {
     "accessToken": "string",
-    "refreshToken": "string",
     "user": {
       "id": "uuid",
       "fullName": "string",

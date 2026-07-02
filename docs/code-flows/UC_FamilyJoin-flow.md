@@ -14,7 +14,7 @@ Tài liệu này giải thích chi tiết luồng xử lý khi người dùng th
   3. Tìm `Family` theo `inviteCode`. Kiểm tra tính hợp lệ và thời hạn của mã.
   4. Lấy profile của trẻ em (hiện tại mặc định chọn bé tạo gần nhất).
   5. Cập nhật `deviceToken` cho bé (dùng cho Push Notification sau này).
-  6. Sinh và trả về JWT Token cấp quyền `Role.KID`.
+  6. Sinh và trả về JWT Token (không đính kèm Role).
 
 ## 2. Phụ huynh tham gia (Parent Join)
 

@@ -18,9 +18,17 @@ export class ChoreDto {
   @ApiPropertyOptional({ example: 'Lau sạch các phòng' })
   description?: string;
   @ApiProperty({ example: 10 })
-  rewardStars: number;
+  starsReward: number;
   @ApiProperty({ example: 'PENDING' })
   status: string;
+  @ApiPropertyOptional({
+    example: { id: 'uuid', name: 'Bé Na', avatarUrl: 'url' },
+  })
+  kid?: {
+    id: string;
+    name: string;
+    avatarUrl?: string;
+  };
 }
 
 export class ChoreTemplateDto {

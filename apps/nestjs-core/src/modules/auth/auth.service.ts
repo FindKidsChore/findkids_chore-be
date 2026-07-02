@@ -105,7 +105,7 @@ export class AuthService {
         fullName: user.name,
         role: user.role,
         familyId: user.familyId,
-        avatarUrl: user.avatarUrl
+        avatarUrl: user.avatarUrl,
       },
     };
   }
@@ -151,11 +151,36 @@ export class AuthService {
    * @param user Đối tượng chứa id, role, familyId.
    */
   generateToken(user: { id: string; role: Role; familyId: string | null }) {
-    const payload = { sub: user.id, role: user.role, familyId: user.familyId };
+    const payload = { sub: user.id, familyId: user.familyId };
     return {
       accessToken: this.jwtService.sign(payload, { expiresIn: '7d' }),
-      refreshToken: this.jwtService.sign(payload, { expiresIn: '30d' }),
     };
+  }
+
+  /**
+   * Cơ chế Sliding Session: Kiểm tra token hiện tại, nếu thời gian đáo hạn còn dưới 1 ngày (86400s),
+   * sẽ cấp lại Token mới. Ngược lại trả về null (không cần gia hạn).
+   */
+  renewTokenIfNeeded(
+    oldToken: string,
+    profile: { id: string; familyId: string | null },
+  ): string | null {
+    try {
+      const decoded = this.jwtService.decode(oldToken);
+      if (decoded && decoded.exp) {
+        const nowInSeconds = Math.floor(Date.now() / 1000);
+        const timeRemaining = decoded.exp - nowInSeconds;
+        const THRESHOLD = 86400; // 1 day in seconds
+
+        if (timeRemaining < THRESHOLD) {
+          const payload = { sub: profile.id, familyId: profile.familyId };
+          return this.jwtService.sign(payload, { expiresIn: '7d' });
+        }
+      }
+    } catch {
+      // Ignore errors (e.g. invalid token format)
+    }
+    return null;
   }
 
   /**
