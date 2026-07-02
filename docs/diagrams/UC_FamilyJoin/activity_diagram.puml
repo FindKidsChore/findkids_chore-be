@@ -35,7 +35,7 @@ else (Là Trẻ em (chưa đăng nhập))
   if (Mã hợp lệ & Còn hạn?) then (Có)
     :Lấy thông tin profile của Trẻ em trong Family;
     :Cập nhật Device Token (nếu có);
-    :Sinh JWT Token (Access, Refresh);
+    :Sinh JWT Token (Access);
     :Trả về Token đăng nhập;
   else (Không)
     :Báo lỗi "Mã không hợp lệ hoặc đã hết hạn";

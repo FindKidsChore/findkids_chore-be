@@ -1,4 +1,4 @@
-{
+﻿{
   "openapi": "3.0.0",
   "paths": {
     "/api/v1/auth/register": {
@@ -30,7 +30,7 @@
             "description": "Email already in use"
           }
         },
-        "summary": "Register Parent with Email & Password",
+        "summary": "Register Parent with Email \u0026 Password",
         "tags": ["Authentication"]
       }
     },
@@ -63,7 +63,7 @@
             "description": "Invalid credentials or UNVERIFIED_EMAIL"
           }
         },
-        "summary": "Login Parent with Email & Password",
+        "summary": "Login Parent with Email \u0026 Password",
         "tags": ["Authentication"]
       }
     },
@@ -335,6 +335,14 @@
         "responses": {
           "200": {
             "description": "Profile retrieved",
+            "headers": {
+              "x-token": {
+                "description": "New access token if the current one is close to expiration (Sliding Session)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -355,7 +363,7 @@
             "bearer": []
           }
         ],
-        "summary": "Get current user profile & Sliding Session",
+        "summary": "Get current user profile \u0026 Sliding Session",
         "tags": ["Authentication"]
       }
     },
@@ -940,7 +948,7 @@
           }
         ],
         "summary": "Get all shop items available to the family",
-        "tags": ["Shop & Inventory"]
+        "tags": ["Shop \u0026 Inventory"]
       },
       "post": {
         "operationId": "ShopController_createCustomReward",
@@ -979,7 +987,7 @@
           }
         ],
         "summary": "Create a custom real reward (Parent only)",
-        "tags": ["Shop & Inventory"]
+        "tags": ["Shop \u0026 Inventory"]
       }
     },
     "/api/v1/shop/{itemId}/buy": {
@@ -1019,7 +1027,7 @@
           }
         ],
         "summary": "Kid buys an item from the shop (Kid only)",
-        "tags": ["Shop & Inventory"]
+        "tags": ["Shop \u0026 Inventory"]
       }
     },
     "/api/v1/shop/inventory": {
@@ -1050,7 +1058,7 @@
           }
         ],
         "summary": "Get kid inventory items",
-        "tags": ["Shop & Inventory"]
+        "tags": ["Shop \u0026 Inventory"]
       }
     },
     "/api/v1/shop/inventory/{id}/equip": {
@@ -1100,7 +1108,7 @@
           }
         ],
         "summary": "Equip or unequip an avatar item (Kid only)",
-        "tags": ["Shop & Inventory"]
+        "tags": ["Shop \u0026 Inventory"]
       }
     },
     "/api/v1/shop/inventory/{id}/deliver": {
@@ -1140,7 +1148,7 @@
           }
         ],
         "summary": "Mark a real reward as delivered (Parent only)",
-        "tags": ["Shop & Inventory"]
+        "tags": ["Shop \u0026 Inventory"]
       }
     },
     "/api/v1/shop/avatar-metadata": {
@@ -1171,7 +1179,7 @@
           }
         ],
         "summary": "Get avatar metadata for 3D Engine",
-        "tags": ["Shop & Inventory"]
+        "tags": ["Shop \u0026 Inventory"]
       }
     },
     "/ledger/manual-transaction": {
@@ -1552,15 +1560,11 @@
             "type": "string",
             "example": "eyJhbGci..."
           },
-          "refreshToken": {
-            "type": "string",
-            "example": "eyJhbGci..."
-          },
           "user": {
             "$ref": "#/components/schemas/AuthUserDto"
           }
         },
-        "required": ["accessToken", "refreshToken", "user"]
+        "required": ["accessToken", "user"]
       },
       "SocialLoginDto": {
         "type": "object",
@@ -1802,6 +1806,9 @@
               "type": "string",
               "enum": ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
             }
+          },
+          "description": {
+            "type": "string"
           }
         },
         "required": ["title", "kidId", "starsReward", "dueDate"]
@@ -1821,16 +1828,24 @@
             "type": "string",
             "example": "Lau sạch các phòng"
           },
-          "rewardStars": {
+          "starsReward": {
             "type": "number",
             "example": 10
           },
           "status": {
             "type": "string",
             "example": "PENDING"
+          },
+          "kid": {
+            "type": "object",
+            "example": {
+              "id": "uuid",
+              "name": "Bé Na",
+              "avatarUrl": "url"
+            }
           }
         },
-        "required": ["id", "title", "rewardStars", "status"]
+        "required": ["id", "title", "starsReward", "status"]
       },
       "ChoreTemplateDto": {
         "type": "object",

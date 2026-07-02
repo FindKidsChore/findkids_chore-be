@@ -28,11 +28,11 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
 
 ### 1. Triển khai Authentication, Sliding Session & OTP/RBAC
 
-- **JWT & Passport**: Đã cấu hình `AuthModule` thành công với chiến lược JWT.
+- **JWT & Passport**: Đã cấu hình `AuthModule` thành công với chiến lược JWT. Payload được tối ưu hóa chỉ chứa `sub` và `familyId` (Đã loại bỏ `role` và `refreshToken` ra khỏi cấu trúc JWT/Response để tăng tính bảo mật).
 - **Sliding Session (Kiểu Facebook)**:
   - Cấu hình vòng đời Token là **7 ngày**, ngưỡng cấp mới (Threshold) là **1 ngày (24h)**.
-  - API `GET /auth/me` sẽ kiểm tra nếu Token hiện tại còn dưới 24h thì sẽ tự động sinh Token mới và gắn vào header `x-token`.
-  - Frontend sẽ có nhiệm vụ bắt lấy `x-token` này và lưu đè lên Token cũ.
+  - API `GET /auth/me` sẽ kiểm tra (qua hàm `renewTokenIfNeeded` trong service) nếu Token hiện tại còn dưới 24h thì sẽ tự động sinh Token mới và gắn vào header `x-token`.
+  - Frontend sẽ có nhiệm vụ bắt lấy `x-token` này và lưu đè lên Token cũ. Không cần sử dụng `refreshToken` lưu ở database.
 - **Tính năng Đăng nhập Code cho trẻ em**:
   - `POST /auth/invite-code`: Phụ huynh có thể tạo mã login 24h cho các bé.
   - `POST /auth/kid/join`: Trẻ em dùng mã code này để đăng nhập thay vì dùng email/password.
@@ -40,7 +40,7 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
   - Tích hợp package `resend` để gửi mã OTP 6 số (hạn dùng 15 phút) qua Email.
   - API `POST /auth/otp/send` và `POST /auth/otp/verify`.
 - **Role-Based Access Control (RBAC)**:
-  - Cung cấp `@Roles(Role.PARENT, Role.KID)` Decorator và `RolesGuard` để phân quyền cụ thể từng API.
+  - Cung cấp `@Roles(Role.PARENT, Role.KID)` Decorator và `RolesGuard` để phân quyền cụ thể từng API. Các logic phân quyền sẽ lấy trực tiếp `role` từ DB trong `JwtStrategy` thay vì lấy từ token payload.
 
 ## 2. Bảo mật Dữ liệu (Security)
 

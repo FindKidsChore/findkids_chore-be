@@ -53,7 +53,7 @@ graph TD
   - Đăng nhập bằng Email/Password cho phụ huynh.
   - Tích hợp **Google Login**.
   - Mã Code 6 số (Code Login) dành riêng cho trẻ em (có hiệu lực trong 24h), giúp các bé dễ dàng sử dụng app mà không cần nhớ mật khẩu phức tạp.
-  - Cơ chế Sliding Session tự động gia hạn Token.
+  - Cơ chế Sliding Session tự động gia hạn Token (Stateless, loại bỏ Refresh Token).
   - Gửi mã OTP xác thực qua Email bằng dịch vụ **Resend**.
 - **Hệ thống Thông báo Trung tâm (Centralized Notifications - Worker Microservice)**:
   - Áp dụng kiến trúc Microservice tách rời (`nestjs-worker`) cùng cơ chế Asynchronous Queue bằng **BullMQ + Redis** để đảm bảo API Server không bị "đứng hình" (Non-blocking) khi gọi các API mạng chậm chạp.

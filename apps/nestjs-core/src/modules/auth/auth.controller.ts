@@ -1,4 +1,12 @@
-import { Controller, Post, Body, UseGuards, Get, Res } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Body,
+  UseGuards,
+  Get,
+  Res,
+  Req,
+} from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
@@ -37,7 +45,11 @@ export class AuthController {
    */
   @Post('register')
   @ApiOperation({ summary: 'Register Parent with Email & Password' })
-  @ApiResponse({ status: 201, type: RegisterResponseDto, description: 'Register successful' })
+  @ApiResponse({
+    status: 201,
+    type: RegisterResponseDto,
+    description: 'Register successful',
+  })
   @ApiResponse({ status: 400, description: 'Email already in use' })
   async register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);
@@ -48,8 +60,15 @@ export class AuthController {
    */
   @Post('login')
   @ApiOperation({ summary: 'Login Parent with Email & Password' })
-  @ApiResponse({ status: 200, type: LoginResponseDto, description: 'Login successful' })
-  @ApiResponse({ status: 401, description: 'Invalid credentials or UNVERIFIED_EMAIL' })
+  @ApiResponse({
+    status: 200,
+    type: LoginResponseDto,
+    description: 'Login successful',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Invalid credentials or UNVERIFIED_EMAIL',
+  })
   async login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
   }
@@ -60,9 +79,16 @@ export class AuthController {
    */
   @Post('parent/social-login')
   @ApiOperation({ summary: 'Parent Social Login (Google/Apple)' })
-  @ApiResponse({ status: 200, type: LoginResponseDto, description: 'Login successful' })
+  @ApiResponse({
+    status: 200,
+    type: LoginResponseDto,
+    description: 'Login successful',
+  })
   @ApiResponse({ status: 400, description: 'BAD_REQUEST_ONLY_GOOGLE_LOGIN' })
-  @ApiResponse({ status: 401, description: 'UNAUTHORIZED_INVALID_GOOGLE_TOKEN' })
+  @ApiResponse({
+    status: 401,
+    description: 'UNAUTHORIZED_INVALID_GOOGLE_TOKEN',
+  })
   async socialLogin(@Body() dto: SocialLoginDto) {
     return this.authService.socialLogin(dto);
   }
@@ -75,7 +101,11 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create invite code for a kid' })
-  @ApiResponse({ status: 201, type: InviteCodeResponseDto, description: 'Invite code created successfully' })
+  @ApiResponse({
+    status: 201,
+    type: InviteCodeResponseDto,
+    description: 'Invite code created successfully',
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 404, description: 'Family not found' })
   async createInviteCode(
@@ -97,7 +127,11 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create invite code for another parent' })
-  @ApiResponse({ status: 201, type: InviteCodeResponseDto, description: 'Invite code created successfully' })
+  @ApiResponse({
+    status: 201,
+    type: InviteCodeResponseDto,
+    description: 'Invite code created successfully',
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async createParentInviteCode(@CurrentUser() user: any) {
     return this.authService.createInviteCodeForParent(user.id, user.familyId);
@@ -111,8 +145,15 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Parent joins existing family using invite code' })
-  @ApiResponse({ status: 201, type: ParentJoinResponseDto, description: 'Successfully joined family' })
-  @ApiResponse({ status: 400, description: 'Already in a family or Invalid invite code' })
+  @ApiResponse({
+    status: 201,
+    type: ParentJoinResponseDto,
+    description: 'Successfully joined family',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Already in a family or Invalid invite code',
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 404, description: 'Parent not found' })
   async parentJoin(@CurrentUser() user: any, @Body() dto: ParentJoinDto) {
@@ -125,9 +166,16 @@ export class AuthController {
    */
   @Post('kid/join')
   @ApiOperation({ summary: 'Kid login using 6-digit invite code' })
-  @ApiResponse({ status: 200, type: LoginResponseDto, description: 'Kid login successful' })
+  @ApiResponse({
+    status: 200,
+    type: LoginResponseDto,
+    description: 'Kid login successful',
+  })
   @ApiResponse({ status: 400, description: 'Invalid or expired invite code' })
-  @ApiResponse({ status: 404, description: 'No kid profile found in this family' })
+  @ApiResponse({
+    status: 404,
+    description: 'No kid profile found in this family',
+  })
   async kidJoin(@Body() dto: KidJoinDto) {
     return this.authService.kidJoin(dto);
   }
@@ -140,7 +188,11 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Set Parent PIN' })
-  @ApiResponse({ status: 201, type: SuccessResponseDto, description: 'PIN set successfully' })
+  @ApiResponse({
+    status: 201,
+    type: SuccessResponseDto,
+    description: 'PIN set successfully',
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async setParentPin(@CurrentUser() user: any, @Body() dto: ParentPinDto) {
     return this.authService.setParentPin(user.id, dto);
@@ -153,7 +205,11 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Verify Parent PIN' })
-  @ApiResponse({ status: 201, type: SuccessResponseDto, description: 'PIN verified successfully' })
+  @ApiResponse({
+    status: 201,
+    type: SuccessResponseDto,
+    description: 'PIN verified successfully',
+  })
   @ApiResponse({ status: 401, description: 'Invalid PIN or Unauthorized' })
   async verifyParentPin(@CurrentUser() user: any, @Body() dto: ParentPinDto) {
     return this.authService.verifyParentPin(user.id, dto);
@@ -167,22 +223,36 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get current user profile & Sliding Session' })
-  @ApiResponse({ status: 200, type: AuthUserDto, description: 'Profile retrieved' })
+  @ApiResponse({
+    status: 200,
+    type: AuthUserDto,
+    description: 'Profile retrieved',
+    headers: {
+      'x-token': {
+        description:
+          'New access token if the current one is close to expiration (Sliding Session)',
+        schema: { type: 'string' },
+      },
+    },
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 404, description: 'User not found' })
   async getMe(
     @CurrentUser() user: any,
+    @Req() req: any,
     @Res({ passthrough: true }) res: Response,
   ) {
     const profile = await this.authService.getMe(user.id);
 
-    // Sliding session: Renew token
-    const tokens = this.authService.generateToken({
-      id: profile.id,
-      role: profile.role,
-      familyId: profile.familyId,
-    });
-    res.setHeader('x-token', tokens.accessToken);
+    // Sliding session: Renew token only if close to expiration
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const oldToken = authHeader.substring(7);
+      const newToken = this.authService.renewTokenIfNeeded(oldToken, profile);
+      if (newToken) {
+        res.setHeader('x-token', newToken);
+      }
+    }
 
     return profile;
   }
@@ -206,7 +276,11 @@ export class AuthController {
    */
   @Post('otp/verify')
   @ApiOperation({ summary: 'Verify OTP and get JWT tokens' })
-  @ApiResponse({ status: 200, type: LoginResponseDto, description: 'Returns access token and profile' })
+  @ApiResponse({
+    status: 200,
+    type: LoginResponseDto,
+    description: 'Returns access token and profile',
+  })
   @ApiResponse({ status: 400, description: 'Invalid or expired OTP' })
   @ApiResponse({ status: 404, description: 'User not found' })
   async verifyOtp(@Body() dto: VerifyOtpDto) {
