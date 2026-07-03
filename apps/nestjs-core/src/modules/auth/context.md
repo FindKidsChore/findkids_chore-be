@@ -116,3 +116,8 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
 
 - **Cập nhật**: Bổ sung đầy đủ các decorator `@ApiResponse` chứa thông tin về mã lỗi ngoại lệ (400 Bad Request, 401 Unauthorized, 404 Not Found) cho tất cả các endpoint trong `AuthController` cũng như các module khác (`Chore`, `Ledger`, v.v.). Đã cấu hình tool sinh swagger chạy độc lập để ghi đè file `swagger.json` chính xác.
 - **Mục đích**: Đảm bảo Swagger UI hiển thị rõ ràng và chi tiết mọi trường hợp lỗi có thể xảy ra, giúp Frontend/Mobile dễ dàng xử lý ngoại lệ và hiển thị thông báo lỗi phù hợp.
+
+## 12. Xử lý lỗi Type Safety (Logout)
+
+- **Cập nhật**: Đã xử lý an toàn lỗi Type Safety liên quan đến kiểu giá trị `undefined` khi gọi hàm `logout` trong `auth.controller.ts`. Thêm guard kiểm tra token để tránh ứng dụng bị crash khi client truyền lên token trống hoặc không hợp lệ.
+- **Mục đích**: Đảm bảo an toàn hệ thống và mã nguồn tuân thủ chặt chẽ TypeScript strict mode.

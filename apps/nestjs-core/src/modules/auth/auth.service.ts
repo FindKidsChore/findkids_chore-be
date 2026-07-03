@@ -21,6 +21,7 @@ import {
 } from './dto/auth.dto';
 import * as bcrypt from 'bcrypt';
 import { NotificationService } from '../notifications/notification.service';
+import { RedisService } from '../../shared/redis/redis.service';
 
 @Injectable()
 export class AuthService {
@@ -31,6 +32,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly notificationService: NotificationService,
+    private readonly redisService: RedisService,
   ) {
     const clientId = this.configService.get<string>('GOOGLE_CLIENT_ID');
     this.googleClient = new OAuth2Client(clientId);
@@ -560,5 +562,20 @@ export class AuthService {
         familyId: user.familyId,
       },
     };
+  }
+
+  /**
+   * Đăng xuất: Đưa token vào danh sách đen (Blacklist) bằng Redis.
+   * Thời gian tồn tại của key trên Redis sẽ bằng thời gian còn lại của Token.
+   */
+  async logout(token: string, exp: number) {
+    const currentUnix = Math.floor(Date.now() / 1000);
+    const ttl = exp - currentUnix;
+    
+    if (ttl > 0) {
+      await this.redisService.setEx(`blacklist:${token}`, ttl, 'true');
+    }
+    
+    return { success: true };
   }
 }

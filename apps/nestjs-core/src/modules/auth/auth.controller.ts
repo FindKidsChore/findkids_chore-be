@@ -33,7 +33,7 @@ import {
 import { SuccessResponseDto } from '../family/dto/family.dto';
 import { JwtAuthGuard } from './strategies/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import type { Response } from 'express';
+import type { Response, Request } from 'express';
 
 @ApiTags('Authentication')
 @Controller('api/v1/auth')
@@ -71,6 +71,20 @@ export class AuthController {
   })
   async login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
+  }
+
+  /**
+   * Đăng xuất và đưa token vào blacklist.
+   */
+  @Post('logout')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Logout and blacklist token' })
+  @ApiResponse({ status: 200, description: 'Logout successful' })
+  async logout(@Req() req: Request & { user: any }) {
+    const authHeader = req.headers.authorization;
+    const token = authHeader?.split(' ')[1] as string;
+    return this.authService.logout(token, req.user.exp);
   }
 
   /**

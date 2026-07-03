@@ -83,7 +83,7 @@ export class ChoreService {
    */
   async getFamilyChores(familyId: string, date?: string) {
     // Chỉ lấy những việc không phải là template định kỳ
-    const whereClause: any = { familyId, repeatSchedule: null };
+    const whereClause: any = { familyId, repeatSchedule: { equals: Prisma.DbNull } };
 
     if (date) {
       const startOfDay = new Date(date);
