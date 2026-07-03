@@ -4,7 +4,7 @@ Mỗi khi hoàn thành code một tính năng (feature) hoặc module phức t�
 
 ## 1. Vị trí lưu trữ bắt buộc
 
-Tất cả tài liệu giải thích luồng code phải được lưu tại thư mục: `docs/code-flows/UC_<Tên_Usecase>-flow.md`
+Tất cả tài liệu giải thích luồng code phải được lưu tại thư mục: `docs/03-Thiet_Ke_Tinh_Nang/UC_<Tên_Usecase>/code_flow.md`
 
 ## 2. Tiêu chuẩn Nội dung
 

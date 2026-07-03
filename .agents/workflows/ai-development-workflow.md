@@ -25,17 +25,17 @@
 - Ngay sau khi hoàn thành code, AI **BẮT BUỘC** phải cập nhật lại file `context.md` của module vừa xử lý để bảo toàn "bộ não" kỹ thuật cho các lần làm việc sau (tham khảo `feature-context.md`).
 - Đặc biệt chú ý hệ thống thư mục `docs/`. Vì dự án phục vụ cho việc học tập, nghiên cứu khoa học và bảo vệ Khóa luận, AI **BẮT BUỘC** phải rà soát và tự động sinh thêm/cập nhật tài liệu vào các thư mục sau (nếu tính năng có liên quan):
   - **LƯU Ý VỀ MERMAID:** Mọi sơ đồ sinh ra trong các file Markdown (`.md`) thuộc thư mục `docs/` **BẮT BUỘC** phải tuân thủ quy tắc tại `rules/mermaid-diagram-standards.md`.
-  - **`docs/diagrams/<feature>/`**: [QUAN TRỌNG TỐI CAO] AI **BẮT BUỘC** phải đọc và tuân thủ tuyệt đối bộ luật tại `rules/feature-diagram-standards.md` để sinh ra bộ 3 sơ đồ PlantUML (Activity, Sequence, Class) vào thư mục riêng biệt, trong đó bắt buộc phải có thẻ Header ghi chú tính năng tham chiếu tới Usecase nào.
-  - **`docs/code-flows/`**: [QUAN TRỌNG] AI **BẮT BUỘC** phải tuân thủ luật tại `rules/code-flow-documentation-standards.md` để sinh ra tài liệu giải thích luồng code (Code Flow) phục vụ ôn tập, trong đó BẮT BUỘC phải có siêu liên kết tương đối (Relative Path) trỏ trực tiếp đến số dòng code.
-  - **`docs/diagrams/system-overview/`**: [QUAN TRỌNG] Nếu tính năng mới sinh ra thêm Actor mới, Use Case mới, hoặc Table/Model mới, AI **BẮT BUỘC** phải mò vào thư mục này để nối thêm/sửa đổi các file sơ đồ tổng quan của toàn bộ hệ thống (`overall_usecase.puml`, `overall_class_diagram.puml`, `overall_database_erd.puml`) để đảm bảo tính nhất quán của hệ thống tài liệu.
-  - `docs/algorithms-and-mechanisms/`: Viết tài liệu giải thích các quyết định thiết kế kiến trúc, thuật toán lõi, hoặc cách giải quyết vấn đề khó (ví dụ: gRPC vs REST, Race Condition, Cronjob Pattern).
-  - `docs/architecture/`: Nếu có cập nhật về cấu trúc CSDL (thêm/sửa bảng) hoặc mô hình mạng lưới, phải cập nhật file ERD/Topology tại đây.
+  - **`docs/03-Thiet_Ke_Tinh_Nang/UC_<Tên_Usecase>/`**: [QUAN TRỌNG TỐI CAO] AI **BẮT BUỘC** phải đọc và tuân thủ tuyệt đối bộ luật tại `rules/feature-diagram-standards.md` để sinh ra bộ 3 sơ đồ PlantUML (Activity, Sequence, Class) vào thư mục riêng biệt, trong đó bắt buộc phải có thẻ Header ghi chú tính năng tham chiếu tới Usecase nào.
+  - **`docs/03-Thiet_Ke_Tinh_Nang/`**: [QUAN TRỌNG] AI **BẮT BUỘC** phải tuân thủ luật tại `rules/code-flow-documentation-standards.md` để sinh ra tài liệu giải thích luồng code (Code Flow) phục vụ ôn tập, trong đó BẮT BUỘC phải có siêu liên kết tương đối (Relative Path) trỏ trực tiếp đến số dòng code.
+  - **`docs/02-Kien_Truc_He_Thong/`**: [QUAN TRỌNG] Nếu tính năng mới sinh ra thêm Actor mới, Use Case mới, hoặc Table/Model mới, AI **BẮT BUỘC** phải mò vào thư mục này để nối thêm/sửa đổi các file sơ đồ tổng quan của toàn bộ hệ thống (`overall_usecase.puml`, `overall_class_diagram.puml`, `overall_database_erd.puml`) để đảm bảo tính nhất quán của hệ thống tài liệu.
+  - `docs/03-Thiet_Ke_Tinh_Nang/`: Viết tài liệu giải thích các quyết định thiết kế kiến trúc, thuật toán lõi, hoặc cách giải quyết vấn đề khó (ví dụ: gRPC vs REST, Race Condition, Cronjob Pattern).
+  - `docs/02-Kien_Truc_He_Thong/`: Nếu có cập nhật về cấu trúc CSDL (thêm/sửa bảng) hoặc mô hình mạng lưới, phải cập nhật file ERD/Topology tại đây.
   - `docs/api-specs/`: Nếu có REST API hoặc gRPC Contract mới, phải cập nhật tài liệu đặc tả tương ứng.
-  - `docs/concepts/`: Nếu dùng công nghệ/thư viện mới, sinh file giải thích lý thuyết (tuân thủ `concept-documentation.md`).
+  - `docs/01-Co_So_Ly_Thuyet/`: Nếu dùng công nghệ/thư viện mới, sinh file giải thích lý thuyết (tuân thủ `concept-documentation.md`).
 
 ## 5. Tổng Kết và Thuyết Trình (Feature Presentation)
 
-- Cuối cùng, AI **BẮT BUỘC** phải thực thi quy trình tại file `feature-presentation.md` để tạo báo cáo tổng kết và kịch bản thuyết trình bảo vệ trước hội đồng (lưu vào `docs/presentations/`).
+- Cuối cùng, AI **BẮT BUỘC** phải thực thi quy trình tại file `feature-presentation.md` để tạo báo cáo tổng kết và kịch bản thuyết trình bảo vệ trước hội đồng (lưu vào `docs/04-Bao_Cao_Chuyen_Sau/`).
 
 ## 6. Quy Tắc Chặt Chẽ Về Lưu Trữ (Commit & Push)
 

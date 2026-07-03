@@ -30,7 +30,7 @@ Mỗi khi nhận yêu cầu phát triển tính năng mới hoặc sửa lỗi, 
 Để đảm bảo không bỏ sót yêu cầu, AI **BẮT BUỘC** phải:
 
 1. Ngay lập tức tạo hoặc cập nhật file Artifact `task.md` chứa một Checklist 6 bước tương ứng với file quy trình (Lên kế hoạch, Nhánh Git, Thực thi code, Cập nhật tài liệu, Tổng kết thuyết trình, Commit).
-2. Khi tới **Bước 4 (Cập nhật tài liệu)**, AI BẮT BUỘC phải tạo một thư mục riêng cho Usecase tại `docs/diagrams/UC_<Tên_Usecase>/` (ví dụ: `docs/diagrams/UC_BuyReward/`) và sinh ra đủ 3 file sơ đồ chuẩn học thuật: `activity_diagram.puml`, `sequence_diagram.puml`, `class_diagram.puml` nếu áp dụng. Tuyệt đối không dùng tên thư mục chung chung.
-3. Khi tới **Bước 4**, AI BẮT BUỘC phải update các file sơ đồ tổng thể trong `docs/diagrams/system-overview/`.
-4. Khi tới **Bước 4**, AI BẮT BUỘC phải tạo thêm file Code Flow tại `docs/code-flows/UC_<Tên_Usecase>-flow.md` và tuân thủ tuyệt đối việc dùng đường dẫn tương đối (Relative path) trỏ đến dòng mã nguồn theo file luật `code-flow-documentation-standards.md`.
+2. Khi tới **Bước 4 (Cập nhật tài liệu)**, AI BẮT BUỘC phải tạo một thư mục riêng cho Usecase tại `docs/03-Thiet_Ke_Tinh_Nang/UC_<Tên_Usecase>/` (ví dụ: `docs/03-Thiet_Ke_Tinh_Nang/UC_BuyReward/`) và sinh ra đủ 3 file sơ đồ chuẩn học thuật: `activity_diagram.puml`, `sequence_diagram.puml`, `class_diagram.puml` nếu áp dụng.
+3. Khi tới **Bước 4**, AI BẮT BUỘC phải update các file sơ đồ tổng thể trong `docs/02-Kien_Truc_He_Thong/`.
+4. Khi tới **Bước 4**, AI BẮT BUỘC phải tạo thêm file Code Flow tại `docs/03-Thiet_Ke_Tinh_Nang/UC_<Tên_Usecase>/code_flow.md` (nằm chung thư mục với sơ đồ) và tuân thủ tuyệt đối việc dùng đường dẫn tương đối (Relative path) trỏ đến dòng mã nguồn theo cấu trúc gạch đầu dòng (Bullet List).
 5. Không bao giờ được báo cáo hoàn thành công việc nếu checklist trong `task.md` chưa được đánh dấu `[x]` đầy đủ.
