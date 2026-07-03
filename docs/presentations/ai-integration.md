@@ -32,10 +32,10 @@ sequenceDiagram
     Py-->>gRPC: 6. isApproved, confidence
     gRPC-->>Nest: 7. Response
 
-    alt Confidence >= 0.4
+    alt Confidence >= 0.8
         Nest->>DB: 8. Update APPROVED & Cộng Sao
         Nest-->>App: 9. Socket Push: You got stars!
-    else Confidence < 0.4 hoặc Lỗi
+    else Confidence < 0.8 hoặc Lỗi
         Nest->>DB: 8. Update WAITING_APPROVAL
         Nest-->>App: 9. Socket Push: Chờ mẹ duyệt
     end

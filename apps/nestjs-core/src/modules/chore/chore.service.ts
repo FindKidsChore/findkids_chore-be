@@ -83,7 +83,10 @@ export class ChoreService {
    */
   async getFamilyChores(familyId: string, date?: string) {
     // Chỉ lấy những việc không phải là template định kỳ
-    const whereClause: any = { familyId, repeatSchedule: { equals: Prisma.DbNull } };
+    const whereClause: any = {
+      familyId,
+      repeatSchedule: { equals: Prisma.DbNull },
+    };
 
     if (date) {
       const startOfDay = new Date(date);
@@ -233,7 +236,7 @@ export class ChoreService {
             });
             return result;
           } else if (
-            response.confidence < 0.4 ||
+            response.confidence < 0.8 ||
             response.message.includes('unavailable')
           ) {
             // 2b. AI không chắc chắn (Confidence thấp) hoặc Service lỗi: Fallback về WAITING_APPROVAL để mẹ duyệt

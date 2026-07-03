@@ -4,6 +4,7 @@ header Tham chiếu Usecase: Tham gia Gia đình (UC_Join)
 
 actor "Kid Client" as kid
 actor "Parent Client" as parent
+actor "Family Members" as members
 boundary "AuthController" as api
 control "AuthService" as svc
 database "PostgreSQL (Prisma)" as db
@@ -27,6 +28,7 @@ alt Mã hợp lệ & Chưa hết hạn
   db --> svc: Updated Kid User
   deactivate db
   svc -> svc: generateToken(kid)
+  svc -> members: Socket Push (Thành viên mới tham gia)
   svc --> api: Trả về Tokens & User Info
   api --> kid: 200 OK (Tokens)
 else Mã sai hoặc hết hạn
@@ -71,6 +73,7 @@ else Chưa có familyId hoặc familyId = null
   activate db
   db --> svc: Updated Parent User
   deactivate db
+  svc -> members: Socket Push (Thành viên mới tham gia)
   svc --> api: { success: true, familyId }
   api --> parent: 200 OK
 else Mã sai hoặc hết hạn

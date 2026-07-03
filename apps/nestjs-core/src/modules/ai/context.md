@@ -14,7 +14,7 @@
 
 - **Protocol Buffers:** File `ai.proto` là hợp đồng giao tiếp duy nhất giữa NestJS và FastAPI. Khi có bất kỳ thay đổi nào về input/output, phải cập nhật file `.proto` này và build lại code Python.
 - **Tính Không đồng bộ (Async/Await):** Quá trình phân tích ảnh bằng YOLO có thể mất từ 100ms - 2s tùy hệ thống. NestJS sử dụng `firstValueFrom` hoặc `lastValueFrom` của RxJS để chuyển đổi Observable thành Promise.
-- **Cơ chế Fallback:** Đây là nguyên tắc quan trọng. Nếu FastAPI chết, hoặc AI phân tích trả về confidence thấp (<0.4), hệ thống **BẮT BUỘC** phải rẽ nhánh (fallback) trạng thái Chore về `WAITING_APPROVAL` để phụ huynh duyệt thủ công. Không được để lỗi AI làm gián đoạn luồng nghiệp vụ của người dùng.
+- **Cơ chế Fallback:** Đây là nguyên tắc quan trọng. Nếu FastAPI chết, hoặc AI phân tích trả về confidence thấp (<0.8), hệ thống **BẮT BUỘC** phải rẽ nhánh (fallback) trạng thái Chore về `WAITING_APPROVAL` để phụ huynh duyệt thủ công. Không được để lỗi AI làm gián đoạn luồng nghiệp vụ của người dùng.
 
 ## 4. Tình trạng (TODOs)
 

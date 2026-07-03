@@ -38,4 +38,4 @@ Bản chất của các model AI là **khó đoán (Non-deterministic)** và cá
 
 - **Circuit Breaker / Timeout:** Request gRPC từ NestJS được set timeout.
 - **Try-Catch Fallback:** (Xem [ai.service.ts](../../apps/nestjs-core/src/modules/ai/ai.service.ts#L55-L63)). Bất cứ khi nào kết nối gRPC thất bại, thay vì ném ra Exception làm chết request của user, hệ thống sẽ trả về **Fallback Object** `isApproved = false, confidence = 0`.
-- **Chuyển về Duyệt thủ công (Graceful Degradation):** Tại `ChoreService`, nếu nhận được Fallback Object hoặc độ tin cậy thấp (`< 0.4`), thay vì đánh rớt chore của bé, hệ thống khéo léo chuyển trạng thái Chore về `WAITING_APPROVAL` để Phụ huynh duyệt tay. Trải nghiệm người dùng được giữ nguyên vẹn.
+- **Chuyển về Duyệt thủ công (Graceful Degradation):** Tại `ChoreService`, nếu nhận được Fallback Object hoặc độ tin cậy thấp (`< 0.8`), thay vì đánh rớt chore của bé, hệ thống khéo léo chuyển trạng thái Chore về `WAITING_APPROVAL` để Phụ huynh duyệt tay. Trải nghiệm người dùng được giữ nguyên vẹn.

@@ -3,6 +3,7 @@ title Sơ đồ Tuần tự (Sequence Diagram) - Rời khỏi Gia đình
 header Tham chiếu Usecase: UC_Family
 
 actor "Parent 2" as p2
+actor "Family Members" as members
 boundary "FamilyController" as c
 control "FamilyService" as s
 database "PostgreSQL (Prisma)" as db
@@ -27,6 +28,7 @@ else Có nhiều hơn 1 Parent
     s -> db: updateMany(Chore) SET parentId = otherParent.id
     s -> db: update User SET familyId = null
     s -> event: emitToFamily('member_left')
+    event -> members: Socket Push (Thành viên rời nhóm)
     s --> c: Thành công
     c --> p2: 200 OK
 end
