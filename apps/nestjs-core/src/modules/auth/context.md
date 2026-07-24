@@ -155,6 +155,8 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
   - Khóa Public Key và Metadata thiết bị được lưu trên Redis theo từng Session: `jwt:public_key:{userId}:{sessionId}` và `jwt:session_meta:{userId}:{sessionId}`.
   - Phụ huynh và Bé có thể thoải mái đăng nhập trên điện thoại và máy tính cùng lúc mà không bị đá văng nhau ra.
 - **Các API Quản lý Thiết bị mới bổ sung**:
-  - `GET /api/v1/auth/sessions`: Truy xuất danh sách toàn bộ các thiết bị đang hoạt động của tài khoản (tên thiết bị, IP, thời gian online cuối, cờ `isCurrentDevice`).
+  - `GET /api/v1/auth/sessions`: Truy xuất danh sách toàn bộ các thiết bị đang hoạt động của tài khoản (tên thiết bị, IP, thời gian online cuối, cờ `isCurrentDevice`). Trả về kiểu chuẩn `SessionResponseDto[]`.
   - `DELETE /api/v1/auth/sessions/:sessionId`: Đăng xuất một thiết bị chỉ định từ xa (VD: Dùng điện thoại kích hoạt đăng xuất trên máy tính PC).
   - `DELETE /api/v1/auth/sessions`: Đăng xuất toàn bộ các thiết bị khác (trừ thiết bị đang thao tác).
+- **Chuẩn hóa Type Safety & Clean Code**:
+  - Đã định nghĩa DTO `SessionResponseDto` và ép kiểu `const sessions: SessionResponseDto[] = []` trong `auth.service.ts` để đảm bảo tuân thủ TypeScript Strict Mode (khắc phục hoàn toàn lỗi `implicit never[]`).
