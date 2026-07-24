@@ -2,32 +2,58 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
-import { ConfigService } from '@nestjs/config';
 import { RedisService } from '../../../shared/redis/redis.service';
 import type { Request } from 'express';
+import * as jwt from 'jsonwebtoken';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(
     private readonly prisma: PrismaService,
-    configService: ConfigService,
     private readonly redisService: RedisService,
   ) {
     super({
+      // 1. Trích xuất Token từ Header Bearer
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      // 2. Không bỏ qua lỗi hết hạn Token (bắt buộc check)
       ignoreExpiration: false,
-      secretOrKey: configService.get<string>(
-        'JWT_SECRET',
-        'super_secret_dev_key_123!',
-      ),
+      // 3. Chỉ chấp nhận thuật toán bất đối xứng RS256
+      algorithms: ['RS256'],
+      // 4. Khai báo secretOrKeyProvider để lấy Khóa Công Khai (Public Key) động theo từng Token.
+      secretOrKeyProvider: async (request: Request, rawJwtToken: string, done: (err: any, secretOrKey?: string | Buffer) => void) => {
+        try {
+          // Bóc tách nội dung Token (không Verify chữ ký lúc này) để lấy userId (sub)
+          const decoded = jwt.decode(rawJwtToken) as jwt.JwtPayload;
+          if (!decoded || !decoded.sub) {
+            return done(new UnauthorizedException('Invalid token payload'));
+          }
+
+          // Lấy Public Key của phiên làm việc hiện tại từ Redis
+          const publicKey = await redisService.get(`jwt:public_key:${decoded.sub}`);
+          if (!publicKey) {
+            return done(new UnauthorizedException('Session expired or key not found'));
+          }
+
+          // Trả về Public Key để Passport tiến hành Verify chữ ký RS256
+          done(null, publicKey);
+        } catch (error) {
+          done(error);
+        }
+      },
+      // Cho phép truyền request vào callback `validate` bên dưới
       passReqToCallback: true,
     });
   }
 
+  /**
+   * Hàm này chỉ chạy SAU KHI Token đã được Passport Verify chữ ký thành công
+   * và chưa bị hết hạn (exp).
+   */
   async validate(req: Request, payload: any) {
     const authHeader = req.headers.authorization;
     const token = authHeader?.split(' ')[1];
 
+    // Kiểm tra Token có nằm trong danh sách đen (Blacklist - Logout) hay không
     if (token) {
       const isBlacklisted = await this.redisService.get(`blacklist:${token}`);
       if (isBlacklisted) {
@@ -35,13 +61,15 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       }
     }
 
+    // Lấy thông tin user hiện tại từ Database
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
     });
     if (!user) {
       throw new UnauthorizedException();
     }
-    // Remove sensitive fields like password
+    
+    // Xóa password trước khi gán vào request context (req.user)
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { password, ...result } = user;
 

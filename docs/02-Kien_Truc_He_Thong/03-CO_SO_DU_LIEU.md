@@ -9,8 +9,13 @@ Trong dự án này, chúng ta áp dụng **Polyglot Persistence**, hiểu đơn
 - **Dữ liệu lưu trữ**:
   - Thông tin Tài khoản (Users).
   - Nhiệm vụ làm việc nhà (Chores).
-  - Giao dịch tiền bạc, điểm thưởng (Ledger/Transactions) lưu vết cực kỳ chi tiết.
-- **Nguyên tắc**: _Tiền bạc và User thì không bao giờ được sai lệch hay mất mát._
+  - Giao dịch điểm thưởng (Ledger/Transactions) lưu vết cực kỳ chi tiết.
+- **Nguyên tắc**: _Điểm thưởng và User thì không bao giờ được sai lệch hay mất mát._
+- **Tư duy thiết kế mở rộng (Scalable Schema Design)**:
+  - Một số trường được cố tình nới lỏng (Nullable) thay vì bắt buộc (Not Null) để dọn đường cho các Use Case tương lai. Ví dụ: `familyId` trong bảng `User` được để là `String?`.
+  - **Lợi ích 1**: Hỗ trợ chế độ "Solo Mode" sau này, khi thiếu niên (Teenager) tự tải App chơi một mình mà không cần Ba Mẹ quản lý.
+  - **Lợi ích 2**: Xử lý các tài khoản "Mồ côi" (Rời gia đình hoặc bị Kick) mà không làm mất điểm số, cấp độ.
+  - **Lợi ích 3**: Hỗ trợ các tài khoản "Khách" (Gia sư, Bà nội/ngoại) tạo tài khoản trước, đợi được mời vào gia đình sau.
 
 ## 2. MongoDB (Cơ sở dữ liệu Phi cấu trúc)
 

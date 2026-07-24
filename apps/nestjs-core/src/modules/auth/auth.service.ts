@@ -20,6 +20,7 @@ import {
   LoginDto,
 } from './dto/auth.dto';
 import * as bcrypt from 'bcrypt';
+import * as crypto from 'crypto';
 import { NotificationService } from '../notifications/notification.service';
 import { RedisService } from '../../shared/redis/redis.service';
 
@@ -99,7 +100,7 @@ export class AuthService {
       throw new UnauthorizedException('UNVERIFIED_EMAIL');
     }
 
-    const tokens = this.generateToken(user);
+    const tokens = await this.generateToken(user);
     return {
       ...tokens,
       user: {
@@ -149,39 +150,99 @@ export class AuthService {
   }
 
   /**
-   * Sinh bộ JWT Tokens (Access/Refresh) cho User.
-   * Payload đính kèm Role và FamilyId để xác thực cấp quyền ở Guards.
+   * Sinh ngẫu nhiên một cặp khóa RSA 256 (Bất đối xứng) trên bộ nhớ RAM.
+   * Dùng thư viện crypto của Node.js, chạy bất đồng bộ (async) để không chặn luồng Event Loop.
+   * Cặp khóa sinh ra theo chuẩn PEM để ký và giải mã JWT.
+   */
+  private async generateDynamicRsaKeyPair(): Promise<{ privateKey: string; publicKey: string }> {
+    return new Promise((resolve, reject) => {
+      crypto.generateKeyPair(
+        'rsa',
+        {
+          modulusLength: 2048,
+          publicKeyEncoding: {
+            type: 'spki',
+            format: 'pem',
+          },
+          privateKeyEncoding: {
+            type: 'pkcs8',
+            format: 'pem',
+          },
+        },
+        (err, publicKey, privateKey) => {
+          if (err) return reject(err);
+          resolve({ publicKey, privateKey });
+        },
+      );
+    });
+  }
+
+  /**
+   * Sinh bộ JWT Tokens (Access/Refresh) cho User bằng Dynamic RSA Key Pair.
+   * Áp dụng kiến trúc Perfect Forward Secrecy:
+   * 1. Khóa Private chỉ tồn tại trong vòng vài mili-giây để ký Token rồi bị hệ thống xóa sạch khỏi RAM.
+   * 2. Khóa Public được lưu vào Redis để về sau PassportJS giải mã.
+   * 
    * @param user Đối tượng chứa id, role, familyId.
    */
-  generateToken(user: { id: string; role: Role; familyId: string | null }) {
+  async generateToken(user: { id: string; role: Role; familyId: string | null }) {
+    // 1. Lấy cặp khóa mới tinh cho phiên đăng nhập này
+    const { privateKey, publicKey } = await this.generateDynamicRsaKeyPair();
     const payload = { sub: user.id, familyId: user.familyId };
+    
+    // 2. Ký JWT bằng Thuật toán RS256 và Private Key vừa sinh
+    const token = this.jwtService.sign(payload, { 
+      expiresIn: '7d',
+      algorithm: 'RS256',
+      secret: privateKey, // Override global secret của JwtModule để ép nó dùng privateKey
+    });
+
+    // 3. Lưu Public Key vào Redis với TTL 7 ngày (604800 giây)
+    // Nếu thiết bị này đăng nhập, Public Key của thiết bị cũ sẽ bị đè mất => Thiết bị cũ văng (Single Device Session)
+    await this.redisService.setEx(`jwt:public_key:${user.id}`, 604800, publicKey);
+
     return {
-      accessToken: this.jwtService.sign(payload, { expiresIn: '7d' }),
+      accessToken: token,
     };
   }
 
   /**
    * Cơ chế Sliding Session: Kiểm tra token hiện tại, nếu thời gian đáo hạn còn dưới 1 ngày (86400s),
-   * sẽ cấp lại Token mới. Ngược lại trả về null (không cần gia hạn).
+   * sẽ cấp lại Token mới sử dụng cặp khóa hoàn toàn mới.
+   * Tính năng này giúp App giữ người dùng đăng nhập vĩnh viễn nếu họ dùng thường xuyên.
    */
-  renewTokenIfNeeded(
+  async renewTokenIfNeeded(
     oldToken: string,
     profile: { id: string; familyId: string | null },
-  ): string | null {
+  ): Promise<string | null> {
     try {
-      const decoded = this.jwtService.decode(oldToken);
+      const decoded = this.jwtService.decode(oldToken) as any;
       if (decoded && decoded.exp) {
         const nowInSeconds = Math.floor(Date.now() / 1000);
         const timeRemaining = decoded.exp - nowInSeconds;
-        const THRESHOLD = 86400; // 1 day in seconds
+        const THRESHOLD = 86400; // 1 ngày (quy ra giây)
 
+        // Nếu Token còn sống ít hơn 1 ngày => Kích hoạt gia hạn Token mới
         if (timeRemaining < THRESHOLD) {
+          // Sinh lại cặp khóa RSA mới tinh
+          const { privateKey, publicKey } = await this.generateDynamicRsaKeyPair();
           const payload = { sub: profile.id, familyId: profile.familyId };
-          return this.jwtService.sign(payload, { expiresIn: '7d' });
+          
+          // Ký Token mới
+          const token = this.jwtService.sign(payload, { 
+            expiresIn: '7d', // Kéo dài lại thành 7 ngày
+            algorithm: 'RS256',
+            secret: privateKey,
+          });
+
+          // Lưu đè Public Key mới vào Redis (Vô hiệu hóa Token cũ ngay lập tức)
+          await this.redisService.setEx(`jwt:public_key:${profile.id}`, 604800, publicKey);
+          
+          return token;
         }
       }
     } catch {
-      // Ignore errors (e.g. invalid token format)
+      // Bỏ qua lỗi nếu Token bị hỏng định dạng
     }
     return null;
   }
@@ -248,7 +309,7 @@ export class AuthService {
       });
     }
 
-    const tokens = this.generateToken(user);
+    const tokens = await this.generateToken(user);
     return {
       ...tokens,
       user: {
@@ -301,7 +362,6 @@ export class AuthService {
     await this.prisma.inviteCode.create({
       data: {
         code: newCode,
-        familyId,
         userId: targetUserId,
         expiresAt,
       },
@@ -344,7 +404,7 @@ export class AuthService {
       });
     }
 
-    const tokens = this.generateToken(targetUser);
+    const tokens = await this.generateToken(targetUser);
     return {
       ...tokens,
       user: {
@@ -531,7 +591,7 @@ export class AuthService {
       },
     });
 
-    const tokens = this.generateToken(user);
+    const tokens = await this.generateToken(user);
     return {
       ...tokens,
       user: {

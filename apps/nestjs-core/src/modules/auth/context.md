@@ -121,3 +121,16 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
 
 - **Cập nhật**: Đã xử lý an toàn lỗi Type Safety liên quan đến kiểu giá trị `undefined` khi gọi hàm `logout` trong `auth.controller.ts`. Thêm guard kiểm tra token để tránh ứng dụng bị crash khi client truyền lên token trống hoặc không hợp lệ.
 - **Mục đích**: Đảm bảo an toàn hệ thống và mã nguồn tuân thủ chặt chẽ TypeScript strict mode.
+
+## 13. Nâng cấp Bảo mật: Dynamic Asymmetric JWT & Sliding Session (Lưu ý cho Frontend)
+
+- **Kiến trúc mới (Dynamic RSA Key Pair)**:
+  - Thay vì dùng thuật toán `HS256` tĩnh, hệ thống đã chuyển sang dùng `RS256` bất đối xứng.
+  - Mỗi lần người dùng đăng nhập, backend sẽ tự động sinh ra một cặp khóa Public/Private Key mới trên RAM (Chỉ tồn tại vài mili-giây). Token sẽ được ký bằng Private Key, còn Public Key sẽ được lưu vào Redis (TTL 7 ngày) với định dạng `user_pub_key:{userId}`.
+  - Điều này giải quyết bài toán **Single Device Session**: Khi một người dùng đăng nhập trên thiết bị mới, Public Key trong Redis bị ghi đè, khiến cho Token trên thiết bị cũ lập tức mất hiệu lực (văng app).
+- **Thay đổi API (Frontend cần đặc biệt chú ý)**:
+  - Các API đăng nhập (`/api/v1/auth/login`, `/api/v1/auth/kid/join`, `/api/v1/auth/google`) **KHÔNG CÒN** trả về trường `refreshToken` nữa. Frontend chỉ cần lưu duy nhất `accessToken`.
+  - **Sliding Session**: Khi gọi API lấy thông tin Profile (`GET /api/v1/auth/me`), nếu Backend phát hiện Token hiện tại sắp hết hạn (còn dưới 24h sống), Backend sẽ tự động sinh ra Token mới và gắn vào **Response Header** mang tên `x-token`.
+  - **Nhiệm vụ của Frontend (Axios Interceptor)**: Cần lắng nghe mọi Request gửi đi, nếu thấy Response trả về có chứa Header `x-token` thì phải tự động bóc lấy chuỗi Token mới này và lưu đè (Overwrite) lên Token cũ trong LocalStorage/Zustand. Từ đó về sau dùng Token mới để gọi API.
+- **Dọn dẹp Database**:
+  - Đã loại bỏ hoàn toàn trường `familyId` ra khỏi model `InviteCode` (schema.prisma) do phát hiện dư thừa logic (Redundant), giúp tối ưu CSDL và bỏ đi các Index không cần thiết. Trạng thái `familyId` có thể `null` đã được lập tài liệu rõ ràng để chuẩn bị cho luồng Solo Mode trong tương lai.

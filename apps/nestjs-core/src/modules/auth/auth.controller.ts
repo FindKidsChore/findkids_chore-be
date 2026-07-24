@@ -244,12 +244,19 @@ export class AuthController {
   ) {
     const profile = await this.authService.getMe(user.id);
 
-    // Sliding session: Renew token only if close to expiration
+    // Sliding session: Cơ chế gia hạn phiên đăng nhập tự động
+    // Mỗi khi User mở App và gọi API /getMe, hệ thống sẽ kiểm tra Token hiện tại.
+    // Nếu thời gian sống (TTL) của Token chỉ còn dưới 1 ngày:
+    // 1. Hệ thống sẽ sinh một cặp khóa RSA hoàn toàn mới.
+    // 2. Ký ra Token mới và lưu Public Key mới đè lên Public Key cũ trong Redis.
+    // 3. Token mới được đính kèm vào Header `x-token` trả về cho Frontend.
+    // 4. Các thiết bị cũ dùng Token cũ sẽ ngay lập tức bị Log Out (do Public Key cũ đã bị xóa).
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith('Bearer ')) {
       const oldToken = authHeader.substring(7);
-      const newToken = this.authService.renewTokenIfNeeded(oldToken, profile);
+      const newToken = await this.authService.renewTokenIfNeeded(oldToken, profile);
       if (newToken) {
+        // Đính kèm Token mới vào Response Header để Interceptor của Frontend tự động hứng và lưu lại
         res.setHeader('x-token', newToken);
       }
     }

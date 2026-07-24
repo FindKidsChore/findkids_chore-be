@@ -24,7 +24,6 @@ model Family {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  inviteCodes    InviteCode[]
   users          User[]
   assignedChores AssignedChore[]
   transactions   Transaction[]
@@ -236,9 +235,6 @@ model InviteCode {
   id   String @id @default(uuid())
   code String @unique // Mã mời (VD: 6 số)
 
-  familyId String
-  family   Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
-
   userId String @unique // ID của người được mời (User) - mỗi mã mời là của riêng 1 người
   user   User   @relation("UserInviteCode", fields: [userId], references: [id], onDelete: Cascade)
 
@@ -246,5 +242,4 @@ model InviteCode {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([familyId])
 }
