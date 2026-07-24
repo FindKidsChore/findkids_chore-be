@@ -160,3 +160,18 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
   - `DELETE /api/v1/auth/sessions`: Đăng xuất toàn bộ các thiết bị khác (trừ thiết bị đang thao tác).
 - **Chuẩn hóa Type Safety & Clean Code**:
   - Đã định nghĩa DTO `SessionResponseDto` và ép kiểu `const sessions: SessionResponseDto[] = []` trong `auth.service.ts` để đảm bảo tuân thủ TypeScript Strict Mode (khắc phục hoàn toàn lỗi `implicit never[]`).
+
+## 16. Universal Direct Upload via Presigned URLs (AWS S3 + CloudFront CDN)
+
+- **Mô hình Kiến trúc (Direct Upload)**:
+  - Thay vì gửi binary file qua Server NestJS làm tiêu tốn RAM và CPU, hệ thống chuyển sang mô hình Ủy quyền trực tiếp (Direct Presigned URLs).
+  - Client (Mobile App / Web) gửi Yêu cầu xin Presigned URL lên Backend ➔ Backend dùng `@aws-sdk/s3-request-presigner` ký mã upload có thời hạn 15 phút ➔ Client dùng URL này để đẩy file binary trực tiếp lên AWS S3 qua HTTP `PUT`.
+- **Duy nhất 1 API Universal (`POST /api/v1/upload/presigned-urls`)**:
+  - Controller: `UploadController` với route prefix `@Controller('api/v1/upload')`.
+  - Endpoint: `POST /api/v1/upload/presigned-urls` (Yêu cầu JWT Authentication).
+  - Body Request (`PresignedUrlsDto`):
+    - `folder`: Tên thư mục trên S3 (Mặc định `'avatars'`, hoặc `'chores'`).
+    - `files`: Mảng danh sách các file cần xin URL `[{ fileType: 'image/jpeg' }, ...]`. Hỗ trợ xin URL cho từ **1 đến N file đồng thời** trong đúng 1 Request duy nhất.
+  - Body Response (`PresignedUrlsResponseDto`):
+    - `data`: Mảng danh sách các cặp `{ uploadUrl, fileUrl }`. Trong đó `uploadUrl` là URL ủy quyền AWS S3 dùng để `PUT` file, và `fileUrl` là đường dẫn CDN CloudFront chính thức (`https://d1a0ai1ujo2axo.cloudfront.net/...`) dùng để lưu vào CSDL.
+
