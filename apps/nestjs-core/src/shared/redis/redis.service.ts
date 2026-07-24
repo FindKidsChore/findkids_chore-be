@@ -42,4 +42,29 @@ export class RedisService implements OnModuleDestroy {
   async get(key: string): Promise<string | null> {
     return this.redisClient.get(key);
   }
+
+  /**
+   * Delete a key or keys from Redis
+   */
+  async del(key: string | string[]): Promise<number> {
+    if (Array.isArray(key)) {
+      if (key.length === 0) return 0;
+      return this.redisClient.del(...key);
+    }
+    return this.redisClient.del(key);
+  }
+
+  /**
+   * Find keys matching a pattern in Redis
+   */
+  async keys(pattern: string): Promise<string[]> {
+    return this.redisClient.keys(pattern);
+  }
+
+  /**
+   * Get underlying ioredis client
+   */
+  getClient(): Redis {
+    return this.redisClient;
+  }
 }

@@ -4,6 +4,8 @@ import {
   Body,
   UseGuards,
   Get,
+  Delete,
+  Param,
   Res,
   Req,
   HttpCode,
@@ -30,6 +32,7 @@ import {
   InviteCodeResponseDto,
   AuthUserDto,
 } from './dto/auth.dto';
+import { SessionResponseDto } from './dto/session.dto';
 import { SuccessResponseDto } from '../family/dto/family.dto';
 import { JwtAuthGuard } from './strategies/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -294,5 +297,51 @@ export class AuthController {
   @ApiResponse({ status: 404, description: 'User not found' })
   async verifyOtp(@Body() dto: VerifyOtpDto) {
     return this.authService.verifyOtp(dto);
+  }
+
+  /**
+   * API Truy xuất danh sách các thiết bị đang đăng nhập của User hiện tại.
+   */
+  @Get('sessions')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get all active device sessions' })
+  @ApiResponse({
+    status: 200,
+    type: [SessionResponseDto],
+    description: 'List of active device sessions',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async getActiveSessions(@CurrentUser() user: any) {
+    return this.authService.getActiveSessions(user.id, user.sessionId);
+  }
+
+  /**
+   * API Đăng xuất một thiết bị chỉ định từ xa (Remote Session Revocation).
+   */
+  @Delete('sessions/:sessionId')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Revoke a specific device session' })
+  @ApiResponse({ status: 200, description: 'Session revoked successfully' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async revokeSession(
+    @CurrentUser() user: any,
+    @Param('sessionId') sessionId: string,
+  ) {
+    return this.authService.revokeSession(user.id, sessionId);
+  }
+
+  /**
+   * API Đăng xuất tất cả các thiết bị khác (trừ thiết bị hiện tại).
+   */
+  @Delete('sessions')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Revoke all other active device sessions' })
+  @ApiResponse({ status: 200, description: 'All other sessions revoked successfully' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async revokeOtherSessions(@CurrentUser() user: any) {
+    return this.authService.revokeOtherSessions(user.id, user.sessionId);
   }
 }

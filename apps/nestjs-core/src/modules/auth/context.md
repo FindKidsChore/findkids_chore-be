@@ -147,3 +147,14 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
 - **Ngày sinh (Birthday) chuyển sang Tùy chọn (Optional)**:
   - Cập nhật file `schema.prisma`: Đổi `birthday` thành `DateTime?` để luồng Đăng ký của Phụ huynh mượt mà hơn (không bắt buộc nhập ngày sinh ngay từ đầu, mà sẽ cập nhật sau khi tạo Profile cho bé).
   - Bổ sung Guard kiểm tra an toàn trong API `POST /api/v1/auth/link-social`: Nếu tài khoản thuộc về KID (bé) mà chưa có ngày sinh (`birthday === null`), Backend sẽ văng lỗi 400 Bad Request chặn không cho liên kết Google/Apple để đảm bảo kiểm duyệt độ tuổi (<15 tuổi).
+
+## 15. Tính năng Đa thiết bị (Multi-Device Sessions) & Đăng xuất Từ xa (Remote Revocation)
+
+- **Hỗ trợ Đa thiết bị đồng thời**:
+  - Mỗi khi đăng nhập (Mobile App, Web PC, Tablet), hệ thống tự động sinh một `sessionId` (UUID) độc lập được đính kèm vào JWT Token (`sid`).
+  - Khóa Public Key và Metadata thiết bị được lưu trên Redis theo từng Session: `jwt:public_key:{userId}:{sessionId}` và `jwt:session_meta:{userId}:{sessionId}`.
+  - Phụ huynh và Bé có thể thoải mái đăng nhập trên điện thoại và máy tính cùng lúc mà không bị đá văng nhau ra.
+- **Các API Quản lý Thiết bị mới bổ sung**:
+  - `GET /api/v1/auth/sessions`: Truy xuất danh sách toàn bộ các thiết bị đang hoạt động của tài khoản (tên thiết bị, IP, thời gian online cuối, cờ `isCurrentDevice`).
+  - `DELETE /api/v1/auth/sessions/:sessionId`: Đăng xuất một thiết bị chỉ định từ xa (VD: Dùng điện thoại kích hoạt đăng xuất trên máy tính PC).
+  - `DELETE /api/v1/auth/sessions`: Đăng xuất toàn bộ các thiết bị khác (trừ thiết bị đang thao tác).

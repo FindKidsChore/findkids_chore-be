@@ -19,17 +19,20 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       ignoreExpiration: false,
       // 3. Chỉ chấp nhận thuật toán bất đối xứng RS256
       algorithms: ['RS256'],
-      // 4. Khai báo secretOrKeyProvider để lấy Khóa Công Khai (Public Key) động theo từng Token.
+      // 4. Khai báo secretOrKeyProvider để lấy Khóa Công Khai (Public Key) động theo từng Token/Session.
       secretOrKeyProvider: async (request: Request, rawJwtToken: string, done: (err: any, secretOrKey?: string | Buffer) => void) => {
         try {
-          // Bóc tách nội dung Token (không Verify chữ ký lúc này) để lấy userId (sub)
+          // Bóc tách nội dung Token (không Verify chữ ký lúc này) để lấy userId (sub) và sessionId (sid)
           const decoded = jwt.decode(rawJwtToken) as jwt.JwtPayload;
           if (!decoded || !decoded.sub) {
             return done(new UnauthorizedException('Invalid token payload'));
           }
 
           // Lấy Public Key của phiên làm việc hiện tại từ Redis
-          const publicKey = await redisService.get(`jwt:public_key:${decoded.sub}`);
+          const redisKey = decoded.sid
+            ? `jwt:public_key:${decoded.sub}:${decoded.sid}`
+            : `jwt:public_key:${decoded.sub}`;
+          const publicKey = await redisService.get(redisKey);
           if (!publicKey) {
             return done(new UnauthorizedException('Session expired or key not found'));
           }
@@ -73,7 +76,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { password, ...result } = user;
 
-    // Return the sanitized user object, which will be accessible via req.user
-    return result;
+    // Trả về đối tượng user đã làm sạch kèm theo sessionId
+    return {
+      ...result,
+      sessionId: payload.sid || null,
+    };
   }
 }
