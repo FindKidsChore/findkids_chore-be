@@ -16,6 +16,7 @@ export const CreateChoreSchema = z.object({
     .array(z.enum(['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']))
     .optional(),
   description: z.string().optional(),
+  imageUrl: z.string().optional(),
 });
 
 export const SubmitChoreSchema = z.object({

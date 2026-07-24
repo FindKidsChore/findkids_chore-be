@@ -17,6 +17,8 @@ export class ChoreDto {
   title: string;
   @ApiPropertyOptional({ example: 'Lau sạch các phòng' })
   description?: string;
+  @ApiPropertyOptional({ example: 'https://example.com/icon.png' })
+  imageUrl?: string;
   @ApiProperty({ example: 10 })
   starsReward: number;
   @ApiProperty({ example: 'PENDING' })

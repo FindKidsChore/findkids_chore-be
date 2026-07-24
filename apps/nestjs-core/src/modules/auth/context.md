@@ -175,3 +175,14 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
   - Body Response (`PresignedUrlsResponseDto`):
     - `data`: Mảng danh sách các cặp `{ uploadUrl, fileUrl }`. Trong đó `uploadUrl` là URL ủy quyền AWS S3 dùng để `PUT` file, và `fileUrl` là đường dẫn CDN CloudFront chính thức (`https://d1a0ai1ujo2axo.cloudfront.net/...`) dùng để lưu vào CSDL.
 
+## 17. Cập nhật Model AssignedChore & Hỗ trợ Ảnh/Icon Nhiệm vụ (imageUrl)
+
+- **Cập nhật Schema CSDL (Prisma & PostgreSQL)**:
+  - Bổ sung trường `imageUrl String?` vào model `AssignedChore` trong file `schema.prisma`.
+  - Cho phép lưu đường dẫn hình ảnh/icon đại diện của công việc (nhận từ Presigned URL S3 hoặc icon có sẵn).
+- **Đồng bộ Packages & DTOs**:
+  - Cập nhật Zod Schema `CreateChoreSchema` tại gói `@findkids/ts-types` để chấp nhận thuộc tính `imageUrl?: string`.
+  - Cập nhật DTO `CreateChoreDto` tại NestJS `ChoreModule` (`apps/nestjs-core`).
+  - Đã chạy `npx prisma db push` đồng bộ trực tiếp vào cơ sở dữ liệu PostgreSQL.
+
+

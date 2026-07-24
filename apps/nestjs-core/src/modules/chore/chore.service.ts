@@ -61,6 +61,7 @@ export class ChoreService {
         aiReview: dto.aiReview,
         repeatSchedule: dto.repeatSchedule ? dto.repeatSchedule : Prisma.DbNull,
         description: dto.description,
+        imageUrl: dto.imageUrl,
         status: ChoreStatus.PENDING,
       },
     });
