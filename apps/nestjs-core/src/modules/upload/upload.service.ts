@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import * as crypto from 'crypto';
-import { PresignedUrlsDto, PresignedUrlsResponseDto } from './dto/upload.dto';
+import { PresignedUrlsDto, PresignedUrlsResponseDto, PresignedUrlResponseItemDto } from './dto/upload.dto';
 
 @Injectable()
 export class UploadService {
@@ -46,7 +46,7 @@ export class UploadService {
     }
 
     const folder = dto.folder || 'avatars';
-    const results = [];
+    const results: PresignedUrlResponseItemDto[] = [];
 
     for (const fileItem of dto.files) {
       if (!fileItem.fileType || !fileItem.fileType.startsWith('image/')) {
