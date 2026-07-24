@@ -1,9 +1,10 @@
 import { createZodDto } from 'nestjs-zod';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { UpdateKidProfileSchema, UpdateFamilySchema } from '@findkids/ts-types';
+import { UpdateKidProfileSchema, UpdateFamilySchema, CreateFamilyMemberSchema } from '@findkids/ts-types';
 
 export class UpdateKidProfileDto extends createZodDto(UpdateKidProfileSchema) {}
 export class UpdateFamilyDto extends createZodDto(UpdateFamilySchema) {}
+export class CreateFamilyMemberDto extends createZodDto(CreateFamilyMemberSchema) {}
 
 export class FamilyMemberDto {
   @ApiProperty({ example: 'uuid-1234' })

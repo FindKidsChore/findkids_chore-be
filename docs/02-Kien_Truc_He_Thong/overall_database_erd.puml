@@ -11,7 +11,16 @@ hide stereotypes
 TABLE(Family, "Family") {
   PK(id) : UUID
   name : VARCHAR
-  familyCode : VARCHAR(6) [UNIQUE]
+  createdAt : TIMESTAMP
+  updatedAt : TIMESTAMP
+}
+
+TABLE(InviteCode, "InviteCode") {
+  PK(id) : UUID
+  code : VARCHAR [UNIQUE]
+  FK(familyId) : UUID
+  FK(userId) : UUID [UNIQUE]
+  expiresAt : TIMESTAMP
   createdAt : TIMESTAMP
   updatedAt : TIMESTAMP
 }
@@ -119,6 +128,8 @@ package "MongoDB (NoSQL)" {
 }
 
 ' Các mối quan hệ (Relational Links)
+Family ||--o{ InviteCode : "1 : N"
+User |o--o| InviteCode : "1 : 1"
 Family ||--o{ User : "1 : N"
 Family ||--o{ ShopItem : "1 : N"
 Family ||--o{ Transaction : "1 : N"

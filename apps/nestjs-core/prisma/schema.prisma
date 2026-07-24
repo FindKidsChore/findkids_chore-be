@@ -18,14 +18,13 @@ enum RewardStatus {
 }
 
 model Family {
-  id                  String    @id @default(uuid())
-  name                String // Tên gia đình
-  inviteCode          String?   @unique // Mã 6 số để mời thành viên tham gia
-  inviteCodeExpiresAt DateTime? // Hạn sử dụng của mã mời (thường là 24h)
-  settings            Json? // Cấu hình mở rộng của gia đình (VD: giờ cấm, quy tắc phạt...)
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  id        String   @id @default(uuid())
+  name      String // Tên gia đình
+  settings  Json? // Cấu hình mở rộng của gia đình (VD: giờ cấm, quy tắc phạt...)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
+  inviteCodes    InviteCode[]
   users          User[]
   assignedChores AssignedChore[]
   transactions   Transaction[]
@@ -34,19 +33,20 @@ model Family {
 }
 
 model User {
-  id       String @id @default(uuid())
+  id       String  @id @default(uuid())
   familyId String? // Thuộc về gia đình nào
   family   Family? @relation(fields: [familyId], references: [id], onDelete: Cascade)
 
   role         Role // Vai trò (PARENT hoặc KID)
   name         String // Tên hiển thị
+  birthday     DateTime // Ngày sinh
   email        String?   @unique // Email (Dành cho Phụ huynh đăng nhập)
   password     String? // Mật khẩu (Nếu dùng đăng nhập truyền thống)
   avatarUrl    String? // Đường dẫn ảnh đại diện
   pinCode      String? // Mã PIN 4 số của Phụ huynh để khóa ứng dụng bảo mật
   otpCode      String? // Mã OTP dùng để xác thực email hoặc quên mật khẩu
   otpExpiresAt DateTime? // Hạn sử dụng của mã OTP
-  isVerified   Boolean @default(false) // Trạng thái xác thực email/tài khoản
+  isVerified   Boolean   @default(false) // Trạng thái xác thực email/tài khoản
 
   // Gamification for KID (Hệ thống điểm thưởng cho Bé)
   starBalance      Int @default(0) // Số dư Sao hiện tại bé đang có (dùng để tiêu xài)
@@ -69,6 +69,7 @@ model User {
   achievements   Achievement[] // Danh sách thành tựu đạt được
   transactions   Transaction[] // Lịch sử giao dịch (cộng/trừ sao)
   insights       Insight[] // Nhận xét của AI về bé
+  inviteCode     InviteCode?     @relation("UserInviteCode") // Mã mời riêng của user này
 
   @@index([familyId]) // Đánh index để tăng tốc độ truy vấn theo gia đình
 }
@@ -229,4 +230,21 @@ model Insight {
 
   @@index([familyId])
   @@index([childId])
+}
+
+model InviteCode {
+  id   String @id @default(uuid())
+  code String @unique // Mã mời (VD: 6 số)
+
+  familyId String
+  family   Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  userId String @unique // ID của người được mời (User) - mỗi mã mời là của riêng 1 người
+  user   User   @relation("UserInviteCode", fields: [userId], references: [id], onDelete: Cascade)
+
+  expiresAt DateTime // Hạn sử dụng của mã (Logic code sẽ set mặc định là 24h kể từ lúc tạo)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([familyId])
 }

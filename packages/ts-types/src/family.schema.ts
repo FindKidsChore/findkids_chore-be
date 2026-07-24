@@ -12,3 +12,11 @@ export const UpdateFamilySchema = z.object({
 });
 
 export type UpdateFamilyDtoType = z.infer<typeof UpdateFamilySchema>;
+
+export const CreateFamilyMemberSchema = z.object({
+  name: z.string().min(1, 'Name is required'),
+  role: z.enum(['PARENT', 'KID']),
+  birthday: z.string().datetime(),
+});
+
+export type CreateFamilyMemberDtoType = z.infer<typeof CreateFamilyMemberSchema>;
