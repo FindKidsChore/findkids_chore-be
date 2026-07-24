@@ -1,27 +1,23 @@
-# FAMILY MODULE CONTEXT
+﻿# FINDKIDS CHORE - Family Module Context (Backend)
 
-## 1. Mô tả Module
+## 🎯 Mô tả Module (Module Description)
 
-Quản lý thông tin gia đình (Family) và các thành viên (Users) trong gia đình. Cung cấp API để fetch danh sách thành viên hiện tại của một Family.
+Module Family chịu trách nhiệm quản lý thông tin Gia đình và các thành viên trong gia đình (Phụ huynh & Trẻ em). Bao gồm:
+- Lấy thông tin gia đình kèm danh sách thành viên (getFamilyDetails).
+- Thêm thành viên mới vào gia đình (addFamilyMember).
+- Cập nhật thông tin gia đình & hồ sơ của trẻ (updateKidProfile).
+- Quản lý mã mời gia đình (Invite Code).
+- Xử lý luồng phụ huynh rời khỏi gia đình (leaveFamily).
 
-## 2. Luồng Dữ liệu (Data Flow)
+---
 
-- Client gọi API kèm theo JWT Token (đã xác thực qua JwtAuthGuard).
-- Controller sử dụng `@CurrentUser()` để lấy thông tin `familyId` của người gọi (bất kể là Parent hay Kid).
-- Truy xuất CSDL thông qua Prisma để lấy ra toàn bộ danh sách `users` có chung `familyId`, lọc bỏ các thông tin nhạy cảm (như password, pinCode).
-- Trả về danh sách thành viên kèm theo chức vụ (role).
+## 🔄 Lịch sử Cập nhật Chi tiết (Recent Updates)
 
-## 3. Những lưu ý kỹ thuật (Gotchas/Security)
+### 1. Đồng bộ Alias members & Trường avatarUrl
+- Đồng bộ bí danh Response API: Trong hàm getFamilyDetails, bổ sung thuộc tính members: family.users để khớp 100% với Swagger DTO và Client Swagger frontend.
+- Hỗ trợ avatarUrl khi tạo thành viên: Cập nhật hàm addFamilyMember cho phép nhận và lưu trường avatarUrl vào CSDL PostgreSQL khi khởi tạo tài khoản bé.
 
-- Family là mô hình **Multi-tenant**. Mọi truy vấn liên quan đến User, Chore, Reward đều phải kèm theo `familyId` lấy từ JWT payload để đảm bảo người dùng nhà này không nhìn thấy dữ liệu nhà khác.
-- Dữ liệu trả về từ Family API tuyệt đối không chứa password, pinCode hay thông tin riêng tư.
-- **TypeScript Enum vs Prisma Enum:** Khi cập nhật dữ liệu có kiểu Enum bằng Prisma, cần sử dụng chính xác thành viên Enum do Prisma tự sinh ra (`ChoreStatus.OVERDUE`).
-- **Nullable familyId:** Trường `familyId` trong bảng `User` hiện tại có thể `null` (để hỗ trợ Parent ở trạng thái chưa gia nhập/tạo Family hoặc vừa rời Family). Khi xử lý logic ở Controller/Service, cần bắt trường hợp `user.familyId === null` nếu thao tác đó yêu cầu phải ở trong một Family.
-
-## 4. Tình trạng (TODOs)
-
-- **ĐÃ XONG**: Bổ sung tính năng thay đổi tên Family, cài đặt (settings) của Family (`PATCH /family/:id`).
-- **ĐÃ XONG**: Nâng cấp API Rời khỏi Family (`POST /family/leave`) với 2 trường hợp:
-  - **Trường hợp Parent duy nhất:** Xóa hoàn toàn gia đình (`family.delete`), đưa `familyId` của Parent về `null`.
-  - **Trường hợp có nhiều Parent:** Bàn giao Chore (`WAITING_APPROVAL`, `APPROVED`, Chore lặp lại) sang cho Parent còn lại để bảo toàn lịch sử của trẻ. Xóa các Chore `PENDING/REJECTED`. Sau đó đưa `familyId` của Parent rời đi về `null`.
-  - Không còn thực hiện `user.delete()` đối với Parent rời nhóm. Mọi thao tác đều bảo toàn tài khoản người dùng để có thể tái gia nhập gia đình khác.
+### 2. Bổ sung cột isOwner vào Database & Sắp xếp Thành viên
+- Thêm cột isOwner vào Model User: Bổ sung isOwner Boolean @default(false) trong schema.prisma và đã thực thi npx prisma db push.
+- Tự động cấp quyền Owner khi Đăng ký: Khi Phụ huynh khởi tạo gia đình mới, tài khoản sẽ tự động được gán isOwner: true.
+- Trả về isOwner chuẩn từ Database: Hàm getFamilyDetails lấy trực tiếp cờ isOwner từ database kết hợp orderBy: { createdAt: asc }, sẵn sàng cho tính năng chuyển quyền chủ sở hữu.

@@ -63,9 +63,10 @@ export class AuthService {
         name: `${dto.firstName} ${dto.lastName}`.trim(),
         role: Role.PARENT,
         familyId: family.id,
+        isOwner: true,
         isVerified: false,
         birthday: new Date(dto.birthday),
-      },
+      } as any,
     });
 
     // Send OTP
@@ -189,9 +190,9 @@ export class AuthService {
     // 1. Lấy cặp khóa mới tinh cho phiên đăng nhập này
     const { privateKey, publicKey } = await this.generateDynamicRsaKeyPair();
     const payload = { sub: user.id, familyId: user.familyId };
-    
+
     // 2. Ký JWT bằng Thuật toán RS256 và Private Key vừa sinh
-    const token = this.jwtService.sign(payload, { 
+    const token = this.jwtService.sign(payload, {
       expiresIn: '30d',
       algorithm: 'RS256',
       secret: privateKey, // Override global secret của JwtModule để ép nó dùng privateKey
@@ -227,9 +228,9 @@ export class AuthService {
           // Sinh lại cặp khóa RSA mới tinh
           const { privateKey, publicKey } = await this.generateDynamicRsaKeyPair();
           const payload = { sub: profile.id, familyId: profile.familyId };
-          
+
           // Ký Token mới
-          const token = this.jwtService.sign(payload, { 
+          const token = this.jwtService.sign(payload, {
             expiresIn: '30d', // Kéo dài lại thành 30 ngày
             algorithm: 'RS256',
             secret: privateKey,
@@ -237,7 +238,7 @@ export class AuthService {
 
           // Lưu đè Public Key mới vào Redis (Vô hiệu hóa Token cũ ngay lập tức)
           await this.redisService.setEx(`jwt:public_key:${profile.id}`, 2592000, publicKey);
-          
+
           return token;
         }
       }
@@ -292,6 +293,7 @@ export class AuthService {
           role: Role.PARENT,
           avatarUrl,
           familyId: family.id,
+          isOwner: true,
           birthday: new Date(dto.birthday),
         },
       });
@@ -520,7 +522,10 @@ export class AuthService {
       },
     });
     if (!user) throw new NotFoundException('BAD_REQUEST_USER_NOT_FOUND');
-    return user;
+    return {
+      ...user,
+      fullName: user.name,
+    };
   }
 
   /**
