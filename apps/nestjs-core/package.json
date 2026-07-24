@@ -25,6 +25,7 @@
     "@bull-board/express": "^8.0.1",
     "@bull-board/nestjs": "^8.0.1",
     "@aws-sdk/client-s3": "^3.738.0",
+    "@aws-sdk/s3-request-presigner": "^3.738.0",
     "@findkids/grpc-protos": "^1.0.0",
     "@findkids/ts-types": "*",
     "@grpc/grpc-js": "^1.14.4",

@@ -1,8 +1,9 @@
 import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
-import sharp from 'sharp';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import * as crypto from 'crypto';
+import { PresignedUrlsDto, PresignedUrlsResponseDto } from './dto/upload.dto';
 
 @Injectable()
 export class UploadService {
@@ -16,7 +17,7 @@ export class UploadService {
     const accessKeyId = this.configService.get<string>('CLOUD_ACCESS_KEY_ID', '');
     const secretAccessKey = this.configService.get<string>('CLOUD_SECRET_ACCESS_KEY', '');
     this.bucketName = this.configService.get<string>('CLOUD_BUCKET_NAME', '');
-    
+
     let cfUrl = this.configService.get<string>('CLOUDFRONT_URL', '');
     if (cfUrl && !cfUrl.endsWith('/')) {
       cfUrl += '/';
@@ -33,50 +34,60 @@ export class UploadService {
   }
 
   /**
-   * Upload Avatar ảnh đại diện:
-   * 1. Check định dạng ảnh
-   * 2. Resize 512x512, chuyển sang WebP (quality 80)
-   * 3. Upload S3, trả về CloudFront CDN URL
+   * Sinh danh sách Presigned URLs cho phép Client upload 1 đến N file trực tiếp lên AWS S3.
+   * Giúp bóc tách hoàn toàn binary file khỏi Server NestJS.
    */
-  async uploadAvatar(file: Express.Multer.File, userId: string): Promise<{ imageUrl: string }> {
-    if (!file || !file.buffer) {
-      throw new BadRequestException('FILE_REQUIRED');
+  async generatePresignedUrls(
+    userId: string,
+    dto: PresignedUrlsDto,
+  ): Promise<PresignedUrlsResponseDto> {
+    if (!dto.files || dto.files.length === 0) {
+      throw new BadRequestException('FILES_LIST_REQUIRED');
     }
 
-    if (!file.mimetype || !file.mimetype.startsWith('image/')) {
-      throw new BadRequestException('INVALID_FILE_TYPE_MUST_BE_IMAGE');
-    }
+    const folder = dto.folder || 'avatars';
+    const results = [];
 
-    try {
-      // 1. Nén ảnh và chuyển sang WebP 512x512
-      const compressedBuffer = await sharp(file.buffer)
-        .resize(512, 512, { fit: 'cover' })
-        .toFormat('webp', { quality: 80 })
-        .toBuffer();
+    for (const fileItem of dto.files) {
+      if (!fileItem.fileType || !fileItem.fileType.startsWith('image/')) {
+        throw new BadRequestException('INVALID_FILE_TYPE_MUST_BE_IMAGE');
+      }
 
-      // 2. Tự động sinh tên file chuẩn UUID
-      const filename = `avatars/avatar_${userId}_${Date.now()}_${crypto.randomUUID()}.webp`;
+      // Xác định extension dựa trên mime type
+      const extMap: Record<string, string> = {
+        'image/jpeg': 'jpg',
+        'image/jpg': 'jpg',
+        'image/png': 'png',
+        'image/webp': 'webp',
+        'image/gif': 'gif',
+      };
+      const ext = extMap[fileItem.fileType] || 'jpg';
 
-      // 3. Upload lên AWS S3 Bucket
-      await this.s3Client.send(
-        new PutObjectCommand({
-          Bucket: this.bucketName,
-          Key: filename,
-          Body: compressedBuffer,
-          ContentType: 'image/webp',
-        }),
-      );
+      // Sinh tên file độc nhất: folder/user_{userId}_{timestamp}_{uuid}.{ext}
+      const filename = `${folder}/user_${userId}_${Date.now()}_${crypto.randomUUID()}.${ext}`;
 
-      // 4. Ghép CloudFront CDN URL
-      const imageUrl = this.cloudFrontUrl
+      // Tạo S3 PutObjectCommand
+      const command = new PutObjectCommand({
+        Bucket: this.bucketName,
+        Key: filename,
+        ContentType: fileItem.fileType,
+      });
+
+      // Ký Presigned URL có thời hạn 15 phút (900 giây)
+      const uploadUrl = await getSignedUrl(this.s3Client, command, { expiresIn: 900 });
+
+      // Ghép CloudFront CDN URL chính thức
+      const fileUrl = this.cloudFrontUrl
         ? `${this.cloudFrontUrl}${filename}`
         : `https://${this.bucketName}.s3.amazonaws.com/${filename}`;
 
-      this.logger.log(`Avatar uploaded successfully: ${imageUrl}`);
-      return { imageUrl };
-    } catch (error: any) {
-      this.logger.error(`Failed to upload avatar: ${error?.message || error}`);
-      throw new BadRequestException(`FAILED_TO_UPLOAD_AVATAR: ${error?.message || 'S3 Error'}`);
+      results.push({
+        uploadUrl,
+        fileUrl,
+      });
     }
+
+    this.logger.log(`Generated ${results.length} presigned URLs for user ${userId}`);
+    return { data: results };
   }
 }
