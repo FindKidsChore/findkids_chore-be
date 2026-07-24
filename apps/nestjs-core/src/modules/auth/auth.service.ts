@@ -19,6 +19,7 @@ import {
   RegisterDto,
   LoginDto,
 } from './dto/auth.dto';
+import { SessionResponseDto } from './dto/session.dto';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { NotificationService } from '../notifications/notification.service';
@@ -286,9 +287,9 @@ export class AuthService {
   /**
    * Truy xuất danh sách các thiết bị đang đăng nhập của User.
    */
-  async getActiveSessions(userId: string, currentSessionId?: string) {
+  async getActiveSessions(userId: string, currentSessionId?: string): Promise<SessionResponseDto[]> {
     const keys = await this.redisService.keys(`jwt:session_meta:${userId}:*`);
-    const sessions = [];
+    const sessions: SessionResponseDto[] = [];
 
     for (const key of keys) {
       const metaJson = await this.redisService.get(key);
