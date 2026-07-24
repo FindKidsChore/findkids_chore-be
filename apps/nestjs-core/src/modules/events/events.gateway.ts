@@ -80,7 +80,10 @@ export class EventsGateway
       }
 
       // 3. Lấy Public Key của phiên làm việc từ Redis
-      const publicKey = await this.redisService.get(`jwt:public_key:${decoded.sub}`);
+      const redisKey = decoded.sid
+        ? `jwt:public_key:${decoded.sub}:${decoded.sid}`
+        : `jwt:public_key:${decoded.sub}`;
+      const publicKey = await this.redisService.get(redisKey);
       if (!publicKey) {
         throw new UnauthorizedException('SESSION_EXPIRED_OR_KEY_NOT_FOUND');
       }

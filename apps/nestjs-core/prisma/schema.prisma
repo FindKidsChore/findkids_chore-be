@@ -38,7 +38,7 @@ model User {
 
   role         Role // Vai trò (PARENT hoặc KID)
   name         String // Tên hiển thị
-  birthday     DateTime // Ngày sinh
+  birthday     DateTime? // Ngày sinh
   email        String?   @unique // Email (Dành cho Phụ huynh đăng nhập)
   password     String? // Mật khẩu (Nếu dùng đăng nhập truyền thống)
   avatarUrl    String? // Đường dẫn ảnh đại diện
@@ -46,6 +46,7 @@ model User {
   otpCode      String? // Mã OTP dùng để xác thực email hoặc quên mật khẩu
   otpExpiresAt DateTime? // Hạn sử dụng của mã OTP
   isVerified   Boolean   @default(false) // Trạng thái xác thực email/tài khoản
+  isOwner      Boolean   @default(false) // Xác định có phải Chủ sở hữu gia đình hay không
 
   // Gamification for KID (Hệ thống điểm thưởng cho Bé)
   starBalance      Int @default(0) // Số dư Sao hiện tại bé đang có (dùng để tiêu xài)

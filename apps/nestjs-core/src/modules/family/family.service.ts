@@ -29,13 +29,20 @@ export class FamilyService {
             level: true,
             starBalance: true,
             totalStarsEarned: true,
+            isOwner: true,
+            createdAt: true,
           },
+          orderBy: { createdAt: 'asc' },
         },
       },
     });
 
     if (!family) throw new NotFoundException('NOT_FOUND_FAMILY');
-    return family;
+
+    return {
+      ...family,
+      members: family.users,
+    };
   }
 
   /**
@@ -58,6 +65,7 @@ export class FamilyService {
         name: dto.name,
         role: dto.role as Role,
         birthday: new Date(dto.birthday),
+        avatarUrl: (dto as any).avatarUrl || null,
         familyId,
       },
       select: {

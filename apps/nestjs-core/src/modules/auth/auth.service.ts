@@ -19,6 +19,7 @@ import {
   RegisterDto,
   LoginDto,
 } from './dto/auth.dto';
+import { SessionResponseDto } from './dto/session.dto';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { NotificationService } from '../notifications/notification.service';
@@ -63,9 +64,10 @@ export class AuthService {
         name: `${dto.firstName} ${dto.lastName}`.trim(),
         role: Role.PARENT,
         familyId: family.id,
+        isOwner: true,
         isVerified: false,
         birthday: new Date(dto.birthday),
-      },
+      } as any,
     });
 
     // Send OTP
@@ -179,27 +181,45 @@ export class AuthService {
 
   /**
    * Sinh bộ JWT Tokens (Access/Refresh) cho User bằng Dynamic RSA Key Pair.
-   * Áp dụng kiến trúc Perfect Forward Secrecy:
-   * 1. Khóa Private chỉ tồn tại trong vòng vài mili-giây để ký Token rồi bị hệ thống xóa sạch khỏi RAM.
-   * 2. Khóa Public được lưu vào Redis để về sau PassportJS giải mã.
+   * Áp dụng kiến trúc Perfect Forward Secrecy & Multi-Device Sessions.
    * 
    * @param user Đối tượng chứa id, role, familyId.
+   * @param deviceInfo Thông tin thiết bị (tùy chọn).
    */
-  async generateToken(user: { id: string; role: Role; familyId: string | null }) {
+  async generateToken(
+    user: { id: string; role: Role; familyId: string | null },
+    deviceInfo?: { deviceName?: string; deviceType?: string; ipAddress?: string },
+  ) {
+    const sessionId = crypto.randomUUID();
+
     // 1. Lấy cặp khóa mới tinh cho phiên đăng nhập này
     const { privateKey, publicKey } = await this.generateDynamicRsaKeyPair();
-    const payload = { sub: user.id, familyId: user.familyId };
-    
+    const payload = { sub: user.id, familyId: user.familyId, sid: sessionId };
+
     // 2. Ký JWT bằng Thuật toán RS256 và Private Key vừa sinh
-    const token = this.jwtService.sign(payload, { 
+    const token = this.jwtService.sign(payload, {
       expiresIn: '30d',
       algorithm: 'RS256',
       secret: privateKey, // Override global secret của JwtModule để ép nó dùng privateKey
     });
 
-    // 3. Lưu Public Key vào Redis với TTL 30 ngày (2592000 giây)
-    // Nếu thiết bị này đăng nhập, Public Key của thiết bị cũ sẽ bị đè mất => Thiết bị cũ văng (Single Device Session)
-    await this.redisService.setEx(`jwt:public_key:${user.id}`, 2592000, publicKey);
+    // 3. Lưu Public Key vào Redis theo Session ID với TTL 30 ngày (2592000 giây)
+    await this.redisService.setEx(`jwt:public_key:${user.id}:${sessionId}`, 2592000, publicKey);
+
+    // 4. Lưu Metadata phiên đăng nhập vào Redis
+    const sessionMeta = {
+      sessionId,
+      deviceName: deviceInfo?.deviceName || 'Unknown Device',
+      deviceType: deviceInfo?.deviceType || 'UNKNOWN',
+      ipAddress: deviceInfo?.ipAddress || 'Unknown IP',
+      createdAt: new Date().toISOString(),
+      lastActiveAt: new Date().toISOString(),
+    };
+    await this.redisService.setEx(
+      `jwt:session_meta:${user.id}:${sessionId}`,
+      2592000,
+      JSON.stringify(sessionMeta),
+    );
 
     return {
       accessToken: token,
@@ -207,9 +227,8 @@ export class AuthService {
   }
 
   /**
-   * Cơ chế Sliding Session: Kiểm tra token hiện tại, nếu thời gian đáo hạn còn dưới 1 ngày (86400s),
-   * sẽ cấp lại Token mới sử dụng cặp khóa hoàn toàn mới.
-   * Tính năng này giúp App giữ người dùng đăng nhập vĩnh viễn nếu họ dùng thường xuyên.
+   * Cơ chế Sliding Session: Kiểm tra token hiện tại, gia hạn nếu cần.
+   * Giữ nguyên Session ID cho thiết bị hiện tại mà không ảnh hưởng tới thiết bị khác.
    */
   async renewTokenIfNeeded(
     oldToken: string,
@@ -222,22 +241,40 @@ export class AuthService {
         const timeRemaining = decoded.exp - nowInSeconds;
         const THRESHOLD = 1728000; // 20 ngày (20 * 24 * 60 * 60)
 
+        const sessionId = decoded.sid || crypto.randomUUID();
+
         // Nếu Token còn sống ít hơn 20 ngày => Kích hoạt gia hạn Token mới
         if (timeRemaining < THRESHOLD) {
           // Sinh lại cặp khóa RSA mới tinh
           const { privateKey, publicKey } = await this.generateDynamicRsaKeyPair();
-          const payload = { sub: profile.id, familyId: profile.familyId };
-          
+          const payload = { sub: profile.id, familyId: profile.familyId, sid: sessionId };
+
           // Ký Token mới
-          const token = this.jwtService.sign(payload, { 
+          const token = this.jwtService.sign(payload, {
             expiresIn: '30d', // Kéo dài lại thành 30 ngày
             algorithm: 'RS256',
             secret: privateKey,
           });
 
-          // Lưu đè Public Key mới vào Redis (Vô hiệu hóa Token cũ ngay lập tức)
-          await this.redisService.setEx(`jwt:public_key:${profile.id}`, 2592000, publicKey);
-          
+          // Lưu đè Public Key mới cho session này
+          await this.redisService.setEx(`jwt:public_key:${profile.id}:${sessionId}`, 2592000, publicKey);
+
+          // Cập nhật lastActiveAt trong sessionMeta nếu tồn tại
+          const metaJson = await this.redisService.get(`jwt:session_meta:${profile.id}:${sessionId}`);
+          if (metaJson) {
+            try {
+              const meta = JSON.parse(metaJson);
+              meta.lastActiveAt = new Date().toISOString();
+              await this.redisService.setEx(
+                `jwt:session_meta:${profile.id}:${sessionId}`,
+                2592000,
+                JSON.stringify(meta),
+              );
+            } catch {
+              // Ignore parse error
+            }
+          }
+
           return token;
         }
       }
@@ -245,6 +282,66 @@ export class AuthService {
       // Bỏ qua lỗi nếu Token bị hỏng định dạng
     }
     return null;
+  }
+
+  /**
+   * Truy xuất danh sách các thiết bị đang đăng nhập của User.
+   */
+  async getActiveSessions(userId: string, currentSessionId?: string): Promise<SessionResponseDto[]> {
+    const keys = await this.redisService.keys(`jwt:session_meta:${userId}:*`);
+    const sessions: SessionResponseDto[] = [];
+
+    for (const key of keys) {
+      const metaJson = await this.redisService.get(key);
+      if (metaJson) {
+        try {
+          const meta = JSON.parse(metaJson);
+          sessions.push({
+            ...meta,
+            isCurrentDevice: meta.sessionId === currentSessionId,
+          });
+        } catch {
+          // Ignore bad JSON
+        }
+      }
+    }
+
+    return sessions.sort(
+      (a, b) => new Date(b.lastActiveAt).getTime() - new Date(a.lastActiveAt).getTime(),
+    );
+  }
+
+  /**
+   * Đăng xuất 1 thiết bị chỉ định từ xa (Remote Revocation).
+   */
+  async revokeSession(userId: string, targetSessionId: string) {
+    await this.redisService.del([
+      `jwt:public_key:${userId}:${targetSessionId}`,
+      `jwt:session_meta:${userId}:${targetSessionId}`,
+    ]);
+    return { success: true, message: 'Session revoked successfully' };
+  }
+
+  /**
+   * Đăng xuất tất cả các thiết bị khác (trừ thiết bị hiện tại).
+   */
+  async revokeOtherSessions(userId: string, currentSessionId?: string) {
+    const metaKeys = await this.redisService.keys(`jwt:session_meta:${userId}:*`);
+    const keysToDelete: string[] = [];
+
+    for (const key of metaKeys) {
+      const sid = key.replace(`jwt:session_meta:${userId}:`, '');
+      if (sid !== currentSessionId) {
+        keysToDelete.push(`jwt:session_meta:${userId}:${sid}`);
+        keysToDelete.push(`jwt:public_key:${userId}:${sid}`);
+      }
+    }
+
+    if (keysToDelete.length > 0) {
+      await this.redisService.del(keysToDelete);
+    }
+
+    return { success: true, message: 'All other sessions revoked successfully' };
   }
 
   /**
@@ -292,6 +389,7 @@ export class AuthService {
           role: Role.PARENT,
           avatarUrl,
           familyId: family.id,
+          isOwner: true,
           birthday: new Date(dto.birthday),
         },
       });
@@ -439,6 +537,9 @@ export class AuthService {
     // Check độ tuổi nếu là KID
     if (user.role === Role.KID) {
       const today = new Date();
+      if (!user.birthday) {
+        throw new BadRequestException('Birthday is missing. Cannot verify age for social link.');
+      }
       const birthDate = new Date(user.birthday);
       let age = today.getFullYear() - birthDate.getFullYear();
       const m = today.getMonth() - birthDate.getMonth();
@@ -517,7 +618,10 @@ export class AuthService {
       },
     });
     if (!user) throw new NotFoundException('BAD_REQUEST_USER_NOT_FOUND');
-    return user;
+    return {
+      ...user,
+      fullName: user.name,
+    };
   }
 
   /**

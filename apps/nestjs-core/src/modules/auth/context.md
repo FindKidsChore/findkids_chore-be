@@ -143,5 +143,35 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
 - **Cập nhật Xác thực Socket.IO (`EventsGateway`)**:
   - Fix bug Websocket không thể kết nối do vẫn dùng cơ chế cũ (đọc `JWT_SECRET`).
   - Cập nhật hàm `handleConnection`: Decode JWT lấy `userId`, sau đó gọi `RedisService` lấy Public Key động của phiên làm việc đó để `verify` chuẩn xác. Đảm bảo bảo mật tối đa cho tính năng Real-time.
-- **Dọn dẹp Database**: 
   - Đã loại bỏ hoàn toàn trường `familyId` ra khỏi model `InviteCode` (schema.prisma) do phát hiện dư thừa logic (Redundant), giúp tối ưu CSDL và bỏ đi các Index không cần thiết. Trạng thái `familyId` có thể `null` đã được lập tài liệu rõ ràng để chuẩn bị cho luồng Solo Mode trong tương lai.
+- **Ngày sinh (Birthday) chuyển sang Tùy chọn (Optional)**:
+  - Cập nhật file `schema.prisma`: Đổi `birthday` thành `DateTime?` để luồng Đăng ký của Phụ huynh mượt mà hơn (không bắt buộc nhập ngày sinh ngay từ đầu, mà sẽ cập nhật sau khi tạo Profile cho bé).
+  - Bổ sung Guard kiểm tra an toàn trong API `POST /api/v1/auth/link-social`: Nếu tài khoản thuộc về KID (bé) mà chưa có ngày sinh (`birthday === null`), Backend sẽ văng lỗi 400 Bad Request chặn không cho liên kết Google/Apple để đảm bảo kiểm duyệt độ tuổi (<15 tuổi).
+
+## 15. Tính năng Đa thiết bị (Multi-Device Sessions) & Đăng xuất Từ xa (Remote Revocation)
+
+- **Hỗ trợ Đa thiết bị đồng thời**:
+  - Mỗi khi đăng nhập (Mobile App, Web PC, Tablet), hệ thống tự động sinh một `sessionId` (UUID) độc lập được đính kèm vào JWT Token (`sid`).
+  - Khóa Public Key và Metadata thiết bị được lưu trên Redis theo từng Session: `jwt:public_key:{userId}:{sessionId}` và `jwt:session_meta:{userId}:{sessionId}`.
+  - Phụ huynh và Bé có thể thoải mái đăng nhập trên điện thoại và máy tính cùng lúc mà không bị đá văng nhau ra.
+- **Các API Quản lý Thiết bị mới bổ sung**:
+  - `GET /api/v1/auth/sessions`: Truy xuất danh sách toàn bộ các thiết bị đang hoạt động của tài khoản (tên thiết bị, IP, thời gian online cuối, cờ `isCurrentDevice`). Trả về kiểu chuẩn `SessionResponseDto[]`.
+  - `DELETE /api/v1/auth/sessions/:sessionId`: Đăng xuất một thiết bị chỉ định từ xa (VD: Dùng điện thoại kích hoạt đăng xuất trên máy tính PC).
+  - `DELETE /api/v1/auth/sessions`: Đăng xuất toàn bộ các thiết bị khác (trừ thiết bị đang thao tác).
+- **Chuẩn hóa Type Safety & Clean Code**:
+  - Đã định nghĩa DTO `SessionResponseDto` và ép kiểu `const sessions: SessionResponseDto[] = []` trong `auth.service.ts` để đảm bảo tuân thủ TypeScript Strict Mode (khắc phục hoàn toàn lỗi `implicit never[]`).
+
+## 16. Universal Direct Upload via Presigned URLs (AWS S3 + CloudFront CDN)
+
+- **Mô hình Kiến trúc (Direct Upload)**:
+  - Thay vì gửi binary file qua Server NestJS làm tiêu tốn RAM và CPU, hệ thống chuyển sang mô hình Ủy quyền trực tiếp (Direct Presigned URLs).
+  - Client (Mobile App / Web) gửi Yêu cầu xin Presigned URL lên Backend ➔ Backend dùng `@aws-sdk/s3-request-presigner` ký mã upload có thời hạn 15 phút ➔ Client dùng URL này để đẩy file binary trực tiếp lên AWS S3 qua HTTP `PUT`.
+- **Duy nhất 1 API Universal (`POST /api/v1/upload/presigned-urls`)**:
+  - Controller: `UploadController` với route prefix `@Controller('api/v1/upload')`.
+  - Endpoint: `POST /api/v1/upload/presigned-urls` (Yêu cầu JWT Authentication).
+  - Body Request (`PresignedUrlsDto`):
+    - `folder`: Tên thư mục trên S3 (Mặc định `'avatars'`, hoặc `'chores'`).
+    - `files`: Mảng danh sách các file cần xin URL `[{ fileType: 'image/jpeg' }, ...]`. Hỗ trợ xin URL cho từ **1 đến N file đồng thời** trong đúng 1 Request duy nhất.
+  - Body Response (`PresignedUrlsResponseDto`):
+    - `data`: Mảng danh sách các cặp `{ uploadUrl, fileUrl }`. Trong đó `uploadUrl` là URL ủy quyền AWS S3 dùng để `PUT` file, và `fileUrl` là đường dẫn CDN CloudFront chính thức (`https://d1a0ai1ujo2axo.cloudfront.net/...`) dùng để lưu vào CSDL.
+

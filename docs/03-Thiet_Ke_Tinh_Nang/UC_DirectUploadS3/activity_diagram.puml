@@ -1,0 +1,37 @@
+@startuml DirectUploadS3Activity
+title Sơ đồ Hoạt động (Activity Diagram) - Direct Upload via Presigned URL
+
+start
+:Client chọn 1 hoặc nhiều ảnh từ thiết bị;
+:Client tạo danh sách mime-type ({fileType}) và gọi API xin Presigned URL;
+:Client gửi POST /api/v1/upload/presigned-urls;
+
+if (Token JWT hợp lệ?) then (Đúng)
+  :Backend kiểm tra mảng danh sách files;
+  if (Mọi fileType bắt đầu bằng 'image/'?) then (Đúng)
+    repeat
+      :Sinh tên file độc nhất UUID (folder/user_id_timestamp_uuid.ext);
+      :Tạo PutObjectCommand S3 với ContentType tương ứng;
+      :Ký Presigned URL với thời hạn 15 phút (getSignedUrl);
+      :Ghép link CloudFront CDN chính thức;
+    repeat while (Còn file trong mảng?)
+    :Trả về Response 200 kèm danh sách cặp {uploadUrl, fileUrl};
+    :Client nhận mảng Presigned URL;
+    :Client chạy Promise.all đẩy file binary trực tiếp lên S3 qua HTTP PUT;
+    if (S3 nhận file thành công?) then (200 OK)
+      :Client nhận link CloudFront fileUrl;
+      :Client lưu fileUrl vào cơ sở dữ liệu (Tạo bé / Nộp việc / ...);
+      stop
+    else (Lỗi S3)
+      :Hiển thị thông báo lỗi tải ảnh lên S3;
+      stop
+    endif
+  else (Lỗi FileType)
+    :Trả về Exception 400 Bad Request;
+    stop
+  endif
+else (Lỗi Token)
+  :Trả về 401 Unauthorized;
+  stop
+endif
+@enduml
