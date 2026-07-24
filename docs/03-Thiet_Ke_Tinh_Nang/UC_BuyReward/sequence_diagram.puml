@@ -1,0 +1,25 @@
+@startuml uc_buy_reward_sequence
+title Sơ đồ Tuần tự (Sequence Diagram)
+header Tham chiếu Usecase: Đổi sao lấy phần thưởng (UC_BuyReward)
+
+actor "Kid (Client)" as kid
+actor "Parent (Client)" as parent
+boundary "ShopController" as shopCtrl
+control "ShopService" as shopSvc
+control "LedgerService" as ledgerSvc
+database "PostgreSQL" as db
+
+kid -> shopCtrl: POST /shop/:itemId/buy
+shopCtrl -> shopSvc: buyItem(kidId, itemId)
+shopSvc -> db: BEGIN Transaction
+shopSvc -> db: SELECT ... FOR UPDATE (Locking Row)
+shopSvc -> ledgerSvc: spendStars(kidId, price)
+ledgerSvc -> db: UPDATE User (Trừ tiền)
+ledgerSvc -> db: INSERT Transaction (Lịch sử trừ)
+ledgerSvc --> shopSvc: Thành công
+shopSvc -> db: INSERT Inventory (Thêm vật phẩm)
+shopSvc -> db: COMMIT Transaction
+shopSvc -> parent: Socket Push (Bé mua phần thưởng)
+shopSvc --> shopCtrl: Trả về Item vừa mua
+shopCtrl --> kid: 200 OK (Thành công)
+@enduml

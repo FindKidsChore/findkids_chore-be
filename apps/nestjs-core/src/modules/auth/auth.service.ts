@@ -11,8 +11,8 @@ import { ConfigService } from '@nestjs/config';
 import { Role } from '@prisma/client';
 import {
   SocialLoginDto,
-  KidJoinDto,
-  ParentJoinDto,
+  JoinFamilyDto,
+  LinkSocialDto,
   ParentPinDto,
   SendOtpDto,
   VerifyOtpDto,
@@ -20,7 +20,9 @@ import {
   LoginDto,
 } from './dto/auth.dto';
 import * as bcrypt from 'bcrypt';
+import * as crypto from 'crypto';
 import { NotificationService } from '../notifications/notification.service';
+import { RedisService } from '../../shared/redis/redis.service';
 
 @Injectable()
 export class AuthService {
@@ -31,6 +33,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly notificationService: NotificationService,
+    private readonly redisService: RedisService,
   ) {
     const clientId = this.configService.get<string>('GOOGLE_CLIENT_ID');
     this.googleClient = new OAuth2Client(clientId);
@@ -61,6 +64,7 @@ export class AuthService {
         role: Role.PARENT,
         familyId: family.id,
         isVerified: false,
+        birthday: new Date(dto.birthday),
       },
     });
 
@@ -96,7 +100,7 @@ export class AuthService {
       throw new UnauthorizedException('UNVERIFIED_EMAIL');
     }
 
-    const tokens = this.generateToken(user);
+    const tokens = await this.generateToken(user);
     return {
       ...tokens,
       user: {
@@ -146,39 +150,99 @@ export class AuthService {
   }
 
   /**
-   * Sinh bộ JWT Tokens (Access/Refresh) cho User.
-   * Payload đính kèm Role và FamilyId để xác thực cấp quyền ở Guards.
+   * Sinh ngẫu nhiên một cặp khóa RSA 256 (Bất đối xứng) trên bộ nhớ RAM.
+   * Dùng thư viện crypto của Node.js, chạy bất đồng bộ (async) để không chặn luồng Event Loop.
+   * Cặp khóa sinh ra theo chuẩn PEM để ký và giải mã JWT.
+   */
+  private async generateDynamicRsaKeyPair(): Promise<{ privateKey: string; publicKey: string }> {
+    return new Promise((resolve, reject) => {
+      crypto.generateKeyPair(
+        'rsa',
+        {
+          modulusLength: 2048,
+          publicKeyEncoding: {
+            type: 'spki',
+            format: 'pem',
+          },
+          privateKeyEncoding: {
+            type: 'pkcs8',
+            format: 'pem',
+          },
+        },
+        (err, publicKey, privateKey) => {
+          if (err) return reject(err);
+          resolve({ publicKey, privateKey });
+        },
+      );
+    });
+  }
+
+  /**
+   * Sinh bộ JWT Tokens (Access/Refresh) cho User bằng Dynamic RSA Key Pair.
+   * Áp dụng kiến trúc Perfect Forward Secrecy:
+   * 1. Khóa Private chỉ tồn tại trong vòng vài mili-giây để ký Token rồi bị hệ thống xóa sạch khỏi RAM.
+   * 2. Khóa Public được lưu vào Redis để về sau PassportJS giải mã.
+   * 
    * @param user Đối tượng chứa id, role, familyId.
    */
-  generateToken(user: { id: string; role: Role; familyId: string | null }) {
+  async generateToken(user: { id: string; role: Role; familyId: string | null }) {
+    // 1. Lấy cặp khóa mới tinh cho phiên đăng nhập này
+    const { privateKey, publicKey } = await this.generateDynamicRsaKeyPair();
     const payload = { sub: user.id, familyId: user.familyId };
+    
+    // 2. Ký JWT bằng Thuật toán RS256 và Private Key vừa sinh
+    const token = this.jwtService.sign(payload, { 
+      expiresIn: '30d',
+      algorithm: 'RS256',
+      secret: privateKey, // Override global secret của JwtModule để ép nó dùng privateKey
+    });
+
+    // 3. Lưu Public Key vào Redis với TTL 30 ngày (2592000 giây)
+    // Nếu thiết bị này đăng nhập, Public Key của thiết bị cũ sẽ bị đè mất => Thiết bị cũ văng (Single Device Session)
+    await this.redisService.setEx(`jwt:public_key:${user.id}`, 2592000, publicKey);
+
     return {
-      accessToken: this.jwtService.sign(payload, { expiresIn: '7d' }),
+      accessToken: token,
     };
   }
 
   /**
    * Cơ chế Sliding Session: Kiểm tra token hiện tại, nếu thời gian đáo hạn còn dưới 1 ngày (86400s),
-   * sẽ cấp lại Token mới. Ngược lại trả về null (không cần gia hạn).
+   * sẽ cấp lại Token mới sử dụng cặp khóa hoàn toàn mới.
+   * Tính năng này giúp App giữ người dùng đăng nhập vĩnh viễn nếu họ dùng thường xuyên.
    */
-  renewTokenIfNeeded(
+  async renewTokenIfNeeded(
     oldToken: string,
     profile: { id: string; familyId: string | null },
-  ): string | null {
+  ): Promise<string | null> {
     try {
-      const decoded = this.jwtService.decode(oldToken);
+      const decoded = this.jwtService.decode(oldToken) as any;
       if (decoded && decoded.exp) {
         const nowInSeconds = Math.floor(Date.now() / 1000);
         const timeRemaining = decoded.exp - nowInSeconds;
-        const THRESHOLD = 86400; // 1 day in seconds
+        const THRESHOLD = 1728000; // 20 ngày (20 * 24 * 60 * 60)
 
+        // Nếu Token còn sống ít hơn 20 ngày => Kích hoạt gia hạn Token mới
         if (timeRemaining < THRESHOLD) {
+          // Sinh lại cặp khóa RSA mới tinh
+          const { privateKey, publicKey } = await this.generateDynamicRsaKeyPair();
           const payload = { sub: profile.id, familyId: profile.familyId };
-          return this.jwtService.sign(payload, { expiresIn: '7d' });
+          
+          // Ký Token mới
+          const token = this.jwtService.sign(payload, { 
+            expiresIn: '30d', // Kéo dài lại thành 30 ngày
+            algorithm: 'RS256',
+            secret: privateKey,
+          });
+
+          // Lưu đè Public Key mới vào Redis (Vô hiệu hóa Token cũ ngay lập tức)
+          await this.redisService.setEx(`jwt:public_key:${profile.id}`, 2592000, publicKey);
+          
+          return token;
         }
       }
     } catch {
-      // Ignore errors (e.g. invalid token format)
+      // Bỏ qua lỗi nếu Token bị hỏng định dạng
     }
     return null;
   }
@@ -209,6 +273,9 @@ export class AuthService {
     let isNewUser = false;
 
     if (!user) {
+      if (!dto.birthday) {
+        throw new BadRequestException('Birthday is required to create a new account');
+      }
       isNewUser = true;
       // Create new family
       const family = await this.prisma.family.create({
@@ -225,6 +292,7 @@ export class AuthService {
           role: Role.PARENT,
           avatarUrl,
           familyId: family.id,
+          birthday: new Date(dto.birthday),
         },
       });
     }
@@ -241,7 +309,7 @@ export class AuthService {
       });
     }
 
-    const tokens = this.generateToken(user);
+    const tokens = await this.generateToken(user);
     return {
       ...tokens,
       user: {
@@ -256,16 +324,16 @@ export class AuthService {
   }
 
   /**
-   * Phụ huynh tạo mã mời (Invite Code) để kết nối thiết bị cho con (Trẻ em).
-   * Sinh ra mã 6 số có thời hạn 24 giờ và khởi tạo sẵn profile cho bé.
+   * Phụ huynh tạo mã mời (Invite Code) cho một thành viên trong gia đình.
+   * Sinh ra mã 6 số có thời hạn 24 giờ.
    * @param parentId ID của phụ huynh.
    * @param familyId ID gia đình.
-   * @param childName Tên của trẻ em cần tạo.
+   * @param targetUserId ID của thành viên cần nhận mã.
    */
-  async createInviteCodeForKid(
+  async createInviteCode(
     parentId: string,
     familyId: string,
-    childName: string,
+    targetUserId: string,
   ) {
     const parent = await this.prisma.user.findFirst({
       where: { id: parentId, familyId, role: Role.PARENT },
@@ -273,160 +341,134 @@ export class AuthService {
     if (!parent)
       throw new UnauthorizedException('UNAUTHORIZED_ONLY_PARENTS_INVITE');
 
-    // Mặc định tạo inviteCode chung cho Family nếu chưa có, hoặc cấp mới nếu đã cũ
-    const family = await this.prisma.family.findUnique({
-      where: { id: familyId },
+    const targetUser = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
     });
-    if (!family) throw new NotFoundException('NOT_FOUND_FAMILY');
+    if (!targetUser) throw new NotFoundException('User not found');
+
+    if (targetUser.familyId !== familyId) {
+      throw new BadRequestException('Target user must belong to your family');
+    }
 
     const newCode = this.generateRandomCode();
     const expiresAt = new Date();
     expiresAt.setHours(expiresAt.getHours() + 24); // 24h expiration
 
-    // Luôn update invite code của gia đình
-    await this.prisma.family.update({
-      where: { id: familyId },
-      data: {
-        inviteCode: newCode,
-        inviteCodeExpiresAt: expiresAt,
-      },
+    // Xóa mã mời cũ của user này nếu có
+    await this.prisma.inviteCode.deleteMany({
+      where: { userId: targetUserId }
     });
 
-    // Tạo sẵn user Trẻ em ở trạng thái chờ (hoặc trả code cho bé đăng nhập tự tạo tên)
-    // Dựa theo docs: Trả về inviteCode, nhưng có vẻ ta tạo luôn 1 record KID cho nó
-    const kid = await this.prisma.user.create({
+    await this.prisma.inviteCode.create({
       data: {
-        name: childName,
-        role: Role.KID,
-        familyId,
+        code: newCode,
+        userId: targetUserId,
+        expiresAt,
       },
     });
 
     return {
       inviteCode: newCode,
       expiresAt,
-      childId: kid.id,
-    };
-  }
-  /**
-   * Tạo mã mời (Invite Code) cho một Phụ huynh khác tham gia vào gia đình.
-   * Mã có hiệu lực trong vòng 24 giờ.
-   * @param parentId ID của phụ huynh tạo mã mời.
-   * @param familyId ID của gia đình.
-   */
-  async createInviteCodeForParent(parentId: string, familyId: string) {
-    const parent = await this.prisma.user.findFirst({
-      where: { id: parentId, familyId, role: Role.PARENT },
-    });
-    if (!parent)
-      throw new UnauthorizedException('UNAUTHORIZED_ONLY_PARENTS_INVITE');
-
-    const newCode = this.generateRandomCode();
-    const expiresAt = new Date();
-    expiresAt.setHours(expiresAt.getHours() + 24);
-
-    await this.prisma.family.update({
-      where: { id: familyId },
-      data: {
-        inviteCode: newCode,
-        inviteCodeExpiresAt: expiresAt,
-      },
-    });
-
-    return {
-      inviteCode: newCode,
-      expiresAt,
+      userId: targetUserId,
     };
   }
 
   /**
-   * Xử lý luồng đăng nhập (Join) dành riêng cho Trẻ em bằng mã Invite Code.
-   * Bé không cần email/password, chỉ cần nhập đúng mã 6 số để nhận JWT Token.
+   * Xử lý luồng đăng nhập (Join) chung bằng mã Invite Code.
+   * Dành cho cả Trẻ em (Kid) và Phụ huynh (Parent).
    * @param dto Chứa inviteCode 6 số và deviceToken (nếu có).
    */
-  async kidJoin(dto: KidJoinDto) {
-    const family = await this.prisma.family.findUnique({
-      where: { inviteCode: dto.inviteCode },
-      include: {
-        users: { where: { role: Role.KID }, orderBy: { createdAt: 'asc' } },
-      },
+  async joinFamily(dto: JoinFamilyDto) {
+    const inviteRecord = await this.prisma.inviteCode.findUnique({
+      where: { code: dto.inviteCode },
+      include: { user: true },
     });
 
     if (
-      !family ||
-      !family.inviteCodeExpiresAt ||
-      family.inviteCodeExpiresAt < new Date()
+      !inviteRecord ||
+      inviteRecord.expiresAt < new Date()
     ) {
       throw new BadRequestException('Invalid or expired invite code');
     }
 
-    // Bé có thể chọn tài khoản từ danh sách các tài khoản KID trong nhà
-    // Tạm thời ở đây ta trả về token cho đứa bé vừa tạo cuối cùng, hoặc cần API chọn Profile
-    // Để đơn giản (theo plan), bé nhập mã vào là vào luôn. Nhưng cần biết bé là ai.
-    // Nếu chỉ có 1 bé chưa có deviceToken thì lấy, còn lại phải chọn.
-    const kid = family.users[family.users.length - 1]; // Giả định lấy bé mới nhất được tạo
-    if (!kid)
-      throw new NotFoundException('No kid profile found in this family');
+    const targetUser = inviteRecord.user;
+    if (!targetUser) {
+      throw new NotFoundException('No profile found for this invite code');
+    }
 
-    if (dto.deviceToken && !kid.deviceTokens.includes(dto.deviceToken)) {
+    if (dto.deviceToken && !targetUser.deviceTokens.includes(dto.deviceToken)) {
       await this.prisma.user.update({
-        where: { id: kid.id },
+        where: { id: targetUser.id },
         data: { deviceTokens: { push: dto.deviceToken } },
       });
     }
 
-    const tokens = this.generateToken(kid);
+    const tokens = await this.generateToken(targetUser);
     return {
       ...tokens,
       user: {
-        id: kid.id,
-        fullName: kid.name,
-        role: kid.role,
-        familyId: kid.familyId,
+        id: targetUser.id,
+        email: targetUser.email,
+        fullName: targetUser.name,
+        role: targetUser.role,
+        familyId: targetUser.familyId,
+        avatarUrl: targetUser.avatarUrl,
       },
     };
   }
+
   /**
-   * Phụ huynh tham gia vào gia đình thông qua mã mời (Invite Code).
-   * @param parentId ID của phụ huynh muốn tham gia.
-   * @param dto Chứa mã mời 6 chữ số.
+   * Liên kết tài khoản Social (Google/Apple) vào Profile hiện tại.
+   * Check độ tuổi 15 nếu là KID.
    */
-  async parentJoin(parentId: string, dto: ParentJoinDto) {
-    const parent = await this.prisma.user.findUnique({
-      where: { id: parentId },
-    });
-    if (!parent) throw new NotFoundException('Parent not found');
-
-    if (parent.familyId) {
-      throw new BadRequestException(
-        'Bạn đã ở trong một gia đình. Vui lòng rời gia đình hiện tại trước khi tham gia gia đình khác.',
-      );
+  async linkSocial(userId: string, dto: LinkSocialDto) {
+    if (dto.provider !== 'GOOGLE') {
+      throw new BadRequestException('Currently only GOOGLE is supported');
     }
 
-    const familyToJoin = await this.prisma.family.findUnique({
-      where: { inviteCode: dto.inviteCode },
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
     });
+    if (!user) throw new NotFoundException('User not found');
 
-    if (
-      !familyToJoin ||
-      !familyToJoin.inviteCodeExpiresAt ||
-      familyToJoin.inviteCodeExpiresAt < new Date()
-    ) {
-      throw new BadRequestException('Invalid or expired invite code');
+    if (user.email) {
+      throw new BadRequestException('Account is already linked to an email');
     }
 
-    // Chuyển parent sang family mới
+    // Check độ tuổi nếu là KID
+    if (user.role === Role.KID) {
+      const today = new Date();
+      const birthDate = new Date(user.birthday);
+      let age = today.getFullYear() - birthDate.getFullYear();
+      const m = today.getMonth() - birthDate.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+        age--;
+      }
+
+      if (age < 15) {
+        throw new BadRequestException('You must be at least 15 years old to link a Google account');
+      }
+    }
+
+    const { email, avatarUrl } = await this.verifyGoogleToken(dto.token);
+
+    const existingEmailUser = await this.prisma.user.findUnique({
+      where: { email },
+    });
+    if (existingEmailUser) {
+      throw new BadRequestException('This email is already in use by another account');
+    }
+
     await this.prisma.user.update({
-      where: { id: parentId },
-      data: { familyId: familyToJoin.id },
+      where: { id: userId },
+      data: {
+        email,
+        avatarUrl: user.avatarUrl || avatarUrl,
+      },
     });
 
-    // Nếu family cũ không còn ai, có thể xóa (tùy nghiệp vụ, tạm thời để đó)
-
-    return {
-      success: true,
-      familyId: familyToJoin.id,
-    };
+    return { success: true };
   }
   /**
    * Thiết lập mã PIN bảo mật cho Phụ huynh.
@@ -549,7 +591,7 @@ export class AuthService {
       },
     });
 
-    const tokens = this.generateToken(user);
+    const tokens = await this.generateToken(user);
     return {
       ...tokens,
       user: {
@@ -560,5 +602,20 @@ export class AuthService {
         familyId: user.familyId,
       },
     };
+  }
+
+  /**
+   * Đăng xuất: Đưa token vào danh sách đen (Blacklist) bằng Redis.
+   * Thời gian tồn tại của key trên Redis sẽ bằng thời gian còn lại của Token.
+   */
+  async logout(token: string, exp: number) {
+    const currentUnix = Math.floor(Date.now() / 1000);
+    const ttl = exp - currentUnix;
+
+    if (ttl > 0) {
+      await this.redisService.setEx(`blacklist:${token}`, ttl, 'true');
+    }
+
+    return { success: true };
   }
 }

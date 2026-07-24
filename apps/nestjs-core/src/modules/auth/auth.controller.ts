@@ -6,6 +6,7 @@ import {
   Get,
   Res,
   Req,
+  HttpCode,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -17,8 +18,8 @@ import { AuthService } from './auth.service';
 import {
   SocialLoginDto,
   CreateInviteCodeDto,
-  KidJoinDto,
-  ParentJoinDto,
+  JoinFamilyDto,
+  LinkSocialDto,
   ParentPinDto,
   SendOtpDto,
   VerifyOtpDto,
@@ -27,13 +28,12 @@ import {
   LoginResponseDto,
   RegisterResponseDto,
   InviteCodeResponseDto,
-  ParentJoinResponseDto,
   AuthUserDto,
 } from './dto/auth.dto';
 import { SuccessResponseDto } from '../family/dto/family.dto';
 import { JwtAuthGuard } from './strategies/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import type { Response } from 'express';
+import type { Response, Request } from 'express';
 
 @ApiTags('Authentication')
 @Controller('api/v1/auth')
@@ -59,6 +59,7 @@ export class AuthController {
    * Đăng nhập Phụ huynh bằng Email và Mật khẩu
    */
   @Post('login')
+  @HttpCode(200)
   @ApiOperation({ summary: 'Login Parent with Email & Password' })
   @ApiResponse({
     status: 200,
@@ -74,10 +75,26 @@ export class AuthController {
   }
 
   /**
+   * Đăng xuất và đưa token vào blacklist.
+   */
+  @Post('logout')
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Logout and blacklist token' })
+  @ApiResponse({ status: 200, description: 'Logout successful' })
+  async logout(@Req() req: Request & { user: any }) {
+    const authHeader = req.headers.authorization;
+    const token = authHeader?.split(' ')[1] as string;
+    return this.authService.logout(token, req.user.exp);
+  }
+
+  /**
    * Đăng nhập thông qua Google/Apple dành cho Phụ huynh.
    * Nếu là lần đầu đăng nhập, hệ thống sẽ tự động tạo tài khoản và gia đình mới (Onboarding).
    */
   @Post('parent/social-login')
+  @HttpCode(200)
   @ApiOperation({ summary: 'Parent Social Login (Google/Apple)' })
   @ApiResponse({
     status: 200,
@@ -94,90 +111,71 @@ export class AuthController {
   }
 
   /**
-   * Tạo mã mời (Invite Code) để thêm một Trẻ em (Kid) vào gia đình.
-   * Mã này có hiệu lực trong 24 giờ. Trẻ em sẽ dùng mã này để đăng nhập.
+   * Tạo mã mời (Invite Code) cho một thành viên trong gia đình (Kid hoặc Parent).
+   * Mã này có hiệu lực trong 24 giờ.
    */
   @Post('invite-code')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Create invite code for a kid' })
+  @ApiOperation({ summary: 'Create invite code for a user (Kid or Parent)' })
   @ApiResponse({
     status: 201,
     type: InviteCodeResponseDto,
     description: 'Invite code created successfully',
   })
+  @ApiResponse({ status: 400, description: 'Target user must belong to your family' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 404, description: 'Family not found' })
+  @ApiResponse({ status: 404, description: 'User not found' })
   async createInviteCode(
     @CurrentUser() user: any,
     @Body() dto: CreateInviteCodeDto,
   ) {
-    return this.authService.createInviteCodeForKid(
+    return this.authService.createInviteCode(
       user.id,
       user.familyId,
-      dto.childName,
+      dto.userId,
     );
   }
 
   /**
-   * Tạo mã mời (Invite Code) để thêm một Phụ huynh khác (Parent) vào gia đình.
-   * Mã này có hiệu lực trong 24 giờ.
+   * API Đăng nhập bằng mã mời (Join Family) dành cho cả Trẻ em (Kid) và Phụ huynh (Parent).
+   * Không cần tài khoản/mật khẩu, chỉ cần nhập mã mời 6 chữ số hợp lệ.
    */
-  @Post('parent/invite-code')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'Create invite code for another parent' })
-  @ApiResponse({
-    status: 201,
-    type: InviteCodeResponseDto,
-    description: 'Invite code created successfully',
-  })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
-  async createParentInviteCode(@CurrentUser() user: any) {
-    return this.authService.createInviteCodeForParent(user.id, user.familyId);
-  }
-
-  /**
-   * API dành cho Phụ huynh muốn tham gia vào một gia đình đã có sẵn bằng mã mời.
-   * Yêu cầu phụ huynh này đã đăng nhập và có token hợp lệ.
-   */
-  @Post('parent/join')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'Parent joins existing family using invite code' })
-  @ApiResponse({
-    status: 201,
-    type: ParentJoinResponseDto,
-    description: 'Successfully joined family',
-  })
-  @ApiResponse({
-    status: 400,
-    description: 'Already in a family or Invalid invite code',
-  })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 404, description: 'Parent not found' })
-  async parentJoin(@CurrentUser() user: any, @Body() dto: ParentJoinDto) {
-    return this.authService.parentJoin(user.id, dto);
-  }
-
-  /**
-   * API Đăng nhập dành riêng cho Trẻ em (Kid).
-   * Trẻ em không cần tài khoản/mật khẩu, chỉ cần nhập mã mời 6 chữ số hợp lệ.
-   */
-  @Post('kid/join')
-  @ApiOperation({ summary: 'Kid login using 6-digit invite code' })
+  @Post('join')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Join family using 6-digit invite code' })
   @ApiResponse({
     status: 200,
     type: LoginResponseDto,
-    description: 'Kid login successful',
+    description: 'Login successful',
   })
   @ApiResponse({ status: 400, description: 'Invalid or expired invite code' })
   @ApiResponse({
     status: 404,
-    description: 'No kid profile found in this family',
+    description: 'No profile found for this invite code',
   })
-  async kidJoin(@Body() dto: KidJoinDto) {
-    return this.authService.kidJoin(dto);
+  async joinFamily(@Body() dto: JoinFamilyDto) {
+    return this.authService.joinFamily(dto);
+  }
+
+  /**
+   * API Liên kết tài khoản mạng xã hội (Google/Apple) vào Profile hiện tại.
+   * Dành cho Parent hoặc Kid (>= 15 tuổi) đã join vào Family bằng mã mời.
+   */
+  @Post('link-social')
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Link social account (Google/Apple) to profile' })
+  @ApiResponse({
+    status: 200,
+    type: SuccessResponseDto,
+    description: 'Account linked successfully',
+  })
+  @ApiResponse({ status: 400, description: 'Underage or email already in use' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async linkSocial(@CurrentUser() user: any, @Body() dto: LinkSocialDto) {
+    return this.authService.linkSocial(user.id, dto);
   }
 
   /**
@@ -185,11 +183,12 @@ export class AuthController {
    * Mã PIN dùng để bảo mật các tác vụ quan trọng (như duyệt việc nhà, cấu hình gia đình).
    */
   @Post('parent/pin')
+  @HttpCode(200)
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Set Parent PIN' })
   @ApiResponse({
-    status: 201,
+    status: 200,
     type: SuccessResponseDto,
     description: 'PIN set successfully',
   })
@@ -202,11 +201,12 @@ export class AuthController {
    * Xác thực mã PIN trước khi Phụ huynh thực hiện thao tác quan trọng.
    */
   @Post('parent/verify-pin')
+  @HttpCode(200)
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Verify Parent PIN' })
   @ApiResponse({
-    status: 201,
+    status: 200,
     type: SuccessResponseDto,
     description: 'PIN verified successfully',
   })
@@ -244,12 +244,19 @@ export class AuthController {
   ) {
     const profile = await this.authService.getMe(user.id);
 
-    // Sliding session: Renew token only if close to expiration
+    // Sliding session: Cơ chế gia hạn phiên đăng nhập tự động
+    // Mỗi khi User mở App và gọi API /getMe, hệ thống sẽ kiểm tra Token hiện tại.
+    // Nếu thời gian sống (TTL) của Token chỉ còn dưới 1 ngày:
+    // 1. Hệ thống sẽ sinh một cặp khóa RSA hoàn toàn mới.
+    // 2. Ký ra Token mới và lưu Public Key mới đè lên Public Key cũ trong Redis.
+    // 3. Token mới được đính kèm vào Header `x-token` trả về cho Frontend.
+    // 4. Các thiết bị cũ dùng Token cũ sẽ ngay lập tức bị Log Out (do Public Key cũ đã bị xóa).
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith('Bearer ')) {
       const oldToken = authHeader.substring(7);
-      const newToken = this.authService.renewTokenIfNeeded(oldToken, profile);
+      const newToken = await this.authService.renewTokenIfNeeded(oldToken, profile);
       if (newToken) {
+        // Đính kèm Token mới vào Response Header để Interceptor của Frontend tự động hứng và lưu lại
         res.setHeader('x-token', newToken);
       }
     }
@@ -262,6 +269,7 @@ export class AuthController {
    * Dùng như phương án đăng nhập dự phòng ngoài Social Login.
    */
   @Post('otp/send')
+  @HttpCode(200)
   @ApiOperation({ summary: 'Send OTP to email' })
   @ApiResponse({ status: 200, description: 'OTP sent successfully' })
   @ApiResponse({ status: 400, description: 'Failed to queue OTP email' })
@@ -275,6 +283,7 @@ export class AuthController {
    * Trả về bộ Token nếu xác thực thành công.
    */
   @Post('otp/verify')
+  @HttpCode(200)
   @ApiOperation({ summary: 'Verify OTP and get JWT tokens' })
   @ApiResponse({
     status: 200,

@@ -4,7 +4,7 @@
 
 ## 1. Khi Nào Cần Viết Tài Liệu Concept?
 
-AI **BẮT BUỘC** phải tự động nhận diện và đề xuất viết tài liệu Concept (vào thư mục `docs/concepts/`) khi gặp một trong các trường hợp sau:
+AI **BẮT BUỘC** phải tự động nhận diện và đề xuất viết tài liệu Concept (vào thư mục `docs/01-Co_So_Ly_Thuyet/`) khi gặp một trong các trường hợp sau:
 
 - Khi tích hợp một **Công nghệ / Thư viện / Dịch vụ bên thứ ba mới** vào dự án (Ví dụ: Redis, BullMQ, Firebase, Resend, Socket.IO).
 - Khi áp dụng một **Kiến trúc Hệ thống hoặc Design Pattern mới** (Ví dụ: Microservices, gRPC, CQRS, Event-Driven, Dependency Injection).
@@ -12,7 +12,7 @@ AI **BẮT BUỘC** phải tự động nhận diện và đề xuất viết t�
 
 ## 2. Vị trí Lưu trữ và Naming Convention
 
-- Tất cả tài liệu giải thích công nghệ phải được lưu tại thư mục: `docs/concepts/`
+- Tất cả tài liệu giải thích công nghệ phải được lưu tại thư mục: `docs/01-Co_So_Ly_Thuyet/`
 - Tên file phải được **đánh số thứ tự tăng dần** để dễ đọc và phân loại theo tiến độ dự án.
   - Ví dụ: `1-firebase-fcm-concept.md`, `2-bullmq-concept.md`, `3-grpc-microservices-concept.md`...
 - Định dạng bắt buộc là `.md` (Markdown).

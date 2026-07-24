@@ -1,16 +1,19 @@
 # TIÊU CHUẨN VẼ SƠ ĐỒ PLANTUML (PLANTUML DIAGRAM STANDARDS)
 
-Nhằm phục vụ xuất ảnh dán vào tài liệu Khóa luận (Word), các sơ đồ PlantUML lưu trong thư mục `docs/diagrams/` phải được AI sinh ra theo tiêu chuẩn học thuật cao nhất. 
+Nhằm phục vụ xuất ảnh dán vào tài liệu Khóa luận (Word), các sơ đồ PlantUML lưu trong thư mục `docs/03-Thiet_Ke_Tinh_Nang/` phải được AI sinh ra theo tiêu chuẩn học thuật cao nhất.
 
 ## 1. Sequence Diagram (Sơ đồ Tuần tự) - Mô hình ECB
+
 Được phép và **BẮT BUỘC** dùng chuẩn gốc của PlantUML cho mô hình Entity-Control-Boundary.
+
 - Dùng `actor` cho người dùng.
 - Dùng `boundary` cho Gateway, Controller, API (Giao diện biên).
 - Dùng `control` cho Service, Worker, Job Logic (Xử lý cốt lõi).
 - Dùng `entity` cho Models, Objects.
 - Dùng `database` cho PostgreSQL, MongoDB, Redis.
 
-*Ví dụ chuẩn:*
+_Ví dụ chuẩn:_
+
 ```plantuml
 @startuml auth_sequence
 actor "Client" as user
@@ -25,12 +28,15 @@ svc -> db: query user
 ```
 
 ## 2. Activity Diagram (Sơ đồ Hoạt động)
+
 Bắt buộc dùng cú pháp Activity Diagram Beta (Mũi tên mới) của PlantUML.
+
 - Điểm bắt đầu là `start`, điểm kết thúc là `stop` hoặc `end`.
 - Rẽ nhánh bằng `if (...) then (...)` và `else (...)`.
 - Có thể kết hợp `swimlane` (phân làn) để chia rõ trách nhiệm của Client và Server.
 
-*Ví dụ chuẩn:*
+_Ví dụ chuẩn:_
+
 ```plantuml
 @startuml login_activity
 |Client|
@@ -48,7 +54,9 @@ stop
 ```
 
 ## 3. Class Diagram (Sơ đồ Lớp)
+
 Bắt buộc thể hiện CỰC KỲ CHI TIẾT và CHUYÊN SÂU. Chỉ đưa vào sơ đồ các Class/Model liên quan trực tiếp đến tính năng đang phân tích (không vẽ tràn lan cả Database).
+
 - Phải có các marker `+` (public), `-` (private), `#` (protected).
 - Bắt buộc khai báo đầy đủ các trường thuộc tính (Attributes) kèm kiểu dữ liệu chuẩn (`String`, `Integer`, `DateTime`), và các phương thức (Methods).
 - Bắt buộc thể hiện bản chất các mối quan hệ (Relationships) kèm Cardinality (1-1, 1-n, n-n):
@@ -57,7 +65,8 @@ Bắt buộc thể hiện CỰC KỲ CHI TIẾT và CHUYÊN SÂU. Chỉ đưa v�
   - Tập hợp (Aggregation - Không phụ thuộc vòng đời): `o--`
   - Liên kết (Association): `-->`
 
-*Ví dụ chuẩn:*
+_Ví dụ chuẩn:_
+
 ```plantuml
 @startuml chore_class_diagram
 class User {
@@ -80,13 +89,16 @@ Family "1" o-- "1..n" User : contains (Aggregation)
 ```
 
 ## 4. Database Diagram (Sơ đồ ERD)
+
 Bắt buộc sử dụng cú pháp Entity Relationship để vẽ sơ đồ CSDL. Sơ đồ phải thể hiện được tính Đa Cơ sở dữ liệu (Polyglot Persistence) nếu có.
+
 - Khóa chính BẮT BUỘC phải đánh dấu là `PK` (hoặc bôi đỏ/in đậm).
 - Khóa ngoại BẮT BUỘC phải đánh dấu là `FK` (hoặc gạch chân).
 - Phải ghi rõ kiểu dữ liệu (Data Type) như `UUID`, `VARCHAR`, `TIMESTAMP`.
 - Quan hệ chuẩn: `||--o{` (1-n), `||--||` (1-1), `}o--o{` (n-n).
 
-*Ví dụ chuẩn:*
+_Ví dụ chuẩn:_
+
 ```plantuml
 @startuml
 !define TABLE(name,desc) class name as "desc" << (T,#FFAAAA) >>
@@ -107,5 +119,6 @@ Family ||--o{ User : "1 : N"
 ```
 
 ## 5. Khả năng áp dụng (Enforcement)
+
 - Mọi sơ đồ PlantUML phải bắt đầu bằng `@startuml` và kết thúc bằng `@enduml`.
-- AI phải tự động sinh file `.puml` vào thư mục `docs/diagrams/UC_<Tên_Usecase>/` tương ứng mỗi khi hoàn thành code tính năng. Tên thư mục BẮT BUỘC phải đặt theo tiền tố `UC_` (ví dụ: `UC_BuyReward`, `UC_FamilyChat`), tuyệt đối không được dùng các tên feature chung chung.
+- AI phải tự động sinh file `.puml` vào thư mục `docs/03-Thiet_Ke_Tinh_Nang/UC_<Tên_Usecase>/` tương ứng mỗi khi hoàn thành code tính năng. Tên thư mục BẮT BUỘC phải đặt theo tiền tố `UC_` (ví dụ: `UC_BuyReward`, `UC_FamilyChat`), tuyệt đối không được dùng các tên feature chung chung.

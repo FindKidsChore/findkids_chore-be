@@ -9,7 +9,7 @@
 
 ## 2. Vị trí Lưu trữ và Naming Convention
 
-- AI sẽ lưu (hoặc cập nhật) file báo cáo tại đúng thư mục: `docs/presentations/`
+- AI sẽ lưu (hoặc cập nhật) file báo cáo tại đúng thư mục: `docs/04-Bao_Cao_Chuyen_Sau/`
 - Tên file bắt buộc phải trùng với tên của Module đang thực hiện. Ví dụ: `auth.md`, `chore.md`, `ledger.md`.
 - Nếu file đã tồn tại trong thư mục, AI BẮT BUỘC phải **cập nhật/gộp (merge)** nội dung mới vào file cũ, không được ghi đè làm mất lịch sử hoặc tạo ra các file trùng lặp (như `auth_presentation.md`).
 

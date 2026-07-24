@@ -5,8 +5,8 @@ import {
   LoginSchema,
   SocialLoginSchema,
   CreateInviteCodeSchema,
-  ParentJoinSchema,
-  KidJoinSchema,
+  JoinFamilySchema,
+  LinkSocialSchema,
   ParentPinSchema,
   SendOtpSchema,
   VerifyOtpSchema,
@@ -16,8 +16,8 @@ export class RegisterDto extends createZodDto(RegisterSchema) {}
 export class LoginDto extends createZodDto(LoginSchema) {}
 export class SocialLoginDto extends createZodDto(SocialLoginSchema) {}
 export class CreateInviteCodeDto extends createZodDto(CreateInviteCodeSchema) {}
-export class ParentJoinDto extends createZodDto(ParentJoinSchema) {}
-export class KidJoinDto extends createZodDto(KidJoinSchema) {}
+export class JoinFamilyDto extends createZodDto(JoinFamilySchema) {}
+export class LinkSocialDto extends createZodDto(LinkSocialSchema) {}
 export class ParentPinDto extends createZodDto(ParentPinSchema) {}
 export class SendOtpDto extends createZodDto(SendOtpSchema) {}
 export class VerifyOtpDto extends createZodDto(VerifyOtpSchema) {}
@@ -71,14 +71,7 @@ export class InviteCodeResponseDto {
   @ApiProperty({ example: '2026-10-01T00:00:00.000Z' })
   expiresAt: Date;
 
-  @ApiPropertyOptional({ example: 'kid-uuid' })
-  childId?: string;
+  @ApiProperty({ example: 'user-uuid' })
+  userId: string;
 }
 
-export class ParentJoinResponseDto {
-  @ApiProperty({ example: true })
-  success: boolean;
-
-  @ApiProperty({ example: 'family-uuid' })
-  familyId: string;
-}

@@ -4,7 +4,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { PrismaService } from '../../shared/prisma/prisma.service';
-import { UpdateKidProfileDto, UpdateFamilyDto } from './dto/family.dto';
+import { UpdateKidProfileDto, UpdateFamilyDto, CreateFamilyMemberDto } from './dto/family.dto';
 import { Role, Prisma } from '@prisma/client';
 
 @Injectable()
@@ -36,6 +36,40 @@ export class FamilyService {
 
     if (!family) throw new NotFoundException('NOT_FOUND_FAMILY');
     return family;
+  }
+
+  /**
+   * Phụ huynh tạo mới một thành viên (Profile) trong gia đình.
+   * Dùng để khởi tạo trước tài khoản (Kid/Parent) trước khi cấp mã mời.
+   */
+  async addFamilyMember(
+    parentId: string,
+    familyId: string,
+    dto: CreateFamilyMemberDto,
+  ) {
+    const parent = await this.prisma.user.findFirst({
+      where: { id: parentId, familyId, role: Role.PARENT },
+    });
+    if (!parent)
+      throw new UnauthorizedException('UNAUTHORIZED_ONLY_PARENTS_CAN_CREATE_MEMBER');
+
+    const newMember = await this.prisma.user.create({
+      data: {
+        name: dto.name,
+        role: dto.role as Role,
+        birthday: new Date(dto.birthday),
+        familyId,
+      },
+      select: {
+        id: true,
+        name: true,
+        role: true,
+        avatarUrl: true,
+        starBalance: true,
+      }
+    });
+
+    return newMember;
   }
 
   /**

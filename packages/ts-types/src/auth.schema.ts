@@ -5,6 +5,7 @@ export const RegisterSchema = z.object({
   password: z.string().min(6),
   firstName: z.string().min(1),
   lastName: z.string().min(1),
+  birthday: z.string().datetime(),
 });
 
 export const LoginSchema = z.object({
@@ -16,19 +17,21 @@ export const SocialLoginSchema = z.object({
   provider: z.enum(['GOOGLE', 'APPLE']),
   token: z.string().min(1, 'Token is required'),
   deviceToken: z.string().optional(),
+  birthday: z.string().datetime().optional(), // For new users on social login
 });
 
 export const CreateInviteCodeSchema = z.object({
-  childName: z.string().min(2, 'Child name must be at least 2 characters'),
+  userId: z.string().uuid('Invalid user ID'),
 });
 
-export const ParentJoinSchema = z.object({
-  inviteCode: z.string().length(6, 'Invite code must be exactly 6 characters'),
-});
-
-export const KidJoinSchema = z.object({
+export const JoinFamilySchema = z.object({
   inviteCode: z.string().length(6, 'Invite code must be exactly 6 characters'),
   deviceToken: z.string().optional(),
+});
+
+export const LinkSocialSchema = z.object({
+  provider: z.enum(['GOOGLE', 'APPLE']),
+  token: z.string().min(1, 'Token is required'),
 });
 
 export const ParentPinSchema = z.object({
@@ -51,8 +54,8 @@ export type RegisterDtoType = z.infer<typeof RegisterSchema>;
 export type LoginDtoType = z.infer<typeof LoginSchema>;
 export type SocialLoginDtoType = z.infer<typeof SocialLoginSchema>;
 export type CreateInviteCodeDtoType = z.infer<typeof CreateInviteCodeSchema>;
-export type ParentJoinDtoType = z.infer<typeof ParentJoinSchema>;
-export type KidJoinDtoType = z.infer<typeof KidJoinSchema>;
+export type JoinFamilyDtoType = z.infer<typeof JoinFamilySchema>;
+export type LinkSocialDtoType = z.infer<typeof LinkSocialSchema>;
 export type ParentPinDtoType = z.infer<typeof ParentPinSchema>;
 export type SendOtpDtoType = z.infer<typeof SendOtpSchema>;
 export type VerifyOtpDtoType = z.infer<typeof VerifyOtpSchema>;

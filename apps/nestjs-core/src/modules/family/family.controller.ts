@@ -8,6 +8,7 @@ import {
   Body,
   Param,
   UseGuards,
+  HttpCode,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -16,7 +17,7 @@ import {
   ApiResponse,
 } from '@nestjs/swagger';
 import { FamilyService } from './family.service';
-import { UpdateKidProfileDto, UpdateFamilyDto, FamilyDetailsResponseDto, SuccessResponseDto } from './dto/family.dto';
+import { UpdateKidProfileDto, UpdateFamilyDto, FamilyDetailsResponseDto, SuccessResponseDto, CreateFamilyMemberDto, FamilyMemberDto } from './dto/family.dto';
 import { JwtAuthGuard } from '../auth/strategies/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
@@ -42,6 +43,23 @@ export class FamilyController {
   async getFamilyDetails(@CurrentUser() user: any) {
     return this.familyService.getFamilyDetails(user.familyId);
   }
+
+  /**
+   * Tạo một thành viên mới (Profile) trong gia đình (có thể là KID hoặc PARENT).
+   * Chỉ dành cho Phụ huynh (Parent).
+   */
+  @Post('members')
+  @ApiOperation({ summary: 'Create a new family member profile' })
+  @ApiResponse({ status: 201, type: FamilyMemberDto, description: 'Member created successfully' })
+  @ApiResponse({ status: 400, description: 'Bad Request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async createFamilyMember(
+    @CurrentUser() user: any,
+    @Body() dto: CreateFamilyMemberDto,
+  ) {
+    return this.familyService.addFamilyMember(user.id, user.familyId, dto);
+  }
+
   /**
    * Cập nhật hồ sơ của Trẻ (Tên, Ảnh đại diện...).
    * Chỉ dành cho Phụ huynh (Parent).
@@ -111,6 +129,7 @@ export class FamilyController {
    * @param user Thông tin Phụ huynh
    */
   @Post('leave')
+  @HttpCode(200)
   @ApiOperation({
     summary: 'Leave the family and transfer chores (Parent only)',
   })
