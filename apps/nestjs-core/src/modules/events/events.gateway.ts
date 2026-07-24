@@ -19,6 +19,7 @@ import {
   ChatMessage,
   ChatMessageDocument,
 } from './schemas/chat-message.schema';
+import { RedisService } from '../../shared/redis/redis.service';
 
 /**
  * Gateway quản lý kết nối WebSocket cho toàn bộ hệ thống FINDKIDS CHORE.
@@ -42,6 +43,7 @@ export class EventsGateway
     private readonly jwtService: JwtService,
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
+    private readonly redisService: RedisService,
     @InjectModel(ChatMessage.name)
     private readonly chatMessageModel: Model<ChatMessageDocument>,
   ) {}
@@ -60,7 +62,7 @@ export class EventsGateway
    *
    * @param client Socket client vừa kết nối
    */
-  handleConnection(client: Socket) {
+  async handleConnection(client: Socket) {
     try {
       // 1. Trích xuất Token (Hỗ trợ cả Auth Handshake của socket.io và Header chuẩn)
       const token =
@@ -71,11 +73,22 @@ export class EventsGateway
         throw new UnauthorizedException('UNAUTHORIZED_TOKEN_MISSING');
       }
 
-      // 2. Xác thực JWT Token (Xác nhận danh tính người dùng)
-      // Lưu ý: Cần đồng bộ secret key này với AuthModule.
-      // Dùng biến môi trường JWT_SECRET để đảm bảo bảo mật trên Production.
+      // 2. Bóc tách token để lấy userId
+      const decoded = this.jwtService.decode(token) as any;
+      if (!decoded || !decoded.sub) {
+        throw new UnauthorizedException('INVALID_TOKEN_PAYLOAD');
+      }
+
+      // 3. Lấy Public Key của phiên làm việc từ Redis
+      const publicKey = await this.redisService.get(`jwt:public_key:${decoded.sub}`);
+      if (!publicKey) {
+        throw new UnauthorizedException('SESSION_EXPIRED_OR_KEY_NOT_FOUND');
+      }
+
+      // 4. Xác thực JWT Token bằng Public Key RSA 256
       const payload = this.jwtService.verify(token, {
-        secret: this.configService.get<string>('JWT_SECRET'),
+        secret: publicKey,
+        algorithms: ['RS256'],
       });
 
       // 3. Gắn user vào client socket để truy xuất sau này

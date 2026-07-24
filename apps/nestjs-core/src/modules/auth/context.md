@@ -19,6 +19,7 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
 
 ## 📝 Tình trạng (TODOs)
 
+- **SẮP TỚI**: Phát triển API "Đăng xuất khỏi mọi thiết bị" (Revoke All Sessions / Manual Kill-switch). Bằng cách xóa trực tiếp khóa `jwt:public_key:{userId}` trên Redis, toàn bộ token trên mọi thiết bị sẽ lập tức mất hiệu lực. Tính năng này sẽ được tích hợp vào màn hình Cài đặt của Phụ huynh.
 - **ĐÃ XONG**: Unit Tests cho luồng tạo và xác minh mã OTP (Đã có trong `auth.service.spec.ts`).
 - **ĐÃ XONG**: Tối ưu hóa lại cấu hình `tsconfig.json` và Jest để khắc phục triệt để lỗi đường dẫn `baseUrl` bị deprecate (Đã giải quyết ở cấp độ project).
 
@@ -130,7 +131,17 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
   - Điều này giải quyết bài toán **Single Device Session**: Khi một người dùng đăng nhập trên thiết bị mới, Public Key trong Redis bị ghi đè, khiến cho Token trên thiết bị cũ lập tức mất hiệu lực (văng app).
 - **Thay đổi API (Frontend cần đặc biệt chú ý)**:
   - Các API đăng nhập (`/api/v1/auth/login`, `/api/v1/auth/kid/join`, `/api/v1/auth/google`) **KHÔNG CÒN** trả về trường `refreshToken` nữa. Frontend chỉ cần lưu duy nhất `accessToken`.
-  - **Sliding Session**: Khi gọi API lấy thông tin Profile (`GET /api/v1/auth/me`), nếu Backend phát hiện Token hiện tại sắp hết hạn (còn dưới 24h sống), Backend sẽ tự động sinh ra Token mới và gắn vào **Response Header** mang tên `x-token`.
+  - **Sliding Session (Cơ chế giống Facebook)**:
+    - Vòng đời Token đã được cấu hình lên đến **30 ngày** (cực kỳ thoải mái cho người dùng Mobile).
+    - Ngưỡng gia hạn (Threshold) được đặt là **20 ngày**. Nghĩa là: Khi gọi API lấy thông tin Profile (`GET /api/v1/auth/me`), nếu Backend phát hiện Token hiện tại chỉ còn sống dưới 20 ngày, Backend sẽ tự động sinh ra Token 30 ngày mới và gắn vào **Response Header** mang tên `x-token`.
   - **Nhiệm vụ của Frontend (Axios Interceptor)**: Cần lắng nghe mọi Request gửi đi, nếu thấy Response trả về có chứa Header `x-token` thì phải tự động bóc lấy chuỗi Token mới này và lưu đè (Overwrite) lên Token cũ trong LocalStorage/Zustand. Từ đó về sau dùng Token mới để gọi API.
-- **Dọn dẹp Database**:
+
+## 14. Dọn dẹp Technical Debt & Đồng bộ Websocket
+
+- **Loại bỏ hoàn toàn biến `JWT_SECRET`**:
+  - Do toàn bộ hệ thống đã chuyển sang dùng khóa động (Dynamic RSA Keys), biến `JWT_SECRET` trong file `.env` đã chính thức bị **khai tử**. Đã xóa các cấu hình thừa thãi trong `auth.module.ts`.
+- **Cập nhật Xác thực Socket.IO (`EventsGateway`)**:
+  - Fix bug Websocket không thể kết nối do vẫn dùng cơ chế cũ (đọc `JWT_SECRET`).
+  - Cập nhật hàm `handleConnection`: Decode JWT lấy `userId`, sau đó gọi `RedisService` lấy Public Key động của phiên làm việc đó để `verify` chuẩn xác. Đảm bảo bảo mật tối đa cho tính năng Real-time.
+- **Dọn dẹp Database**: 
   - Đã loại bỏ hoàn toàn trường `familyId` ra khỏi model `InviteCode` (schema.prisma) do phát hiện dư thừa logic (Redundant), giúp tối ưu CSDL và bỏ đi các Index không cần thiết. Trạng thái `familyId` có thể `null` đã được lập tài liệu rõ ràng để chuẩn bị cho luồng Solo Mode trong tương lai.

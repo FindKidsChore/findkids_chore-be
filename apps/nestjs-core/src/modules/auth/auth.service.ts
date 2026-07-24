@@ -192,14 +192,14 @@ export class AuthService {
     
     // 2. Ký JWT bằng Thuật toán RS256 và Private Key vừa sinh
     const token = this.jwtService.sign(payload, { 
-      expiresIn: '7d',
+      expiresIn: '30d',
       algorithm: 'RS256',
       secret: privateKey, // Override global secret của JwtModule để ép nó dùng privateKey
     });
 
-    // 3. Lưu Public Key vào Redis với TTL 7 ngày (604800 giây)
+    // 3. Lưu Public Key vào Redis với TTL 30 ngày (2592000 giây)
     // Nếu thiết bị này đăng nhập, Public Key của thiết bị cũ sẽ bị đè mất => Thiết bị cũ văng (Single Device Session)
-    await this.redisService.setEx(`jwt:public_key:${user.id}`, 604800, publicKey);
+    await this.redisService.setEx(`jwt:public_key:${user.id}`, 2592000, publicKey);
 
     return {
       accessToken: token,
@@ -220,9 +220,9 @@ export class AuthService {
       if (decoded && decoded.exp) {
         const nowInSeconds = Math.floor(Date.now() / 1000);
         const timeRemaining = decoded.exp - nowInSeconds;
-        const THRESHOLD = 86400; // 1 ngày (quy ra giây)
+        const THRESHOLD = 1728000; // 20 ngày (20 * 24 * 60 * 60)
 
-        // Nếu Token còn sống ít hơn 1 ngày => Kích hoạt gia hạn Token mới
+        // Nếu Token còn sống ít hơn 20 ngày => Kích hoạt gia hạn Token mới
         if (timeRemaining < THRESHOLD) {
           // Sinh lại cặp khóa RSA mới tinh
           const { privateKey, publicKey } = await this.generateDynamicRsaKeyPair();
@@ -230,13 +230,13 @@ export class AuthService {
           
           // Ký Token mới
           const token = this.jwtService.sign(payload, { 
-            expiresIn: '7d', // Kéo dài lại thành 7 ngày
+            expiresIn: '30d', // Kéo dài lại thành 30 ngày
             algorithm: 'RS256',
             secret: privateKey,
           });
 
           // Lưu đè Public Key mới vào Redis (Vô hiệu hóa Token cũ ngay lập tức)
-          await this.redisService.setEx(`jwt:public_key:${profile.id}`, 604800, publicKey);
+          await this.redisService.setEx(`jwt:public_key:${profile.id}`, 2592000, publicKey);
           
           return token;
         }
