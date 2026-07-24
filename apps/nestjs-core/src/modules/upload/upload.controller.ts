@@ -17,7 +17,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { PresignedUrlsDto, PresignedUrlsResponseDto } from './dto/upload.dto';
 
 @ApiTags('Upload')
-@Controller('upload')
+@Controller('api/v1/upload')
 export class UploadController {
   constructor(private readonly uploadService: UploadService) {}
 
