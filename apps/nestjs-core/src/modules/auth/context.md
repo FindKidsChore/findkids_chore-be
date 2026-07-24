@@ -143,5 +143,7 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
 - **Cập nhật Xác thực Socket.IO (`EventsGateway`)**:
   - Fix bug Websocket không thể kết nối do vẫn dùng cơ chế cũ (đọc `JWT_SECRET`).
   - Cập nhật hàm `handleConnection`: Decode JWT lấy `userId`, sau đó gọi `RedisService` lấy Public Key động của phiên làm việc đó để `verify` chuẩn xác. Đảm bảo bảo mật tối đa cho tính năng Real-time.
-- **Dọn dẹp Database**: 
   - Đã loại bỏ hoàn toàn trường `familyId` ra khỏi model `InviteCode` (schema.prisma) do phát hiện dư thừa logic (Redundant), giúp tối ưu CSDL và bỏ đi các Index không cần thiết. Trạng thái `familyId` có thể `null` đã được lập tài liệu rõ ràng để chuẩn bị cho luồng Solo Mode trong tương lai.
+- **Ngày sinh (Birthday) chuyển sang Tùy chọn (Optional)**:
+  - Cập nhật file `schema.prisma`: Đổi `birthday` thành `DateTime?` để luồng Đăng ký của Phụ huynh mượt mà hơn (không bắt buộc nhập ngày sinh ngay từ đầu, mà sẽ cập nhật sau khi tạo Profile cho bé).
+  - Bổ sung Guard kiểm tra an toàn trong API `POST /api/v1/auth/link-social`: Nếu tài khoản thuộc về KID (bé) mà chưa có ngày sinh (`birthday === null`), Backend sẽ văng lỗi 400 Bad Request chặn không cho liên kết Google/Apple để đảm bảo kiểm duyệt độ tuổi (<15 tuổi).

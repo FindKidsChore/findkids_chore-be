@@ -38,7 +38,7 @@ model User {
 
   role         Role // Vai trò (PARENT hoặc KID)
   name         String // Tên hiển thị
-  birthday     DateTime // Ngày sinh
+  birthday     DateTime? // Ngày sinh
   email        String?   @unique // Email (Dành cho Phụ huynh đăng nhập)
   password     String? // Mật khẩu (Nếu dùng đăng nhập truyền thống)
   avatarUrl    String? // Đường dẫn ảnh đại diện

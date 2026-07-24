@@ -439,6 +439,9 @@ export class AuthService {
     // Check độ tuổi nếu là KID
     if (user.role === Role.KID) {
       const today = new Date();
+      if (!user.birthday) {
+        throw new BadRequestException('Birthday is missing. Cannot verify age for social link.');
+      }
       const birthDate = new Date(user.birthday);
       let age = today.getFullYear() - birthDate.getFullYear();
       const m = today.getMonth() - birthDate.getMonth();
