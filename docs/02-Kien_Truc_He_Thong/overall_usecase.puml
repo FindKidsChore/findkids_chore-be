@@ -18,6 +18,7 @@ rectangle "Hệ thống FINDKIDS CHORE" {
 
     package "2. Quản lý Việc nhà (Chore Management)" {
         usecase "Tạo việc nhà (Base Chore)" as UC_CreateChore
+        usecase "Chỉnh sửa việc nhà (Chore Update)" as UC_ChoreUpdate
         usecase "Cấu hình lặp lại (Cron Schedule)" as UC_Schedule
         usecase "Sinh nhiệm vụ tự động (Assigned Chore)" as UC_AutoAssign
         usecase "Xem danh sách việc nhà" as UC_ViewChore
@@ -49,6 +50,7 @@ parent --> UC_Login
 parent --> UC_Family
 parent --> UC_Invite
 parent --> UC_CreateChore
+parent --> UC_ChoreUpdate
 parent --> UC_Schedule
 parent --> UC_ApproveChore
 parent --> UC_CreateReward

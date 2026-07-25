@@ -1,0 +1,45 @@
+@startuml Sequence Diagram - UC_ChoreUpdate
+autonumber
+actor "Parent (Phụ huynh)" as Parent
+participant "Mobile App / Web UI" as Client
+participant "ChoreController" as Controller
+participant "ChoreService" as Service
+participant "PrismaService" as Prisma
+database "PostgreSQL DB" as DB
+
+Parent -> Client: Chọn nhiệm vụ & Nhấn "Sửa"
+Client -> Client: Preload dữ liệu vào EditTaskModal
+Parent -> Client: Thay đổi các trường & Nhấn "Xong"
+Client -> Controller: PATCH /api/v1/chores/:id (UpdateChoreDto)
+activate Controller
+
+Controller -> Service: updateChore(parentId, familyId, choreId, dto)
+activate Service
+
+Service -> Prisma: user.findFirst({ id: parentId, role: PARENT })
+activate Prisma
+Prisma -> DB: Query Parent User
+DB --> Prisma: Return Parent User
+deactivate Prisma
+
+Service -> Prisma: assignedChore.findFirst({ id: choreId, familyId })
+activate Prisma
+Prisma -> DB: Query AssignedChore
+DB --> Prisma: Return AssignedChore Record
+deactivate Prisma
+
+Service -> Prisma: assignedChore.update({ where: { id: choreId }, data: updateData })
+activate Prisma
+Prisma -> DB: UPDATE assigned_chores SET ...
+DB --> Prisma: Return Updated Record
+deactivate Prisma
+
+Service --> Controller: Return Updated ChoreDto
+deactivate Service
+
+Controller --> Client: HTTP 200 OK (ChoreDto)
+deactivate Controller
+
+Client -> Client: Refresh Task List UI
+Client --> Parent: Hiển thị thông báo cập nhật thành công
+@enduml
