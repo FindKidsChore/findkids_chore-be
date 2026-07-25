@@ -185,4 +185,16 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
   - Cập nhật DTO `CreateChoreDto` tại NestJS `ChoreModule` (`apps/nestjs-core`).
   - Đã chạy `npx prisma db push` đồng bộ trực tiếp vào cơ sở dữ liệu PostgreSQL.
 
+## 18. API Chỉnh sửa Nhiệm vụ (`PATCH /api/v1/chores/:id`) & Tài liệu Sơ đồ Usecase (`docs/`)
+
+- **API Chỉnh Sửa Nhiệm Vụ (`PATCH /api/v1/chores/:id`)**:
+  - Endpoint: `PATCH /api/v1/chores/:id` (Yêu cầu JWT Token của Phụ huynh).
+  - DTO Request (`UpdateChoreDto`): Cho phép cập nhật linh hoạt (partial update) các trường: `title`, `description`, `kidId`, `starsReward`, `dueDate`, `timeOfDay`, `alarmTime`, `requireProof`, `aiReview`, `imageUrl`, `repeatSchedule`.
+  - Service: `ChoreService.updateChore()` ([chore.service.ts: L430-L475](../../../../apps/nestjs-core/src/modules/chore/chore.service.ts#L430-L475)).
+  - Xử lý Null Safety: Sử dụng `Prisma.DbNull` khi `repeatSchedule` bị rỗng.
+- **Hoàn thiện Bộ Sơ đồ & Tài liệu Usecase trong `docs/`**:
+  - Tạo bộ tài liệu sơ đồ chuẩn cho Usecase Chỉnh sửa nhiệm vụ tại `docs/03-Thiet_Ke_Tinh_Nang/UC_ChoreUpdate/` (`activity_diagram.puml`, `sequence_diagram.puml`, `class_diagram.puml`, `code_flow.md`).
+  - Cập nhật sơ đồ Use Case tổng thể toàn hệ thống tại `docs/02-Kien_Truc_He_Thong/overall_usecase.puml`.
+
+
 
