@@ -10,6 +10,7 @@ import { PrismaService } from '../../shared/prisma/prisma.service';
 import { EventsGateway } from '../events/events.gateway';
 import {
   CreateChoreDto,
+  UpdateChoreDto,
   SubmitChoreDto,
   ReviewChoreDto,
 } from './dto/chore.dto';
@@ -83,10 +84,8 @@ export class ChoreService {
    * @param date Ngày lọc dữ liệu (tùy chọn).
    */
   async getFamilyChores(familyId: string, date?: string) {
-    // Chỉ lấy những việc không phải là template định kỳ
     const whereClause: any = {
       familyId,
-      repeatSchedule: { equals: Prisma.DbNull },
     };
 
     if (date) {
@@ -419,5 +418,59 @@ export class ChoreService {
     });
 
     return { success: true };
+  }
+
+  /**
+   * Phụ huynh cập nhật thông tin một công việc nhà (Chore).
+   * @param parentId ID của phụ huynh.
+   * @param familyId ID của gia đình.
+   * @param choreId ID của công việc nhà.
+   * @param dto Thông tin chore cần cập nhật.
+   */
+  async updateChore(
+    parentId: string,
+    familyId: string,
+    choreId: string,
+    dto: UpdateChoreDto,
+  ) {
+    const parent = await this.prisma.user.findFirst({
+      where: { id: parentId, familyId, role: Role.PARENT },
+    });
+    if (!parent)
+      throw new UnauthorizedException('UNAUTHORIZED_ONLY_PARENTS_UPDATE_CHORE');
+
+    const chore = await this.prisma.assignedChore.findFirst({
+      where: { id: choreId, familyId },
+    });
+    if (!chore) throw new NotFoundException('Chore not found');
+
+    if (dto.kidId) {
+      const kid = await this.prisma.user.findFirst({
+        where: { id: dto.kidId, familyId, role: Role.KID },
+      });
+      if (!kid) throw new NotFoundException('NOT_FOUND_KID_IN_FAMILY');
+    }
+
+    const updateData: any = {};
+    if (dto.title !== undefined) updateData.title = dto.title;
+    if (dto.description !== undefined) updateData.description = dto.description;
+    if (dto.kidId !== undefined) updateData.kidId = dto.kidId;
+    if (dto.starsReward !== undefined) updateData.starsReward = dto.starsReward;
+    if (dto.dueDate !== undefined) updateData.dueDate = new Date(dto.dueDate);
+    if (dto.timeOfDay !== undefined) updateData.timeOfDay = dto.timeOfDay as any;
+    if (dto.alarmTime !== undefined) updateData.alarmTime = dto.alarmTime;
+    if (dto.requireProof !== undefined) updateData.requireProof = dto.requireProof;
+    if (dto.aiReview !== undefined) updateData.aiReview = dto.aiReview;
+    if (dto.imageUrl !== undefined) updateData.imageUrl = dto.imageUrl;
+    if (dto.repeatSchedule !== undefined) {
+      updateData.repeatSchedule = dto.repeatSchedule ? dto.repeatSchedule : Prisma.DbNull;
+    }
+
+    const updated = await this.prisma.assignedChore.update({
+      where: { id: choreId },
+      data: updateData,
+    });
+
+    return updated;
   }
 }

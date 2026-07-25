@@ -3,6 +3,7 @@ import {
   Post,
   Get,
   Put,
+  Patch,
   Delete,
   Body,
   Param,
@@ -19,6 +20,7 @@ import {
 import { ChoreService } from './chore.service';
 import {
   CreateChoreDto,
+  UpdateChoreDto,
   SubmitChoreDto,
   ReviewChoreDto,
   ChoreDto,
@@ -153,6 +155,20 @@ export class ChoreController {
     @Body() dto: ReviewChoreDto,
   ) {
     return this.choreService.reviewChore(user.id, user.familyId, choreId, dto);
+  }
+
+  @Patch(':id')
+  @ApiOperation({ summary: 'Update a chore (Parent only)' })
+  @ApiResponse({ status: 200, type: ChoreDto, description: 'Chore updated successfully' })
+  @ApiResponse({ status: 400, description: 'Bad Request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Chore not found' })
+  async updateChore(
+    @CurrentUser() user: any,
+    @Param('id') choreId: string,
+    @Body() dto: UpdateChoreDto,
+  ) {
+    return this.choreService.updateChore(user.id, user.familyId, choreId, dto);
   }
 
   @Delete(':id')
