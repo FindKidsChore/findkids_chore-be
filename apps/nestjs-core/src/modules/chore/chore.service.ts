@@ -192,6 +192,54 @@ export class ChoreService {
   }
 
   /**
+   * Trẻ em nhận nhiệm vụ (chuyển sang trạng thái IN_PROGRESS)
+   * @param kidId ID của trẻ
+   * @param familyId ID của gia đình
+   * @param choreId ID của việc nhà
+   */
+  async acceptChore(kidId: string, familyId: string, choreId: string) {
+    const chore = await this.prisma.assignedChore.findFirst({
+      where: { id: choreId, familyId, kidId },
+    });
+
+    if (!chore) throw new NotFoundException('NOT_FOUND_CHORE');
+    if (
+      chore.status !== ChoreStatus.PENDING &&
+      chore.status !== ChoreStatus.REJECTED &&
+      chore.status !== ChoreStatus.IN_PROGRESS
+    ) {
+      throw new BadRequestException('BAD_REQUEST_CHORE_CANNOT_ACCEPT');
+    }
+
+    const result = await this.prisma.assignedChore.update({
+      where: { id: choreId },
+      data: { status: ChoreStatus.IN_PROGRESS },
+    });
+
+    this.eventsGateway.emitToFamily(familyId, 'chore_accepted', {
+      choreId,
+      title: chore.title,
+      kidId,
+      status: ChoreStatus.IN_PROGRESS,
+    });
+    this.eventsGateway.emitToFamily(familyId, 'chore_updated', {
+      choreId,
+      title: chore.title,
+      kidId,
+      status: ChoreStatus.IN_PROGRESS,
+    });
+
+    this.notificationService.queuePush({
+      userId: chore.parentId,
+      title: 'Bé đã nhận nhiệm vụ! 🚀',
+      body: `Bé vừa nhận làm nhiệm vụ "${chore.title}". Bố/mẹ cùng chờ kết quả nhé!`,
+      data: { choreId, type: 'CHORE_ACCEPTED' },
+    });
+
+    return result;
+  }
+
+  /**
    * Trẻ em báo cáo hoàn thành việc nhà (Kèm ảnh minh chứng nếu có yêu cầu).
    * Luồng đặc biệt: Nếu chore có cờ aiReview = true, hệ thống gọi gRPC sang FastAPI để chấm điểm AI tự động.
    * @param kidId ID của trẻ báo cáo.
@@ -210,8 +258,12 @@ export class ChoreService {
     });
 
     if (!chore) throw new NotFoundException('NOT_FOUND_CHORE');
-    if (chore.status !== ChoreStatus.PENDING) {
-      throw new BadRequestException('BAD_REQUEST_CHORE_NOT_PENDING');
+    if (
+      chore.status !== ChoreStatus.PENDING &&
+      chore.status !== ChoreStatus.IN_PROGRESS &&
+      chore.status !== ChoreStatus.REJECTED
+    ) {
+      throw new BadRequestException('BAD_REQUEST_CHORE_CANNOT_SUBMIT');
     }
 
     if (chore.requireProof) {
@@ -471,13 +523,17 @@ export class ChoreService {
     if (dto.kidId !== undefined) updateData.kidId = dto.kidId;
     if (dto.starsReward !== undefined) updateData.starsReward = dto.starsReward;
     if (dto.dueDate !== undefined) updateData.dueDate = new Date(dto.dueDate);
-    if (dto.timeOfDay !== undefined) updateData.timeOfDay = dto.timeOfDay as any;
+    if (dto.timeOfDay !== undefined)
+      updateData.timeOfDay = dto.timeOfDay as any;
     if (dto.alarmTime !== undefined) updateData.alarmTime = dto.alarmTime;
-    if (dto.requireProof !== undefined) updateData.requireProof = dto.requireProof;
+    if (dto.requireProof !== undefined)
+      updateData.requireProof = dto.requireProof;
     if (dto.aiReview !== undefined) updateData.aiReview = dto.aiReview;
     if (dto.imageUrl !== undefined) updateData.imageUrl = dto.imageUrl;
     if (dto.repeatSchedule !== undefined) {
-      updateData.repeatSchedule = dto.repeatSchedule ? dto.repeatSchedule : Prisma.DbNull;
+      updateData.repeatSchedule = dto.repeatSchedule
+        ? dto.repeatSchedule
+        : Prisma.DbNull;
     }
 
     const updated = await this.prisma.assignedChore.update({
