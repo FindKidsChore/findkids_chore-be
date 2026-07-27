@@ -41,6 +41,7 @@ rectangle "Hệ thống FINDKIDS CHORE" {
         usecase "Theo dõi vị trí (GPS)" as UC_Location
         usecase "Xem báo cáo thống kê (Analytics)" as UC_Analytics
         usecase "Upload ảnh trực tiếp (AWS S3 Presigned URL)" as UC_DirectUploadS3
+        usecase "Nhận thông báo thời gian thực (WebSocket & Push)" as UC_RealtimeNotif
     }
 }
 
@@ -60,6 +61,7 @@ parent --> UC_Chat
 parent --> UC_Location
 parent --> UC_Analytics
 parent --> UC_DirectUploadS3
+parent --> UC_RealtimeNotif
 
 ' Phân quyền Kid
 kid --> UC_Join
@@ -72,6 +74,7 @@ kid --> UC_Transfer
 kid --> UC_Chat
 kid --> UC_Location
 kid --> UC_DirectUploadS3
+kid --> UC_RealtimeNotif
 
 ' Hệ thống tự động
 system --> UC_AutoAssign

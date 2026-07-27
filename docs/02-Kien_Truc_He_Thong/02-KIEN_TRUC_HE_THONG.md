@@ -52,6 +52,7 @@ graph TD
 - Là điểm vào duy nhất (Single Entry Point) của hệ thống. Mobile App và Web App chỉ kết nối đến NestJS qua REST API.
 - **Nhiệm vụ chính:** Đóng vai trò làm API Gateway, xử lý Xác thực tập trung (Dynamic Asymmetric JWT Auth Guard, Sliding Session kết hợp Redis lưu Public Key), Rate Limiting, và chuyển đổi từ HTTP (JSON) sang giao thức **gRPC** để giao tiếp với các Microservices nội bộ.
 - Đóng gói các tác vụ nặng (như bắn thông báo) thành Job ném vào **BullMQ (Redis)** để xử lý ngầm, giúp phản hồi nhanh cho người dùng.
+- **Hệ thống Thông báo Thời gian thực (Real-time Hub):** Tích hợp `EventsGateway` sử dụng WebSocket (Socket.io) theo cơ chế Phát kép (Dual-Emit: gửi vào Room gia đình `familyId` đồng thời phát fallback broadcast) và kết hợp hàng đợi Push Notification từ BullMQ (`NotificationService.queuePush`) để đảm bảo thiết bị di động (Mobile App) luôn nhận thông báo tức thì 100%.
 
 ### B. FastAPI AI (`apps/fastapi-ai`)
 

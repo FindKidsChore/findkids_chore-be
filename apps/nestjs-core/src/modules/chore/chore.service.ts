@@ -156,7 +156,7 @@ export class ChoreService {
       // 1. Cập nhật status
       const updatedChore = await tx.assignedChore.update({
         where: { id: chore.id },
-        data: { status: ChoreStatus.APPROVED },
+        data: { status: ChoreStatus.APPROVED, parentFeedback: null },
       });
 
       // 2. Cập nhật số dư sao cho bé
@@ -283,7 +283,7 @@ export class ChoreService {
             // 2a. AI đánh giá đạt: Cập nhật ảnh chứng minh trước khi duyệt
             await this.prisma.assignedChore.update({
               where: { id: choreId },
-              data: { proofImageUrl: dto.proofImageUrl },
+              data: { proofImageUrl: dto.proofImageUrl, parentFeedback: null },
             });
             // Tự động gọi Transaction để duyệt và cộng sao cho bé
             const result = await this.executeApproveChoreTransaction(chore);
@@ -362,6 +362,7 @@ export class ChoreService {
         data: {
           status: ChoreStatus.WAITING_APPROVAL,
           proofImageUrl: dto.proofImageUrl,
+          parentFeedback: null,
         },
       });
       this.eventsGateway.emitToFamily(familyId, 'chore_submitted', {

@@ -28,6 +28,10 @@ alt Mã hợp lệ & Chưa hết hạn
   db --> svc: Updated Kid User
   deactivate db
   svc -> svc: generateToken(kid)
+  svc -> db: delete InviteCode (Mã mời dùng 1 lần)
+  activate db
+  db --> svc: Deleted InviteCode
+  deactivate db
   svc -> members: Socket Push (Thành viên mới tham gia)
   svc --> api: Trả về Tokens & User Info
   api --> kid: 200 OK (Tokens)
@@ -72,6 +76,10 @@ else Chưa có familyId hoặc familyId = null
   svc -> db: update User (set familyId = newFamilyId)
   activate db
   db --> svc: Updated Parent User
+  deactivate db
+  svc -> db: delete InviteCode (Mã mời dùng 1 lần)
+  activate db
+  db --> svc: Deleted InviteCode
   deactivate db
   svc -> members: Socket Push (Thành viên mới tham gia)
   svc --> api: { success: true, familyId }
