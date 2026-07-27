@@ -156,7 +156,10 @@ export class AuthService {
    * Dùng thư viện crypto của Node.js, chạy bất đồng bộ (async) để không chặn luồng Event Loop.
    * Cặp khóa sinh ra theo chuẩn PEM để ký và giải mã JWT.
    */
-  private async generateDynamicRsaKeyPair(): Promise<{ privateKey: string; publicKey: string }> {
+  private async generateDynamicRsaKeyPair(): Promise<{
+    privateKey: string;
+    publicKey: string;
+  }> {
     return new Promise((resolve, reject) => {
       crypto.generateKeyPair(
         'rsa',
@@ -182,13 +185,17 @@ export class AuthService {
   /**
    * Sinh bộ JWT Tokens (Access/Refresh) cho User bằng Dynamic RSA Key Pair.
    * Áp dụng kiến trúc Perfect Forward Secrecy & Multi-Device Sessions.
-   * 
+   *
    * @param user Đối tượng chứa id, role, familyId.
    * @param deviceInfo Thông tin thiết bị (tùy chọn).
    */
   async generateToken(
     user: { id: string; role: Role; familyId: string | null },
-    deviceInfo?: { deviceName?: string; deviceType?: string; ipAddress?: string },
+    deviceInfo?: {
+      deviceName?: string;
+      deviceType?: string;
+      ipAddress?: string;
+    },
   ) {
     const sessionId = crypto.randomUUID();
 
@@ -204,7 +211,11 @@ export class AuthService {
     });
 
     // 3. Lưu Public Key vào Redis theo Session ID với TTL 30 ngày (2592000 giây)
-    await this.redisService.setEx(`jwt:public_key:${user.id}:${sessionId}`, 2592000, publicKey);
+    await this.redisService.setEx(
+      `jwt:public_key:${user.id}:${sessionId}`,
+      2592000,
+      publicKey,
+    );
 
     // 4. Lưu Metadata phiên đăng nhập vào Redis
     const sessionMeta = {
@@ -235,7 +246,7 @@ export class AuthService {
     profile: { id: string; familyId: string | null },
   ): Promise<string | null> {
     try {
-      const decoded = this.jwtService.decode(oldToken) as any;
+      const decoded = this.jwtService.decode(oldToken);
       if (decoded && decoded.exp) {
         const nowInSeconds = Math.floor(Date.now() / 1000);
         const timeRemaining = decoded.exp - nowInSeconds;
@@ -246,8 +257,13 @@ export class AuthService {
         // Nếu Token còn sống ít hơn 20 ngày => Kích hoạt gia hạn Token mới
         if (timeRemaining < THRESHOLD) {
           // Sinh lại cặp khóa RSA mới tinh
-          const { privateKey, publicKey } = await this.generateDynamicRsaKeyPair();
-          const payload = { sub: profile.id, familyId: profile.familyId, sid: sessionId };
+          const { privateKey, publicKey } =
+            await this.generateDynamicRsaKeyPair();
+          const payload = {
+            sub: profile.id,
+            familyId: profile.familyId,
+            sid: sessionId,
+          };
 
           // Ký Token mới
           const token = this.jwtService.sign(payload, {
@@ -257,10 +273,16 @@ export class AuthService {
           });
 
           // Lưu đè Public Key mới cho session này
-          await this.redisService.setEx(`jwt:public_key:${profile.id}:${sessionId}`, 2592000, publicKey);
+          await this.redisService.setEx(
+            `jwt:public_key:${profile.id}:${sessionId}`,
+            2592000,
+            publicKey,
+          );
 
           // Cập nhật lastActiveAt trong sessionMeta nếu tồn tại
-          const metaJson = await this.redisService.get(`jwt:session_meta:${profile.id}:${sessionId}`);
+          const metaJson = await this.redisService.get(
+            `jwt:session_meta:${profile.id}:${sessionId}`,
+          );
           if (metaJson) {
             try {
               const meta = JSON.parse(metaJson);
@@ -287,7 +309,10 @@ export class AuthService {
   /**
    * Truy xuất danh sách các thiết bị đang đăng nhập của User.
    */
-  async getActiveSessions(userId: string, currentSessionId?: string): Promise<SessionResponseDto[]> {
+  async getActiveSessions(
+    userId: string,
+    currentSessionId?: string,
+  ): Promise<SessionResponseDto[]> {
     const keys = await this.redisService.keys(`jwt:session_meta:${userId}:*`);
     const sessions: SessionResponseDto[] = [];
 
@@ -307,7 +332,8 @@ export class AuthService {
     }
 
     return sessions.sort(
-      (a, b) => new Date(b.lastActiveAt).getTime() - new Date(a.lastActiveAt).getTime(),
+      (a, b) =>
+        new Date(b.lastActiveAt).getTime() - new Date(a.lastActiveAt).getTime(),
     );
   }
 
@@ -326,7 +352,9 @@ export class AuthService {
    * Đăng xuất tất cả các thiết bị khác (trừ thiết bị hiện tại).
    */
   async revokeOtherSessions(userId: string, currentSessionId?: string) {
-    const metaKeys = await this.redisService.keys(`jwt:session_meta:${userId}:*`);
+    const metaKeys = await this.redisService.keys(
+      `jwt:session_meta:${userId}:*`,
+    );
     const keysToDelete: string[] = [];
 
     for (const key of metaKeys) {
@@ -341,7 +369,10 @@ export class AuthService {
       await this.redisService.del(keysToDelete);
     }
 
-    return { success: true, message: 'All other sessions revoked successfully' };
+    return {
+      success: true,
+      message: 'All other sessions revoked successfully',
+    };
   }
 
   /**
@@ -371,7 +402,9 @@ export class AuthService {
 
     if (!user) {
       if (!dto.birthday) {
-        throw new BadRequestException('Birthday is required to create a new account');
+        throw new BadRequestException(
+          'Birthday is required to create a new account',
+        );
       }
       isNewUser = true;
       // Create new family
@@ -454,7 +487,7 @@ export class AuthService {
 
     // Xóa mã mời cũ của user này nếu có
     await this.prisma.inviteCode.deleteMany({
-      where: { userId: targetUserId }
+      where: { userId: targetUserId },
     });
 
     await this.prisma.inviteCode.create({
@@ -483,10 +516,7 @@ export class AuthService {
       include: { user: true },
     });
 
-    if (
-      !inviteRecord ||
-      inviteRecord.expiresAt < new Date()
-    ) {
+    if (!inviteRecord || inviteRecord.expiresAt < new Date()) {
       throw new BadRequestException('Invalid or expired invite code');
     }
 
@@ -503,6 +533,12 @@ export class AuthService {
     }
 
     const tokens = await this.generateToken(targetUser);
+
+    // Vô hiệu hóa mã mời ngay sau khi sử dụng thành công (Mã mời chỉ dùng 1 lần)
+    await this.prisma.inviteCode.delete({
+      where: { id: inviteRecord.id },
+    });
+
     return {
       ...tokens,
       user: {
@@ -538,7 +574,9 @@ export class AuthService {
     if (user.role === Role.KID) {
       const today = new Date();
       if (!user.birthday) {
-        throw new BadRequestException('Birthday is missing. Cannot verify age for social link.');
+        throw new BadRequestException(
+          'Birthday is missing. Cannot verify age for social link.',
+        );
       }
       const birthDate = new Date(user.birthday);
       let age = today.getFullYear() - birthDate.getFullYear();
@@ -548,7 +586,9 @@ export class AuthService {
       }
 
       if (age < 15) {
-        throw new BadRequestException('You must be at least 15 years old to link a Google account');
+        throw new BadRequestException(
+          'You must be at least 15 years old to link a Google account',
+        );
       }
     }
 
@@ -558,7 +598,9 @@ export class AuthService {
       where: { email },
     });
     if (existingEmailUser) {
-      throw new BadRequestException('This email is already in use by another account');
+      throw new BadRequestException(
+        'This email is already in use by another account',
+      );
     }
 
     await this.prisma.user.update({

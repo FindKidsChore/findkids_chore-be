@@ -2,33 +2,18 @@
 
 Tài liệu này giải thích chi tiết luồng xử lý khi người dùng tham gia vào một gia đình thông qua mã mời (Invite Code).
 
-## 1. Trẻ em tham gia (Kid Join)
+## 1. Gia Nhập Gia Đình Bằng Mã Mời (Family Join - Kid & Parent)
 
-- **Tên tính năng / Tên hàm xử lý chính**: Trẻ em đăng nhập bằng mã mời. Hàm xử lý là `kidJoin`.
-- **Vị trí file**: [auth.service.ts: L313-L358](../../../apps/nestjs-core/src/modules/auth/auth.service.ts#L313-L358)
+- **Tên tính năng / Tên hàm xử lý chính**: Thành viên (Trẻ em hoặc Phụ huynh) tham gia gia đình bằng mã mời 6 chữ số. Hàm xử lý chính là `joinFamily`.
+- **Vị trí file**: [auth.service.ts: L480-L523](../../../../apps/nestjs-core/src/modules/auth/auth.service.ts#L480-L523)
 - **Giải thích thuật toán / Kỹ thuật khó**:
-  - **Mã mời 6 số (Invite Code)**: Thay vì email/mật khẩu, hệ thống sinh mã ngẫu nhiên có vòng đời 24h. Trẻ em sử dụng mã này để xác thực, giúp tối ưu UX cho bé.
+  - **Mã mời 6 số (Invite Code)**: Hệ thống sử dụng mã 6 số (`generateRandomCode()`) có thời hạn sử dụng trong 24 giờ.
+  - **Mã mời sử dụng 1 lần (Single-use Invite Code)**: Nhằm đảm bảo bảo mật cao nhất, ngay sau khi xác thực mã hợp lệ và cấp Token JWT thành công cho người dùng, `AuthService` lập tức vô hiệu hóa mã mời bằng cách xóa bản ghi khỏi cơ sở dữ liệu (`this.prisma.inviteCode.delete({ where: { id: inviteRecord.id } })`) ([auth.service.ts: L508](../../../../apps/nestjs-core/src/modules/auth/auth.service.ts#L508)). Mỗi mã mời chỉ được phép sử dụng cho đúng 1 thành viên gia nhập 1 lần duy nhất.
 - **Luồng gọi (Call Flow)**:
-  1. Bé nhập Invite Code vào App. Client gọi API `POST /api/v1/auth/kid/join`.
-  2. `AuthController` nhận request và gọi `AuthService.kidJoin()`.
-  3. Tìm `Family` theo `inviteCode`. Kiểm tra tính hợp lệ và thời hạn của mã.
-  4. Lấy profile của trẻ em (hiện tại mặc định chọn bé tạo gần nhất).
-  5. Cập nhật `deviceToken` cho bé (dùng cho Push Notification sau này).
-  6. Sinh và trả về JWT Token (không đính kèm Role).
-
-## 2. Phụ huynh tham gia (Parent Join)
-
-- **Tên tính năng / Tên hàm xử lý chính**: Phụ huynh tham gia gia đình hiện có. Hàm xử lý là `parentJoin`.
-- **Vị trí file**: [auth.service.ts: L359-L394](../../../apps/nestjs-core/src/modules/auth/auth.service.ts#L359-L394)
-- **Giải thích thuật toán / Kỹ thuật khó**:
-  - Khác với trẻ em, phụ huynh phải Đăng nhập (có JWT token) trước mới được Join Family. Hệ thống lấy `parentId` từ token.
-  - **Kiểm tra Family cũ**: Hệ thống sẽ kiểm tra xem Phụ huynh đã có `familyId` chưa. Nếu có rồi, sẽ ném lỗi `BadRequestException` bắt buộc rời gia đình cũ trước khi tham gia mới (Tránh mất đồng bộ dữ liệu).
-  - **Cập nhật Family ID**: Thay đổi trường `familyId` của Parent sang ID của gia đình mới, kết nối họ với dữ liệu của nhà đó.
-- **Luồng gọi (Call Flow)**:
-  1. Phụ huynh đăng nhập (hoặc đăng ký) thành công, lấy JWT.
-  2. Nhập mã Invite Code của nhà khác, gọi API `POST /api/v1/auth/parent/join`.
-  3. `AuthController` dùng `JwtAuthGuard` lấy `parentId`, sau đó gọi `AuthService.parentJoin()`.
-  4. Xác minh trạng thái Parent (Kiểm tra `user.familyId`). Nếu có, ném lỗi 400.
-  5. Xác minh mã mời và thời hạn.
-  6. Cập nhật `familyId` của User sang Family mới.
-  7. Trả về kết quả thành công cho Client.
+  1. Người dùng (Kid hoặc Parent) nhập mã Invite Code 6 số vào App. Client gọi API `POST /api/v1/auth/join`.
+  2. `AuthController` tiếp nhận và gọi `AuthService.joinFamily(dto)` ([auth.service.ts: L480](../../../../apps/nestjs-core/src/modules/auth/auth.service.ts#L480)).
+  3. Truy vấn `inviteCode` trong cơ sở dữ liệu (`this.prisma.inviteCode.findUnique`). Kiểm tra mã có tồn tại và hạn dùng (`expiresAt < new Date()`). Nếu sai hoặc hết hạn, ném `BadRequestException`.
+  4. Lấy thông tin tài khoản người dùng (`targetUser = inviteRecord.user`). Cập nhật `deviceTokens` nếu có gửi kèm từ thiết bị.
+  5. Sinh cặp JWT Access Token động cho phiên làm việc của người dùng (`this.generateToken(targetUser)`).
+  6. Xóa mã mời khỏi cơ sở dữ liệu (`this.prisma.inviteCode.delete()`) để vô hiệu hóa mã sau khi sử dụng thành công.
+  7. Trả về JWT Token và thông tin User Profile (`user`, `role`, `familyId`, `avatarUrl`) cho Client.

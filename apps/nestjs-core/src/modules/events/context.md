@@ -22,4 +22,5 @@
 
 - **ĐÃ XONG**: Hỗ trợ Emit thông báo 1 chiều từ Server xuống Client.
 - **ĐÃ XONG**: Ứng dụng luồng Client push to Server cho tính năng Theo dõi Vị trí (Live Location Tracking).
+- **ĐÃ XONG (Mới nhất)**: Cải tiến cơ chế Phát Kép (Dual-Emit) trong `EventsGateway.emitToFamily(familyId, eventName, payload)`: Vừa phát sự kiện vào Room gia đình (`server.to(familyId).emit(...)`) vừa phát fallback broadcast toàn cục (`server.emit(...)` đính kèm `familyId` trong payload), đảm bảo thiết bị di động (Mobile App) luôn nhận được sự kiện real-time kể cả khi socket tạm thời chưa gia nhập lại vào Room.
 - Tương lai sẽ bổ sung luồng Client push to Server cho tính năng Chat gia đình (Family Chat).
