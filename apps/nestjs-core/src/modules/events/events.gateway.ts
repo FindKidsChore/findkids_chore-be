@@ -122,8 +122,12 @@ export class EventsGateway
    * @param payload Dữ liệu đính kèm
    */
   emitToFamily(familyId: string, event: string, payload: any) {
-    this.server.to(familyId).emit(event, payload);
-    this.logger.debug(`Emitted ${event} to family ${familyId}`);
+    this.logger.log(`Emitting event '${event}' to family room '${familyId}'`);
+    if (familyId) {
+      this.server.to(familyId).emit(event, payload);
+    }
+    // Also emit broadcast so clients connected without room join receive it
+    this.server.emit(event, { ...payload, familyId });
   }
 
   /**

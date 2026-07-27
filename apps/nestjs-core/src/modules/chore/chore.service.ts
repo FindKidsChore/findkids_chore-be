@@ -67,11 +67,25 @@ export class ChoreService {
       },
     });
 
-    // Notify Kid
+    const parentName = parent.name || 'Bố/mẹ';
+    const kidName = kid.name || 'Bé';
+    const notifyMsg = `${kidName} ơi, ${parentName} vừa thêm nhiệm vụ mới hãy vào xem nhé`;
+
+    // Realtime Socket Event to Kid & Family
+    this.eventsGateway.emitToFamily(familyId, 'chore_created', {
+      choreId: chore.id,
+      title: chore.title,
+      kidId: dto.kidId,
+      kidName,
+      parentName,
+      message: notifyMsg,
+    });
+
+    // Push Notification
     this.notificationService.queuePush({
       userId: dto.kidId,
       title: 'Việc nhà mới! 🧹',
-      body: `Bố/mẹ vừa giao cho con việc: ${chore.title}`,
+      body: notifyMsg,
       data: { choreId: chore.id, type: 'CHORE_ASSIGNED' },
     });
 
@@ -116,7 +130,7 @@ export class ChoreService {
    */
   async getKidChores(familyId: string, kidId: string) {
     return this.prisma.assignedChore.findMany({
-      where: { familyId, kidId, repeatSchedule: { equals: Prisma.DbNull } },
+      where: { familyId, kidId },
       orderBy: { dueDate: 'asc' },
     });
   }
