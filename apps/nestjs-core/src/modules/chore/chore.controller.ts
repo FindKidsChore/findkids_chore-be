@@ -118,24 +118,6 @@ export class ChoreController {
   async getKidChores(@CurrentUser() user: any, @Param('kidId') kidId: string) {
     return this.choreService.getKidChores(user.familyId, kidId);
   }
-  /**
-   * Bé nhận nhiệm vụ (chuyển sang trạng thái IN_PROGRESS)
-   * @param user Thông tin bé đang đăng nhập
-   * @param choreId ID của việc nhà
-   */
-  @Put(':id/accept')
-  @ApiOperation({ summary: 'Kid accepts a chore (Kid only)' })
-  @ApiResponse({
-    status: 200,
-    type: SuccessResponseDto,
-    description: 'Chore accepted successfully',
-  })
-  @ApiResponse({ status: 400, description: 'Bad Request' })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 404, description: 'Chore not found' })
-  async acceptChore(@CurrentUser() user: any, @Param('id') choreId: string) {
-    return this.choreService.acceptChore(user.id, user.familyId, choreId);
-  }
 
   /**
    * Bé nộp kết quả việc nhà (hoàn thành).
