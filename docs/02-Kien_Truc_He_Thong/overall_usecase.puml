@@ -18,10 +18,11 @@ rectangle "Hệ thống FINDKIDS CHORE" {
 
     package "2. Quản lý Việc nhà (Chore Management)" {
         usecase "Tạo việc nhà (Base Chore)" as UC_CreateChore
+        usecase "Chỉnh sửa việc nhà (Chore Update)" as UC_ChoreUpdate
         usecase "Cấu hình lặp lại (Cron Schedule)" as UC_Schedule
         usecase "Sinh nhiệm vụ tự động (Assigned Chore)" as UC_AutoAssign
         usecase "Xem danh sách việc nhà" as UC_ViewChore
-        usecase "Nộp việc nhà (Upload ảnh)" as UC_SubmitChore
+        usecase "Nộp việc nhà (Upload ảnh & Dual-Emit)" as UC_SubmitChore
         usecase "Chấm điểm bằng AI YOLOv8" as UC_AiScoring
         usecase "Duyệt thủ công & Trả thưởng" as UC_ApproveChore
     }
@@ -40,6 +41,7 @@ rectangle "Hệ thống FINDKIDS CHORE" {
         usecase "Theo dõi vị trí (GPS)" as UC_Location
         usecase "Xem báo cáo thống kê (Analytics)" as UC_Analytics
         usecase "Upload ảnh trực tiếp (AWS S3 Presigned URL)" as UC_DirectUploadS3
+        usecase "Nhận thông báo thời gian thực (WebSocket & Push)" as UC_RealtimeNotif
     }
 }
 
@@ -49,6 +51,7 @@ parent --> UC_Login
 parent --> UC_Family
 parent --> UC_Invite
 parent --> UC_CreateChore
+parent --> UC_ChoreUpdate
 parent --> UC_Schedule
 parent --> UC_ApproveChore
 parent --> UC_CreateReward
@@ -58,6 +61,7 @@ parent --> UC_Chat
 parent --> UC_Location
 parent --> UC_Analytics
 parent --> UC_DirectUploadS3
+parent --> UC_RealtimeNotif
 
 ' Phân quyền Kid
 kid --> UC_Join
@@ -70,9 +74,14 @@ kid --> UC_Transfer
 kid --> UC_Chat
 kid --> UC_Location
 kid --> UC_DirectUploadS3
+kid --> UC_RealtimeNotif
 
 ' Hệ thống tự động
 system --> UC_AutoAssign
 system --> UC_AiScoring
+
+' Quan hệ phụ thuộc & mở rộng Usecase (Include & Extend)
+UC_SubmitChore ..> UC_RealtimeNotif : <<include>> (Dual-Emit)
+UC_SubmitChore ..> UC_AiScoring : <<extend>> (khi aiReview=true)
 
 @enduml

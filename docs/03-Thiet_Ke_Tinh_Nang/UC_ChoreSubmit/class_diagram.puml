@@ -1,0 +1,62 @@
+@startuml UC_ChoreSubmit_Class_Diagram
+title Sơ đồ Lớp (Class Diagram) - Nghiệp vụ Bé Nộp Bài & Dual-Emit (UC_ChoreSubmit)
+
+class ChoreController {
+  +submitChore(user: any, choreId: string, dto: SubmitChoreDto): Promise<AssignedChore>
+}
+
+class ChoreService {
+  -prisma: PrismaService
+  -aiService: AiService
+  -eventsGateway: EventsGateway
+  -notificationService: NotificationService
+  -logger: Logger
+  +submitChore(kidId: string, familyId: string, choreId: string, dto: SubmitChoreDto): Promise<AssignedChore>
+  -executeApproveChoreTransaction(chore: AssignedChore): Promise<AssignedChore>
+}
+
+class SubmitChoreDto {
+  +proofImageUrl?: string
+}
+
+class EventsGateway {
+  +emitToFamily(familyId: string, event: string, payload: any): void
+}
+
+class NotificationService {
+  +queuePush(payload: PushNotificationPayload): Promise<void>
+}
+
+class AiService {
+  +analyzeChoreImage(imageUrl: string, title: string): Promise<AiReviewResponse>
+}
+
+entity AssignedChore {
+  +id: UUID
+  +familyId: UUID
+  +kidId: UUID
+  +parentId: UUID
+  +title: String
+  +requireProof: Boolean
+  +aiReview: Boolean
+  +proofImageUrl: String
+  +status: ChoreStatus
+  +parentFeedback: String
+  +starsReward: Integer
+}
+
+enum ChoreStatus {
+  PENDING
+  WAITING_APPROVAL
+  APPROVED
+  REJECTED
+}
+
+ChoreController ..> SubmitChoreDto : uses
+ChoreController --> ChoreService : calls
+ChoreService --> AiService : gRPC call
+ChoreService --> EventsGateway : dual emit (familyId)
+ChoreService --> NotificationService : queue push
+ChoreService ..> AssignedChore : updates
+AssignedChore --> ChoreStatus : enum status
+@enduml

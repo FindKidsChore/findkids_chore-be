@@ -2,11 +2,13 @@ import { createZodDto } from 'nestjs-zod';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   CreateChoreSchema,
+  UpdateChoreSchema,
   SubmitChoreSchema,
   ReviewChoreSchema,
 } from '@findkids/ts-types';
 
 export class CreateChoreDto extends createZodDto(CreateChoreSchema) {}
+export class UpdateChoreDto extends createZodDto(UpdateChoreSchema) {}
 export class SubmitChoreDto extends createZodDto(SubmitChoreSchema) {}
 export class ReviewChoreDto extends createZodDto(ReviewChoreSchema) {}
 
@@ -17,6 +19,8 @@ export class ChoreDto {
   title: string;
   @ApiPropertyOptional({ example: 'Lau sạch các phòng' })
   description?: string;
+  @ApiPropertyOptional({ example: 'https://example.com/icon.png' })
+  imageUrl?: string;
   @ApiProperty({ example: 10 })
   starsReward: number;
   @ApiProperty({ example: 'PENDING' })

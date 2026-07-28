@@ -5,12 +5,26 @@ Tài liệu này giúp bạn ôn tập để trả lời Hội đồng Bảo v�
 ## 1. Giao Việc Mới (Chore Add)
 
 - **Tên tính năng / Tên hàm xử lý chính**: Tính năng giao việc mới cho trẻ. Hàm xử lý chính là `createChore`.
-- **Vị trí file**: [chore.service.ts: L38-L77](../../../../apps/nestjs-core/src/modules/chore/chore.service.ts#L38-L77)
+- **Vị trí file**: [chore.service.ts: L39-L93](../../../../apps/nestjs-core/src/modules/chore/chore.service.ts#L39-L93)
 - **Giải thích thuật toán / Kỹ thuật khó**:
-  - **Phân nhánh lưu trữ (Branching Logic)**: Hệ thống sử dụng một thuật toán "nhánh rẽ" dựa trên `repeatConfig`. Việc lưu trực tiếp thành công việc vật lý (`AssignedChore`) hay lưu thành bản mẫu (`ChoreTemplate`) giúp hệ thống tránh bị rác dữ liệu. Cronjob (nhờ thư viện `bullmq` / nestjs-worker) sẽ chạy ngầm Just-in-time để đọc Template.
+  - **Phân nhánh lưu trữ (Branching Logic)**: Hệ thống sử dụng một thuật toán "nhánh rẽ" dựa trên `repeatSchedule`. Việc lưu trực tiếp thành công việc vật lý (`AssignedChore`) kèm trường `repeatSchedule` kiểu JSON cho phép theo dõi lịch lặp lại hàng tuần hoặc hàng ngày. Cronjob (nhờ thư viện `bullmq` / nestjs-worker) sẽ chạy ngầm Just-in-time để sinh nhiệm vụ theo cấu hình lặp.
+  - **Phát Kép Sự Kiện Thời Gian Thực (Dual-Emit WebSocket)**: Khi nhiệm vụ được tạo, `ChoreService` gọi `EventsGateway.emitToFamily(familyId, 'chore_created', payload)` ([events.gateway.ts: L123-L133](../../../../apps/nestjs-core/src/modules/events/events.gateway.ts#L123-L133)). Gateway vừa phát sự kiện vào Room gia đình (`server.to(familyId).emit`), vừa phát fallback/broadcast toàn cục kèm `familyId` trong payload để đảm bảo 100% Client di động (Mobile App) nhận được sự kiện ngay lập tức.
+  - **Hàng đợi Thông báo (BullMQ Push Queue)**: Đồng thời gửi job `queuePush` vào BullMQ thông báo tới thiết bị của bé với lời nhắn thân thiện: `"[Tên bé] ơi, [Tên bố/mẹ] vừa thêm nhiệm vụ mới hãy vào xem nhé"`.
 - **Luồng gọi (Call Flow)**:
-  1. Phụ huynh gọi API `POST /chores`. `ChoreController` tiếp nhận và gọi sang `ChoreService.createChore()`.
-  2. Hệ thống kiểm tra Payload.
-  3. Nếu `repeatConfig` bị rỗng (null), tạo trực tiếp bản ghi vào bảng `AssignedChore` (status: `PENDING`).
-  4. Nếu `repeatConfig` tồn tại, lưu cấu hình vào bảng `ChoreTemplate`.
-  5. Bắn sự kiện qua `EventsGateway` để cập nhật UI Realtime.
+  1. Phụ huynh gọi API `POST /api/v1/chores`. `ChoreController` tiếp nhận và gọi sang `ChoreService.createChore()` ([chore.service.ts: L39](../../../../apps/nestjs-core/src/modules/chore/chore.service.ts#L39)).
+  2. Hệ thống kiểm tra xác thực và sự tồn tại của Phụ huynh (`Role.PARENT`) và Bé (`Role.KID`) trong cùng gia đình (`familyId`).
+  3. Tạo bản ghi mới vào bảng `AssignedChore` trong PostgreSQL qua Prisma (status: `PENDING`), lưu trữ `imageUrl` và `repeatSchedule`.
+  4. Phát sự kiện WebSocket `'chore_created'` qua `EventsGateway.emitToFamily()` để cập nhật UI Realtime cho cả gia đình.
+  5. Đẩy tin nhắn Push Notification vào hàng đợi BullMQ (`NotificationService.queuePush()`).
+
+## 2. Lấy Danh Sách Việc Nhà Cho Bé (Get Kid Chores)
+
+- **Tên tính năng / Tên hàm xử lý chính**: Lấy toàn bộ danh sách việc nhà được giao cho một trẻ em trong gia đình. Hàm xử lý chính là `getKidChores`.
+- **Vị trí file**: [chore.service.ts: L131-L136](../../../../apps/nestjs-core/src/modules/chore/chore.service.ts#L131-L136)
+- **Giải thích thuật toán / Kỹ thuật khó**:
+  - **Đồng bộ Nhiệm vụ Lặp lại**: Không sử dụng điều kiện lọc cứng `repeatSchedule: { equals: Prisma.DbNull }`. Hệ thống cho phép trả về đầy đủ toàn bộ nhiệm vụ của bé (`where: { familyId, kidId }`), giúp Client kiểm soát chính xác lịch trình cả việc một lần và định kỳ lặp lại.
+- **Luồng gọi (Call Flow)**:
+  1. Client gọi API `GET /api/v1/chores/kid/:kidId`.
+  2. `ChoreController` gọi `ChoreService.getKidChores(familyId, kidId)` ([chore.service.ts: L131](../../../../apps/nestjs-core/src/modules/chore/chore.service.ts#L131)).
+  3. Prisma thực thi câu lệnh SQL `SELECT` từ bảng `AssignedChore` lọc theo `familyId` và `kidId`, sắp xếp tăng dần theo hạn chót `orderBy: { dueDate: 'asc' }`.
+  4. Trả về danh sách nhiệm vụ cho Client.

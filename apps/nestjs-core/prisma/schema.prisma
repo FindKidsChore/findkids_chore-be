@@ -141,6 +141,7 @@ model AssignedChore {
   streakTarget   Int         @default(7) // Mục tiêu làm liên tục (VD: 7 ngày)
   parentFeedback String? // Nhận xét của phụ huynh khi từ chối (Reject)
   description    String? // Ghi chú thêm cho nhiệm vụ
+  imageUrl       String? // Đường dẫn ảnh/icon đại diện cho nhiệm vụ
   dueDate        DateTime // Hạn chót hoàn thành
   requireProof   Boolean     @default(false) // Bắt buộc bé phải chụp hình minh chứng khi nộp
   aiReview       Boolean     @default(false) // Có dùng AI để tự động duyệt hình minh chứng không

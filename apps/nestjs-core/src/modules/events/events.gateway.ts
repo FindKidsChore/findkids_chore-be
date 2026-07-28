@@ -74,7 +74,7 @@ export class EventsGateway
       }
 
       // 2. Bóc tách token để lấy userId
-      const decoded = this.jwtService.decode(token) as any;
+      const decoded = this.jwtService.decode(token);
       if (!decoded || !decoded.sub) {
         throw new UnauthorizedException('INVALID_TOKEN_PAYLOAD');
       }
@@ -122,8 +122,13 @@ export class EventsGateway
    * @param payload Dữ liệu đính kèm
    */
   emitToFamily(familyId: string, event: string, payload: any) {
-    this.server.to(familyId).emit(event, payload);
-    this.logger.debug(`Emitted ${event} to family ${familyId}`);
+    this.logger.log(`Emitting event '${event}' to family room '${familyId}'`);
+    if (familyId) {
+      this.server.to(familyId).emit(event, payload);
+      this.server.emit(event, { ...payload, familyId });
+    } else {
+      this.server.emit(event, { ...payload, familyId });
+    }
   }
 
   /**

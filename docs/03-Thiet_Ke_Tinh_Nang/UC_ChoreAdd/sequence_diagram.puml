@@ -7,6 +7,7 @@ actor "Kid Client" as kid
 boundary "ChoreController" as api
 control "ChoreService" as svc
 control "NotificationService" as notif
+control "EventsGateway" as gw
 database "PostgreSQL (Prisma)" as db
 
 note right of parent: UI App đảm bảo: \nNếu tắt requireProof, sẽ ẩn luôn aiReview.\nChỉ khi requireProof=true mới cho bật aiReview.
@@ -46,6 +47,9 @@ else Hợp lệ
       db --> svc: Bản ghi AssignedChore (One-off)
       deactivate db
     end
+    
+    svc -> gw: emitToFamily(familyId, 'chore_created', payload)
+    gw -> kid: WebSocket Real-time Notification ('chore_created')
     
     svc -> notif: queuePush(userId=kidId, type='CHORE_ASSIGNED')
     notif -> kid: Push Notification (Bố/mẹ vừa giao cho con việc...)

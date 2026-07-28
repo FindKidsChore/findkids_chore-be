@@ -175,3 +175,38 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
   - Body Response (`PresignedUrlsResponseDto`):
     - `data`: Mảng danh sách các cặp `{ uploadUrl, fileUrl }`. Trong đó `uploadUrl` là URL ủy quyền AWS S3 dùng để `PUT` file, và `fileUrl` là đường dẫn CDN CloudFront chính thức (`https://d1a0ai1ujo2axo.cloudfront.net/...`) dùng để lưu vào CSDL.
 
+## 17. Cập nhật Model AssignedChore & Hỗ trợ Ảnh/Icon Nhiệm vụ (imageUrl)
+
+- **Cập nhật Schema CSDL (Prisma & PostgreSQL)**:
+  - Bổ sung trường `imageUrl String?` vào model `AssignedChore` trong file `schema.prisma`.
+  - Cho phép lưu đường dẫn hình ảnh/icon đại diện của công việc (nhận từ Presigned URL S3 hoặc icon có sẵn).
+- **Đồng bộ Packages & DTOs**:
+  - Cập nhật Zod Schema `CreateChoreSchema` tại gói `@findkids/ts-types` để chấp nhận thuộc tính `imageUrl?: string`.
+  - Cập nhật DTO `CreateChoreDto` tại NestJS `ChoreModule` (`apps/nestjs-core`).
+  - Đã chạy `npx prisma db push` đồng bộ trực tiếp vào cơ sở dữ liệu PostgreSQL.
+
+## 18. API Chỉnh sửa Nhiệm vụ (`PATCH /api/v1/chores/:id`) & Tài liệu Sơ đồ Usecase (`docs/`)
+
+- **API Chỉnh Sửa Nhiệm Vụ (`PATCH /api/v1/chores/:id`)**:
+  - Endpoint: `PATCH /api/v1/chores/:id` (Yêu cầu JWT Token của Phụ huynh).
+  - DTO Request (`UpdateChoreDto`): Cho phép cập nhật linh hoạt (partial update) các trường: `title`, `description`, `kidId`, `starsReward`, `dueDate`, `timeOfDay`, `alarmTime`, `requireProof`, `aiReview`, `imageUrl`, `repeatSchedule`.
+  - Service: `ChoreService.updateChore()` ([chore.service.ts: L430-L475](../../../../apps/nestjs-core/src/modules/chore/chore.service.ts#L430-L475)).
+  - Xử lý Null Safety: Sử dụng `Prisma.DbNull` khi `repeatSchedule` bị rỗng.
+- **Hoàn thiện Bộ Sơ đồ & Tài liệu Usecase trong `docs/`**:
+  - Tạo bộ tài liệu sơ đồ chuẩn cho Usecase Chỉnh sửa nhiệm vụ tại `docs/03-Thiet_Ke_Tinh_Nang/UC_ChoreUpdate/` (`activity_diagram.puml`, `sequence_diagram.puml`, `class_diagram.puml`, `code_flow.md`).
+  - Cập nhật sơ đồ Use Case tổng thể toàn hệ thống tại `docs/02-Kien_Truc_He_Thong/overall_usecase.puml`.
+
+## 19. Hệ thống Thông báo Thời gian thực (Real-time Socket & Push), Vô hiệu hóa Mã mời 1 lần & Cập nhật `getKidChores`
+
+- **Phát Sự Kiện WebSocket `'chore_created'` & Push Notification Khi Giao Việc (`ChoreService.createChore`)**:
+  - Tích hợp gọi `this.eventsGateway.emitToFamily(familyId, 'chore_created', payload)` mỗi khi Phụ huynh giao việc mới cho bé, gửi kèm payload chi tiết (`choreId`, `title`, `kidId`, `kidName`, `parentName`, `message`).
+  - Đồng thời đẩy tin nhắn vào hàng đợi BullMQ qua `this.notificationService.queuePush` với nội dung được định dạng thân thiện: `"${kidName} ơi, ${parentName} vừa thêm nhiệm vụ mới hãy vào xem nhé"`.
+- **Cải tiến Cơ chế Phát Kép (Dual-Emit) cho Socket.io (`EventsGateway.emitToFamily`)**:
+  - Cập nhật `emitToFamily`: Xử lý kiểm tra an toàn `if (familyId)` để phát sự kiện vào Room gia đình (`this.server.to(familyId).emit(...)`).
+  - Bổ sung phát fallback/broadcast toàn cục (`this.server.emit(...)`) đính kèm `familyId` trong payload, giúp đảm bảo 100% Client di động (Mobile App) nhận được sự kiện ngay lập tức kể cả khi socket tạm thời chưa join lại vào Room.
+- **Cải tiến API Lấy Danh sách Nhiệm vụ của Bé (`ChoreService.getKidChores`)**:
+  - Gỡ bỏ điều kiện lọc cứng `repeatSchedule: { equals: Prisma.DbNull }` trong câu truy vấn Prisma `findMany`.
+  - Cho phép API trả về đầy đủ tất cả nhiệm vụ của trẻ trong gia đình (bao gồm cả nhiệm vụ một lần và nhiệm vụ lặp lại theo định kỳ), giúp Client kiểm soát và hiển thị đúng lịch trình hàng ngày.
+- **Vô hiệu hóa Mã mời sử dụng 1 lần (`AuthService.loginWithCode` / `kidJoin`)**:
+  - Bổ sung bước xóa bản ghi mã mời khỏi cơ sở dữ liệu (`this.prisma.inviteCode.delete({ where: { id: inviteRecord.id } })`) ngay khi bé sử dụng mã gia nhập gia đình thành công.
+  - Đảm bảo tính bảo mật và tuân thủ quy tắc mỗi mã mời chỉ có hiệu lực dùng 1 lần duy nhất.

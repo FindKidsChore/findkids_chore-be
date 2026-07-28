@@ -45,3 +45,44 @@ Hệ thống cho phép phụ huynh tạo việc lặp lại ĐÚNG 1 LẦN. Bả
 
 **Kết quả & Tương lai (Outcome & Future work):**
 Bố mẹ được hoàn toàn giải phóng khỏi việc giao việc thủ công. Database được giữ tinh gọn tối đa. Trong tương lai, có thể kết hợp AI để tự động điều chỉnh lịch lặp lại (VD: dời lịch dọn phòng vào cuối tuần nếu bé hay quên vào ngày thường).
+
+---
+
+## Phần 4: Quy ước Giao tiếp FE-BE & Trải nghiệm Màn hình "Nhiệm vụ" (Parent UX - Task PENDING)
+
+### 1. Phân tích hiện trạng trải nghiệm (UX Observation)
+
+- Bên màn hình **"Nhiệm vụ"** của Phụ huynh (tại tab **"Nhiệm vụ"**), đối với các nhiệm vụ đang ở trạng thái `PENDING` (chờ làm), khi phụ huynh nhấn vào một thẻ nhiệm vụ trên giao diện, hệ thống hiện tại đang chuyển thẳng sang form **Chỉnh sửa nhiệm vụ (Edit Task)**.
+- Việc mở trực tiếp form Edit gây bất tiện khi phụ huynh chỉ muốn kiểm tra nhanh thông số nhiệm vụ (ví dụ: mô tả chi tiết, số điểm thưởng, hạn chót, giờ nhắc chuông `alarmTime` hay lịch lặp lại `repeatSchedule`).
+
+### 2. Chuẩn hóa Quy ước Backend - Frontend (Contract & Best Practice)
+
+- **Về phía Backend API:**
+  - Cung cấp đầy đủ các endpoint truy xuất chi tiết cho từng nhiệm vụ (`GET /chores/:id` và `GET /tasks/:id`) không phân biệt trạng thái (`PENDING`, `WAITING_APPROVAL`, `APPROVED`, `REJECTED`).
+  - DTO trả về chứa toàn bộ thông tin: thông tin trẻ được giao, ảnh mẫu, thời gian tạo, lịch sử tiến độ và thông số chuông báo.
+- **Về phía Frontend Flow:**
+  - Định hướng trải nghiệm đồng nhất: Khi Phụ huynh nhấp vào bất kỳ nhiệm vụ `PENDING` nào, giao diện cần hiển thị màn hình **Xem chi tiết nhiệm vụ (Task Details Modal/Screen)** trước tiên.
+  - Trên màn hình chi tiết, bố trí nút **"Chỉnh sửa" (Edit)** hoặc biểu tượng bút chì để phụ huynh có thể chủ động chuyển sang chế độ cập nhật nhiệm vụ khi có nhu cầu thay đổi.
+  - Cách thiết kế này giúp tách biệt rõ hai hành vi **Tra cứu (Read)** và **Chỉnh sửa (Write/Update)**, tránh thao tác nhầm lẫn cho người dùng.
+
+---
+
+## Phần 5: Cải tiến Quy trình Nộp/Duyệt Việc nhà & Phát sự kiện Thời gian thực (Chore Lifecycle & Real-time Dual-Emit)
+
+### 1. Chuẩn hóa Mô hình Trạng thái (Chore Status Simplification)
+
+- **Loại bỏ trạng thái trung gian dư thừa**: Đã loại bỏ hoàn toàn trạng thái `IN_PROGRESS` (đang thực hiện) khỏi quy trình. Chu trình việc nhà được tinh gọn tối đa: `PENDING` (Chờ làm) ➔ `WAITING_APPROVAL` (Chờ duyệt) ➔ `APPROVED` (Đã duyệt) hoặc `REJECTED` (Từ chối).
+- **Lý do kiến trúc**: Việc thêm trạng thái trung gian `IN_PROGRESS` gây phức tạp không cần thiết cho trải nghiệm của trẻ em (phải bấm nhận việc rồi mới bấm nộp bài) và làm tăng số lần chuyển đổi trạng thái trong CSDL mà không đem lại giá trị nghiệp vụ thực tế.
+
+### 2. Quy trình Duyệt thủ công Bắt buộc (Mandatory Manual Verification)
+
+- **Vấn đề trước đây**: Khi một công việc được thiết lập không yêu cầu ảnh chứng minh (`requireProof = false`), hệ thống tự động gọi giao dịch duyệt và thưởng điểm (`executeApproveChoreTransaction`) ngay khi Bé nhấn hoàn thành.
+- **Cải tiến hiện tại**:
+  - Dù công việc có yêu cầu ảnh chứng minh hay không (`requireProof = true` hoặc `false`), hệ thống luôn chuyển sang trạng thái `WAITING_APPROVAL` để Phụ huynh kiểm tra duyệt bài.
+  - Phụ huynh giữ quyền kiểm soát tối cao đối với việc nghiệm thu công việc của con, tăng tính gắn kết và trao đổi trong gia đình.
+  - Tự động xóa thông tin phản hồi cũ (`parentFeedback = null`) mỗi khi Bé nộp lại việc.
+
+### 3. Giao tiếp Thời gian thực Hai chiều (Real-time Socket.io Dual-Emit)
+
+- **Cơ chế Phát kép (Dual-Emit)**: Mọi sự kiện thay đổi vòng đời việc nhà (`chore_created`, `chore_submitted`, `chore_approved`, `chore_rejected`, `chore_updated`, `chore_deleted`) đều được phát theo phòng gia đình (`familyId`).
+- **Tối ưu trải nghiệm Frontend**: DTO sự kiện `chore_submitted` được bổ sung `kidName` và `message` động (ví dụ: _"Bé vừa hoàn thành việc... và cần Phụ huynh kiểm tra duyệt!"_) giúp UI của cả Phụ huynh và Bé lập tức cập nhật trạng thái mới mà không cần thực hiện polling hay tải lại trang.

@@ -23,6 +23,7 @@ if (Là Phụ huynh?) then (Đúng)
   endif
   if (Mã hợp lệ & Còn hạn?) then (Có)
     :Cập nhật familyId của User sang Family mới;
+    :Xóa mã mời khỏi DB (Mã mời dùng 1 lần);
     :Trả về thành công;
   else (Không)
     :Báo lỗi "Mã không hợp lệ hoặc đã hết hạn";
@@ -36,6 +37,7 @@ else (Là Trẻ em (chưa đăng nhập))
     :Lấy thông tin profile của Trẻ em trong Family;
     :Cập nhật Device Token (nếu có);
     :Sinh JWT Token (Access);
+    :Xóa mã mời khỏi DB (Mã mời dùng 1 lần);
     :Trả về Token đăng nhập;
   else (Không)
     :Báo lỗi "Mã không hợp lệ hoặc đã hết hạn";

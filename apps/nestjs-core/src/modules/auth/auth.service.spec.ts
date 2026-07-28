@@ -269,23 +269,22 @@ describe('AuthService', () => {
       mockPrisma.family.update.mockResolvedValueOnce({});
       mockPrisma.user.create.mockResolvedValueOnce({ id: 'k1', name: 'Kid' });
 
-      const result = await service.createInviteCodeForKid('p1', 'f1', 'Kid');
+      const result = await service.createInviteCode('p1', 'f1', 'k1');
       expect(result.inviteCode).toMatch(/^[0-9]{6}$/);
-      expect(result.childId).toBe('k1');
     });
 
-    // Kịch bản 12: Bé cố gắng đăng nhập (KidJoin) bằng một mã số không hợp lệ.
+    // Kịch bản 12: Bé cố gắng đăng nhập (joinFamily) bằng một mã số không hợp lệ.
     // Kỳ vọng: Trả về lỗi BadRequestException.
-    it('kidJoin should throw BadRequestException if code invalid', async () => {
+    it('joinFamily should throw BadRequestException if code invalid', async () => {
       mockPrisma.family.findUnique.mockResolvedValueOnce(null);
-      await expect(service.kidJoin({ inviteCode: '123456' })).rejects.toThrow(
+      await expect(service.joinFamily({ inviteCode: '123456' })).rejects.toThrow(
         BadRequestException,
       );
     });
 
-    // Kịch bản 13: Bé đăng nhập thành công bằng mã số hợp lệ (KidJoin).
+    // Kịch bản 13: Bé đăng nhập thành công bằng mã số hợp lệ (joinFamily).
     // Kỳ vọng: Trả về thông tin User của bé và Access Token.
-    it('kidJoin should successfully return tokens for kid', async () => {
+    it('joinFamily should successfully return tokens for kid', async () => {
       mockPrisma.family.findUnique.mockResolvedValueOnce({
         id: 'f1',
         inviteCode: '123456',
@@ -293,7 +292,7 @@ describe('AuthService', () => {
         users: [{ id: 'k1', role: Role.KID, deviceTokens: [] }],
       });
 
-      const result = await service.kidJoin({ inviteCode: '123456' });
+      const result = await service.joinFamily({ inviteCode: '123456' });
       expect(result.user.id).toBe('k1');
       expect(result.accessToken).toBe('mocked-token');
     });

@@ -16,7 +16,10 @@ export const CreateChoreSchema = z.object({
     .array(z.enum(['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']))
     .optional(),
   description: z.string().optional(),
+  imageUrl: z.string().optional(),
 });
+
+export const UpdateChoreSchema = CreateChoreSchema.partial();
 
 export const SubmitChoreSchema = z.object({
   proofImageUrl: z.string().url().optional(),
@@ -28,5 +31,6 @@ export const ReviewChoreSchema = z.object({
 });
 
 export type CreateChoreDtoType = z.infer<typeof CreateChoreSchema>;
+export type UpdateChoreDtoType = z.infer<typeof UpdateChoreSchema>;
 export type SubmitChoreDtoType = z.infer<typeof SubmitChoreSchema>;
 export type ReviewChoreDtoType = z.infer<typeof ReviewChoreSchema>;

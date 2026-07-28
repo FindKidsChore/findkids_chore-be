@@ -36,6 +36,8 @@ if (Hợp lệ?) then (Có)
     endif
     
     |NestJS (ChoreService)|
+    :Phát sự kiện WebSocket 'chore_created'
+    tới toàn bộ gia đình;
     :Gửi Push Notification
     "Việc nhà mới" tới Kid;
     :Trả kết quả 201 Created;

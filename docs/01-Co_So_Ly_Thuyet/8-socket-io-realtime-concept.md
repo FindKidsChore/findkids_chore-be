@@ -34,3 +34,18 @@ Dự án FINDKIDS CHORE sử dụng thư viện **Socket.io** (chạy trên Node
 - **Khả năng Fallback:** Ở một số mạng WiFi bị chặn cổng WebSocket, Socket.io sẽ tự động "hạ cấp" (fallback) xuống dùng HTTP Long-Polling để đảm bảo tin nhắn vẫn đến nơi.
 - **Auto-reconnect:** Nếu trẻ em đi vào thang máy (mất mạng 4G), kết nối Socket bị đứt. Khi ra khỏi thang máy, Socket.io tự động kết nối lại và khôi phục các phòng Chat.
 - **Room/Namespace Management:** Hỗ trợ sẵn API để chia phòng (Room), cực kỳ phù hợp với cấu trúc phân nhóm theo Gia đình (Family) của dự án.
+
+## 4. Kiến trúc Đồng bộ Cache Hiện đại (Event-driven Cache Invalidation / Signal-to-Invalidate)
+
+Trong hệ sinh thái ứng dụng di động ngày nay (React Native / Expo kết hợp **TanStack Query / React Query**), FINDKIDS CHORE áp dụng mô hình kiến trúc **Event-driven Cache Invalidation (hoặc Signal-to-Invalidate)** giữa WebSocket và Client State thay vì tự mutate cache trực tiếp:
+
+### Cách hoạt động:
+
+- **Socket.io đóng vai trò "Kênh Tín hiệu" (Signal Trigger):** Khi có thay đổi trên Server (ví dụ Bố/Mẹ duyệt việc xong, hoặc Bé nộp minh chứng mới), Server phát sự kiện (`chore_reviewed`, `chore_created`, `chore_updated`...) xuống Mobile App.
+- **Client Invalidation & Canonical Refetch:** Khi nhận sự kiện từ Socket, App không tự cộng/trừ điểm hay chỉnh sửa state cục bộ một cách phỏng đoán. Thay vào đó, App lập tức thực hiện `queryClient.invalidateQueries()` để làm mới cache từ **Canonical API** (`GetFamilyChores`, `GetFamilyDetails`).
+
+### Tại sao đây là chuẩn mực Best Practice cho FINDKIDS?
+
+1. **Single Source of Truth (Nguồn chân lý duy nhất):** Server Database luôn là nơi quyết định chính xác trạng thái và số sao cuối cùng của bé, loại bỏ hoàn toàn hiện tượng **Client-Server State Drift** (lệch trạng thái giữa máy Bé và máy Bố Mẹ).
+2. **Zero Memory/Cache Bug:** Tránh được các lỗi đồng bộ phức tạp khi có nhiều người dùng thao tác đồng thời hoặc kết nối mạng chập chờn.
+3. **Tối ưu Network-efficiency:** Với đặc thù ứng dụng Quản lý việc nhà gia đình (tần suất sự kiện vài lần đến vài chục lần trong ngày), một request HTTP GET nhẹ để cập nhật toàn bộ dữ liệu chuẩn xác đem lại sự an toàn và ổn định tuyệt đối mà không hề gây tải mạng.

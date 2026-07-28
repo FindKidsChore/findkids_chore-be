@@ -1,0 +1,53 @@
+@startuml UC_ChoreSubmit_Activity_Diagram
+title Sơ đồ Hoạt động (Activity Diagram) - Nghiệp vụ Bé Nộp Bài Làm Việc Nhà & Dual-Emit (UC_ChoreSubmit)
+
+start
+:Bé (Kid Client) chọn nhiệm vụ cần nộp bài\n(Trạng thái PENDING hoặc REJECTED);
+:Gửi yêu cầu PUT /api/v1/chores/{id}/submit\nkèm ảnh minh chứng (nếu có);
+
+if (Nhiệm vụ hợp lệ & đúng trạng thái?) then (Không)
+  :Trả về lỗi 400 Bad Request\n(CANNOT_SUBMIT_CHORE_IN_CURRENT_STATUS);
+  stop
+else (Có)
+  :Truy xuất thông tin Bé (kidName)\ntừ Database;
+  if (Yêu cầu ảnh chứng minh: requireProof == true?) then (Có)
+    if (Đã gửi ảnh proofImageUrl?) then (Không)
+      :Trả về lỗi 400 Bad Request\n(BAD_REQUEST_PROOF_REQUIRED);
+      stop
+    else (Có)
+      if (Cấu hình chấm điểm AI: aiReview == true?) then (Có)
+        :Gọi gRPC sang Python AI Service\n(fastapi-ai: analyzeChoreImage);
+        if (AI đánh giá đạt: isApproved == true & confidence >= 0.8?) then (Đạt)
+          :Cập nhật ảnh minh chứng (proofImageUrl)\nvà xóa parentFeedback;
+          :Thực thi Transaction duyệt (APPROVED)\nvà cộng sao cho Bé;
+          :Phát sự kiện Socket 'chore_submitted' (APPROVED)\nvào phòng gia đình (familyId);
+          :Gửi Push Notification (CHORE_AUTO_APPROVED)\ncho Phụ huynh;
+        else (Không đạt / Không chắc chắn)
+          if (AI từ chối chắc chắn: isApproved == false?) then (Từ chối)
+            :Cập nhật trạng thái REJECTED\nvà ghi feedback từ AI;
+            :Phát sự kiện Socket 'chore_submitted' (REJECTED)\nvào phòng gia đình;
+          else (AI confidence < 0.8 / Lỗi gRPC)
+            :Chuyển trạng thái WAITING_APPROVAL\n(Chờ Phụ huynh duyệt thủ công);
+            :Ghi nhận lời nhắc cảnh báo AI vào parentFeedback;
+            :Phát sự kiện Socket 'chore_submitted' (WAITING_APPROVAL)\nkèm kidName và message;
+            :Gửi Push Notification (CHORE_WAITING_APPROVAL)\ncho Phụ huynh;
+          endif
+        endif
+      else (Không dùng AI)
+        :Chuyển trạng thái WAITING_APPROVAL\n(Chờ Phụ huynh duyệt thủ công);
+        :Cập nhật proofImageUrl & làm sạch parentFeedback (null);
+        :Phát sự kiện Socket 'chore_submitted' (WAITING_APPROVAL)\nkèm kidName và message vào phòng gia đình;
+        :Gửi Push Notification (CHORE_WAITING_APPROVAL)\ncho Phụ huynh;
+      endif
+    endif
+  else (Không yêu cầu ảnh chứng minh)
+    :Chuyển trạng thái WAITING_APPROVAL\n(Bắt buộc Phụ huynh kiểm tra duyệt thủ công);
+    :Làm sạch phản hồi cũ (parentFeedback = null);
+    :Phát sự kiện Socket 'chore_submitted' (WAITING_APPROVAL)\nkèm kidName và message vào phòng gia đình (familyId);
+    :Gửi Push Notification (CHORE_WAITING_APPROVAL)\ncho Phụ huynh;
+  endif
+endif
+
+:Trả về kết quả 200 OK cho Bé;
+stop
+@enduml
