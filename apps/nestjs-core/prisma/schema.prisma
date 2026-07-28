@@ -101,7 +101,6 @@ model Transaction {
 
 enum ChoreStatus {
   PENDING // Đang chờ làm
-  IN_PROGRESS // Đã nhận làm, đang thực hiện
   WAITING_APPROVAL // Đã nộp minh chứng, chờ phụ huynh duyệt
   APPROVED // Phụ huynh (hoặc AI) đã duyệt và tặng sao
   REJECTED // Bị từ chối, yêu cầu làm lại
