@@ -50,25 +50,55 @@ Dự án áp dụng mô hình **Modular Monolith kết hợp Microservices** đ�
 
 ## 3. Hệ thống Tài liệu (Documentation)
 
-Toàn bộ tài liệu quy hoạch kiến trúc (Planning) đã được soạn thảo đầy đủ tại thư mục `docs/`:
+Toàn bộ tài liệu quy hoạch kiến trúc (Planning) và thiết kế hệ thống được cấu trúc chuẩn mực theo tiêu chuẩn Enterprise & Báo cáo Học thuật tại thư mục `docs/`:
 
-- **`docs/onboarding/`**: Hướng dẫn cho Developer mới (Kiến trúc, Cách chạy, Luồng nghiệp vụ, Turborepo).
-- **`docs/plans/`**: Chia thành 10 Module chi tiết từ `01` đến `10` chứa API Contract, JSON Schema và thiết kế Database (Postgres & MongoDB).
-- **`docs/code-flows/`**: Chứa các luồng nghiệp vụ chi tiết (ví dụ: `UC_EmailAuth-flow.md`).
-- **`docs/diagrams/`**: Chứa sơ đồ thiết kế chi tiết (ví dụ: `UC_EmailAuth` activity, sequence, class diagrams).
+- **`docs/01-Co_So_Ly_Thuyet/`**: Lý thuyết công nghệ nền tảng (Microservices, gRPC, Redis, BullMQ, Polyglot Persistence...).
+- **`docs/02-Kien_Truc_He_Thong/`**: Kiến trúc hệ thống tổng thể, Sơ đồ ERD Database (PostgreSQL & MongoDB), C4 Models, Cost Optimization, Security Plan.
+- **`docs/03-Thiet_Ke_Tinh_Nang/`**: Các Usecase chức năng chi tiết (`UC_Login`, `UC_ChoreAdd`, `UC_ChoreApprove`, `UC_ChoreUpdate`, `UC_AiScoring`,...). Mỗi Usecase bao gồm đầy đủ 3 sơ đồ chuẩn học thuật (`activity_diagram.puml`, `sequence_diagram.puml`, `class_diagram.puml`) và file truy vết `code_flow.md`.
+- **`docs/04-Bao_Cao_Chuyen_Sau/`**: Các tài liệu báo cáo chuyên sâu và giải pháp nâng cao (Realtime events, Exception handling, i18n,...).
+- **`docs/05-Trien_Khai_Van_Hanh/`**: Hướng dẫn Docker, CI/CD, vận hành DevOps trên các môi trường Dev/Staging/Prod.
+- **`docs/PROJECT_CONTEXT.md`**: Tài liệu bối cảnh và trạng thái hiện tại của dự án.
 
 ---
 
 ## 4. Trạng thái Hiện tại (Current State)
 
-- Hệ thống đã có thể khởi chạy hoàn hảo bằng lệnh: `npx turbo run dev`
-- Cả hai service (`nestjs-core` và `fastapi-ai`) đang giao tiếp trơn tru trên môi trường dev.
-- **Tiến độ code**: Đã Xong phần Setup. **Chưa viết Business Logic Code.**
+### 4.1. Tiến độ Kỹ thuật & Mã nguồn
+
+- Hệ thống khởi chạy hoàn hảo bằng lệnh: `npx turbo run dev` (`--ui=tui`).
+- Cả hai service (`nestjs-core` và `fastapi-ai`) đang giao tiếp trơn tru trên môi trường Dev qua gRPC/REST.
+- **Tiến độ nghiệp vụ (Business Logic Code)**: Đã triển khai hoàn chỉnh các Module chính:
+  - **Auth & Users**: Đăng ký, đăng nhập JWT, quản lý phiên, xác thực OTP email.
+  - **Family & Community**: Quản lý thành viên gia đình, mã mời tham gia gia đình, trò chuyện Locket/Chat thời gian thực (MongoDB + Socket.io).
+  - **Chore & Tasks**: Quản lý việc nhà, giao nhiệm vụ, cập nhật trạng thái việc nhà (`PENDING`, `WAITING_APPROVAL`, `APPROVED`, `REJECTED`), phê duyệt và thưởng điểm.
+  - **Ledger & Reward**: Hệ thống điểm/sao, đổi thưởng, giao dịch sổ cái (ACID Transaction bằng Prisma).
+  - **AI Scoring & Verification**: Chấm điểm tự động và nhận diện hình ảnh qua FastAPI YOLO & NLP.
+  - **Background Jobs**: Quản lý hàng đợi và tác vụ ngầm bằng BullMQ (@nestjs/bullmq, Redis).
+- Đã chuẩn hóa toàn bộ Swagger Docs + Zod Validation và tuân thủ nghiêm ngặt các quy tắc trong `.agents/`.
+
+### 4.2. Ghi chú Tích hợp Frontend - Backend & UX/UI (Integration Context)
+
+- **Vấn đề trải nghiệm trên màn hình "Nhiệm vụ" (Phụ huynh - Tab "Nhiệm vụ" với trạng thái `PENDING`)**:
+  - Hiện tại bên màn hình "Nhiệm vụ" của Phụ huynh, tại tab "Nhiệm vụ", các task có trạng thái `PENDING` (đang chờ) không có chế độ xem chi tiết nhiệm vụ (View Task Details). Khi bấm vào task `PENDING`, hệ thống chuyển sang form chỉnh sửa nhiệm vụ (Edit Task).
+  - **Quy ước & Định hướng tối ưu:**
+    - Backend đã/đang cung cấp đầy đủ endpoint lấy chi tiết nhiệm vụ (`GET /tasks/:id` hoặc `/chores/:id`) cho tất cả các trạng thái bao gồm `PENDING`.
+    - Cần thống nhất luồng UX giữa Frontend và Backend: Khi Phụ huynh nhấn vào một nhiệm vụ `PENDING`, nên hiển thị màn hình Xem chi tiết (Task Details) trước để kiểm tra thông tin (mô tả, số điểm, hạn chót, ảnh mẫu...), kèm theo nút chuyển sang chế độ Chỉnh sửa (Edit) nếu cần, nhằm nâng cao tính tiện dụng và nhất quán của toàn app.
+
+### 4.3. Cải tiến Luồng Nộp/Duyệt Việc nhà & Phát sự kiện Thời gian thực (Chore Submission & Realtime Dual-Emit)
+
+- **Chuẩn hóa Mô hình Trạng thái (Chore Status Simplification)**:
+  - Loại bỏ hoàn toàn trạng thái trung gian `IN_PROGRESS` khỏi quy trình và cơ sở dữ liệu. Vòng đời nhiệm vụ rút gọn thành: `PENDING` ➔ `WAITING_APPROVAL` ➔ `APPROVED`/`REJECTED`.
+- **Duyệt thủ công bắt buộc (Mandatory Manual Verification)**:
+  - Khi Bé hoàn thành và nộp nhiệm vụ, dù nhiệm vụ **có hoặc không yêu cầu ảnh chứng minh** (`requireProof = true` hoặc `false`), hệ thống không tự động duyệt (`Auto-approve`) mà luôn chuyển sang trạng thái `WAITING_APPROVAL` để Phụ huynh kiểm tra.
+  - Tự động làm sạch thông tin phản hồi cũ (`parentFeedback = null`) mỗi khi Bé nộp lại việc.
+- **Hệ thống Sự kiện Thời gian thực (Real-time Socket.io Dual-Emit)**:
+  - Phát sự kiện thời gian thực theo phòng gia đình (`familyId`) cho toàn bộ chu trình: `chore_created`, `chore_submitted`, `chore_approved`, `chore_rejected`, `chore_updated`, `chore_deleted`, `chore_reminder`.
+  - Event payload của `chore_submitted` tích hợp sẵn `kidName` và `message` động (ví dụ: _"Bé vừa hoàn thành việc... và cần Phụ huynh kiểm tra duyệt!"_) giúp UI của cả Phụ huynh và Bé được đồng bộ lập tức mà không cần polling hay tải lại trang.
+
+---
 
 ## 5. Bước tiếp theo (Next Steps)
 
-Cần bắt tay vào code các Logic nghiệp vụ theo thứ tự ưu tiên:
-
-1. Setup Cấu trúc Boilerplate cho `nestjs-core` (Prisma module, Middleware, JWT Strategy).
-2. Code Module xác thực (Auth - Đăng ký/Đăng nhập, sinh Code Mời).
-3. Thiết lập kết nối gRPC/REST từ NestJS sang FastAPI.
+1. **Tối ưu trải nghiệm UI/UX & Giao tiếp API FE-BE**: Phối hợp rà soát luồng hiển thị chi tiết nhiệm vụ (`PENDING` task) và các hành vi tương tác trên màn hình "Nhiệm vụ" của phụ huynh.
+2. **Kiểm thử & Đảm bảo hiệu năng**: Xây dựng Unit/Integration Test cho các module cốt lõi của NestJS và viết kịch bản kiểm thử tải K6 Load Test theo `.agents/rules/testing-standards.md`.
+3. **Đồng bộ Tài liệu Học thuật**: Duy trì cập nhật thường xuyên tài liệu thiết kế và các sơ đồ PlantUML trong `docs/03-Thiet_Ke_Tinh_Nang/` theo đúng quy trình `ai-development-workflow.md`.

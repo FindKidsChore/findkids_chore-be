@@ -22,7 +22,7 @@ rectangle "Hệ thống FINDKIDS CHORE" {
         usecase "Cấu hình lặp lại (Cron Schedule)" as UC_Schedule
         usecase "Sinh nhiệm vụ tự động (Assigned Chore)" as UC_AutoAssign
         usecase "Xem danh sách việc nhà" as UC_ViewChore
-        usecase "Nộp việc nhà (Upload ảnh)" as UC_SubmitChore
+        usecase "Nộp việc nhà (Upload ảnh & Dual-Emit)" as UC_SubmitChore
         usecase "Chấm điểm bằng AI YOLOv8" as UC_AiScoring
         usecase "Duyệt thủ công & Trả thưởng" as UC_ApproveChore
     }
@@ -79,5 +79,9 @@ kid --> UC_RealtimeNotif
 ' Hệ thống tự động
 system --> UC_AutoAssign
 system --> UC_AiScoring
+
+' Quan hệ phụ thuộc & mở rộng Usecase (Include & Extend)
+UC_SubmitChore ..> UC_RealtimeNotif : <<include>> (Dual-Emit)
+UC_SubmitChore ..> UC_AiScoring : <<extend>> (khi aiReview=true)
 
 @enduml

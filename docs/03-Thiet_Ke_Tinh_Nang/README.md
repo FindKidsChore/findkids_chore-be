@@ -1,33 +1,54 @@
-# DANH MỤC THUẬT TOÁN VÀ CƠ CHẾ CỐT LÕI (ALGORITHMS & CORE MECHANISMS)
+# CHƯƠNG 03: THIẾT KẾ TÍNH NĂNG CHI TIẾT (USE CASES & MODULE DESIGN)
 
-Thư mục này được lập ra với mục đích **lưu trữ, nghiên cứu và học tập** các tư duy giải quyết vấn đề (Problem-solving), các quyết định lựa chọn kiến trúc (Architecture Decisions), và các thuật toán (Algorithms) quan trọng đã được áp dụng trong dự án FINDKIDS CHORE.
+Thư mục này lưu trữ bản thiết kế nghiệp vụ chi tiết cho từng Usecase trong hệ thống **FindKids Chore**. Mỗi Usecase được tổ chức thành một thư mục độc lập và bắt buộc tuân thủ tiêu chuẩn học thuật cao nhất của Đồ án/Khóa luận.
 
-Bất cứ khi nào một tính năng phức tạp được phát triển, lập trình viên BẮT BUỘC phải tài liệu hóa "Tư duy đằng sau những dòng code" vào thư mục này để thế hệ sau (hoặc chính bản thân trong tương lai) có thể đọc lại và hiểu được **TẠI SAO** lại làm như vậy.
+## Tiêu chuẩn 4 Tài liệu cho mỗi Usecase:
 
-## Danh sách các tài liệu nghiên cứu hiện có:
+Mỗi thư mục `UC_<Tên_Usecase>/` bao gồm đủ 4 file:
 
-1. **[01-chore-cronjob-just-in-time.md](./01-chore-cronjob-just-in-time.md)**
-   - **Chủ đề:** Tối ưu hóa Database cho hệ thống Nhiệm vụ lặp lại (Recurring Tasks).
-   - **Từ khóa:** _Just-in-time Materialization, Cronjob, Virtual Projection, DB Bloat._
+1. `activity_diagram.puml`: Sơ đồ hoạt động (Activity Diagram) thể hiện luồng thao tác của người dùng và hệ thống.
+2. `sequence_diagram.puml`: Sơ đồ tuần tự (Sequence Diagram) mô tả giao tiếp giữa Client, NestJS Core, FastAPI AI, Database và Redis BullMQ.
+3. `class_diagram.puml`: Sơ đồ lớp (Class Diagram) thể hiện quan hệ giữa DTO, Controller, Service và Prisma/Mongoose Schemas.
+4. `code_flow.md`: Tài liệu truy vết mã nguồn chi tiết từng dòng (Line-by-line Traceability) sử dụng đường dẫn tương đối (Relative paths).
 
-2. **[02-family-leave-acid-transaction.md](./02-family-leave-acid-transaction.md)**
-   - **Chủ đề:** Xử lý rủi ro mất mát/mồ côi dữ liệu khi phá vỡ liên kết trong Cơ sở dữ liệu quan hệ (RDBMS).
-   - **Từ khóa:** _ACID, Prisma Transaction, Data Cascading, Orphan Records._
+---
 
-3. **[03-gamification-reward-state.md](./03-gamification-reward-state.md)**
-   - **Chủ đề:** Giải quyết bài toán chuyển đổi giá trị Ảo thành giá trị Thật.
-   - **Từ khóa:** _State Lifecycle, Inventory Management, Concurrency Control._
+## Danh sách 17 Usecase trong Dự án:
 
-4. **[04-ai-grpc-microservices-communication.md](./04-ai-grpc-microservices-communication.md)**
-   - **Chủ đề:** Giao tiếp hiệu năng cao giữa hệ thống Core (Node.js) và module Trí tuệ nhân tạo (Python).
-   - **Từ khóa:** _gRPC, Protocol Buffers, CPU-Bound vs I/O-Bound, Microservices Decoupling._
+### I. Nhóm Xác thực & Quản lý Người dùng (Auth & Account)
 
-5. **[05-concurrency-race-condition-locking.md](./05-concurrency-race-condition-locking.md)**
-   - **Chủ đề:** Chống gian lận khi mua đồ (Double-Spending) bằng kỹ thuật khóa cơ sở dữ liệu.
-   - **Từ khóa:** _Race Condition, Pessimistic Locking (SELECT FOR UPDATE), Data Integrity._
+1. **[UC_Register](./UC_Register/)**: Đăng ký tài khoản Phụ huynh & xác thực OTP Email qua BullMQ.
+2. **[UC_Login](./UC_Login/)**: Đăng nhập hệ thống bằng JWT Asymmetric Guard & Sliding Session.
+3. **[UC_DynamicJWT](./UC_DynamicJWT/)**: Cơ chế cấp phát và xác thực Token động bảo mật cao.
 
-6. **[10-jwt-sliding-session-stateless.md](./10-jwt-sliding-session-stateless.md)**
-   - **Chủ đề:** Tối ưu hóa Authentication với mô hình Không trạng thái và Phiên trượt.
-   - **Từ khóa:** _Sliding Session, Stateless JWT, Refresh Token Elimination, Real-time RBAC._
+### II. Nhóm Quản lý Gia đình & Cộng đồng (Family & Community)
 
-_(Thư mục này sẽ liên tục được cập nhật khi dự án mở rộng thêm các tính năng như AI Training Pipeline, NLP Sentiment Analysis, v.v.)_
+4. **[UC_FamilyJoin](./UC_FamilyJoin/)**: Tham gia gia đình bằng Mã mời (Invite Code) hoặc QR Code.
+5. **[UC_FamilyLeave](./UC_FamilyLeave/)**: Rời gia đình & xử lý an toàn dữ liệu mồ côi (Prisma ACID Transaction).
+6. **[UC_FamilyChat](./UC_FamilyChat/)**: Trò chuyện thời gian thực trong gia đình (Socket.io + MongoDB).
+7. **[UC_LocationTracking](./UC_LocationTracking/)**: Theo dõi vị trí an toàn của Trẻ em trong gia đình.
+
+### III. Nhóm Nhiệm vụ & Việc nhà (Chore & Task Management)
+
+8. **[UC_ChoreAdd](./UC_ChoreAdd/)**: Phụ huynh giao việc nhà mới (Một lần hoặc Lặp lại theo lịch Cronjob Just-in-time).
+9. **[UC_ChoreUpdate](./UC_ChoreUpdate/)**: Cập nhật thông tin, thay đổi hạn chót hoặc chỉnh sửa nhiệm vụ việc nhà.
+10. **[UC_ChoreSubmit](./UC_ChoreSubmit/)**: Bé nộp bài làm việc nhà (yêu cầu minh chứng hoặc không) & Phát sự kiện thời gian thực Dual-Emit (`WAITING_APPROVAL`).
+11. **[UC_ChoreApprove](./UC_ChoreApprove/)**: Phụ huynh kiểm tra minh chứng, phê duyệt hoặc từ chối nhiệm vụ đã nộp (`WAITING_APPROVAL`).
+
+> [!IMPORTANT]
+> **Ghi chú Chuẩn hóa UX/UI cho Màn hình "Nhiệm vụ" (Phụ huynh - Trạng thái PENDING):**
+>
+> - **Vấn đề ghi nhận:** Bên màn hình "Nhiệm vụ" của Phụ huynh, tại tab "Nhiệm vụ" với các task đang ở trạng thái `PENDING` (chờ làm), khi người dùng nhấn vào một task hiện tại đang hiển thị trực tiếp form Chỉnh sửa (Edit Task) thay vì xem chi tiết.
+> - **Quy ước API & UX/UI:** Backend cung cấp đầy đủ endpoint truy xuất chi tiết nhiệm vụ (`GET /chores/:id` và `GET /tasks/:id`) cho tất cả các trạng thái (`PENDING`, `WAITING_APPROVAL`, `APPROVED`, `REJECTED`). Khi tích hợp FE-BE, luồng UX chuẩn của Phụ huynh khi bấm vào một task `PENDING` là **Mở màn hình Xem chi tiết (Task Details)** trước (để xem mô tả, số điểm thưởng, hạn chót, ảnh mẫu...), kèm nút "Chỉnh sửa" để mở form Edit khi cần thay đổi.
+
+### IV. Nhóm Trí tuệ Nhân tạo & Minh chứng (AI & Proof Verification)
+
+12. **[UC_AiScoring](./UC_AiScoring/)**: Chấm điểm minh chứng ảnh việc nhà tự động bằng YOLOv8 qua gRPC Microservices.
+13. **[UC_DirectUploadS3](./UC_DirectUploadS3/)**: Tải ảnh minh chứng trực tiếp lên Cloud S3 bằng Presigned URL.
+
+### V. Nhóm Kinh tế Gia đình & Thống kê (Economy, Rewards & Analytics)
+
+14. **[UC_Ledger_Transfer](./UC_Ledger_Transfer/)**: Giao dịch điểm/sao (Ledger) đảm bảo tính toàn vẹn ACID chống Double-Spending.
+15. **[UC_BuyReward](./UC_BuyReward/)**: Trẻ đổi sao lấy phần thưởng & Phụ huynh duyệt đổi quà.
+16. **[UC_Badge](./UC_Badge/)**: Hệ thống danh hiệu, huy hiệu & chuỗi ngày chăm chỉ (Streaks).
+17. **[UC_Analytics](./UC_Analytics/)**: Thống kê báo cáo tiến độ và hiệu suất làm việc nhà hàng tuần/tháng.
