@@ -90,3 +90,43 @@ Thưa Hội đồng, hệ thống FindKids Chore gửi mã OTP bảo mật, cũn
 
 **4. Kết quả & Tương lai (Outcome & Future work):**
 Kết quả là hệ thống đã giải phóng hoàn toàn gánh nặng khỏi API Server. Trong tương lai, con `nestjs-worker` này có thể "gánh" thêm hàng loạt các tác vụ nặng khác như xử lý video tải lên, tính toán điểm số cuối tháng (cron jobs),... và có thể tự động nhân bản (Scale-out) độc lập khi hệ thống có hàng ngàn user.
+
+---
+
+## Phần 4: Cơ chế Nhắc nhở Nhiệm vụ khi đến giờ - Dual-Layer Reliability (Offline-First & Server Cron)
+
+Để bảo đảm Trẻ em **không bao giờ bỏ lỡ giờ làm việc nhà** (`alarmTime`, định dạng `HH:mm`) ngay cả trong các kịch bản thực tế khắc nghiệt (như thiết bị mất kết nối Internet, máy ngủ, hoặc tắt ứng dụng), hệ thống thiết lập kiến trúc **Dual-Layer Reliability (2 Tầng Bảo Vệ Kép)**:
+
+```
++-----------------------------------------------------------------------+
+|                TẦNG 1: CLIENT-SIDE LOCAL NOTIFICATION                 |
+|             (React Native / Expo Notifications - Offline First)       |
+|                                                                       |
+|  [Tải danh sách việc] ---> [syncDailyChoreAlarms] ---> [Lên lịch hẹn] |
+|                                                            |          |
+|                                                            v          |
+|                                               (Đúng giờ HH:mm nổ chuông)|
++-----------------------------------------------------------------------+
+                                   +
++-----------------------------------------------------------------------+
+|                TẦNG 2: SERVER-SIDE CRONJOB PUSH & REALTIME            |
+|             (Backend NestJS Worker - BullMQ Queue & Firebase)         |
+|                                                                       |
+|  [Cronjob 1 phút/lần] ---> [Quét DB alarmTime=HH:mm] ---> [Gửi Push]  |
+|                                                            |          |
+|                                                            v          |
+|                                             (Realtime Socket Banner)  |
++-----------------------------------------------------------------------+
+```
+
+### 1. Tầng 1 - Offline-First Local Push Notification (Trên máy Bé - Mobile App):
+
+- Khi ứng dụng Bé mở hoặc khi danh sách nhiệm vụ (`app/(kid)/chores.tsx`) được tải mới, hàm `syncDailyChoreAlarms(chores)` trong `notificationService.ts` được thi hành.
+- Hệ thống sẽ hủy lịch nhắc nhở cũ và tính toán đối tượng `Date` kích hoạt trong ngày cho từng công việc đang `PENDING` có `alarmTime > thời điểm hiện tại`.
+- Đặt báo thức nội bộ thông qua `Notifications.scheduleNotificationAsync` của Expo. Ngay cả khi thiết bị **không có kết nối mạng**, đến đúng `HH:mm` máy vẫn rung chuông, phát âm thanh và hiển thị thông báo.
+
+### 2. Tầng 2 - Server-Side Cronjob Push & Realtime (`nestjs-worker`):
+
+- Trong `ChoreCronService` tại `apps/nestjs-worker/src/modules/chore-cron/chore-cron.service.ts`, phương thức `@Cron(CronExpression.EVERY_MINUTE) handleChoreReminders()` được chạy mỗi phút.
+- Quét các bản ghi `AssignedChore` có `alarmTime === currentTime` và `status === 'PENDING'` trong ngày.
+- Với mỗi công việc tìm thấy, Worker tự động đẩy Job `'send-push'` vào hàng đợi BullMQ (`notifications` queue) để gửi **Push Notification** qua Firebase Admin SDK đến mọi thiết bị của bé, đồng thời phát sự kiện Realtime Socket `'chore_alarm'` để hiện banner ngay trên ứng dụng nếu đang mở.

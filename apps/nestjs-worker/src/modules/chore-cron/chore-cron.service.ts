@@ -1,5 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { Prisma } from '@prisma/client';
 
@@ -9,7 +11,10 @@ const DAY_MAP = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 export class ChoreCronService {
   private readonly logger = new Logger(ChoreCronService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @InjectQueue('notifications') private readonly notificationQueue: Queue,
+  ) {}
 
   /**
    * Chạy Cronjob định kỳ mỗi phút.
@@ -104,6 +109,73 @@ export class ChoreCronService {
       }
     } catch (error) {
       this.logger.error('Failed to run chore cron:', error);
+    }
+  }
+
+  /**
+   * Chạy Cronjob nhắc nhở nhiệm vụ định kỳ mỗi phút.
+   * Quét các công việc đang PENDING trong ngày có cài giờ alarmTime đúng với thời gian hiện tại
+   * để đẩy Job Push Notification vào hàng đợi BullMQ (gửi qua Firebase).
+   */
+  @Cron(CronExpression.EVERY_MINUTE)
+  async handleChoreReminders() {
+    try {
+      const now = new Date();
+      const currentHour = now.getHours().toString().padStart(2, '0');
+      const currentMinute = now.getMinutes().toString().padStart(2, '0');
+      const currentTime = `${currentHour}:${currentMinute}`;
+
+      const startOfToday = new Date(now);
+      startOfToday.setHours(0, 0, 0, 0);
+      const endOfToday = new Date(now);
+      endOfToday.setHours(23, 59, 59, 999);
+
+      const dueChores = await this.prisma.assignedChore.findMany({
+        where: {
+          alarmTime: currentTime,
+          status: 'PENDING',
+          OR: [
+            { dueDate: { gte: startOfToday, lte: endOfToday } },
+            { createdAt: { gte: startOfToday, lte: endOfToday } },
+          ],
+        },
+      });
+
+      if (!dueChores.length) return;
+      this.logger.log(
+        `Found ${dueChores.length} PENDING chore(s) due for reminder at ${currentTime}`,
+      );
+
+      for (const chore of dueChores) {
+        try {
+          await this.notificationQueue.add(
+            'send-push',
+            {
+              userId: chore.kidId,
+              title: '⏰ Đến giờ làm việc rồi bé ơi!',
+              body: `Nhiệm vụ "${chore.title}" đang chờ bé hoàn thành để nhận +${chore.starsReward} ⭐ đấy! Mở app ngay nào!`,
+              data: {
+                choreId: chore.id,
+                type: 'CHORE_REMINDER',
+              },
+            },
+            {
+              attempts: 3,
+              backoff: { type: 'exponential', delay: 2000 },
+            },
+          );
+          this.logger.log(
+            `Queued reminder push notification for Chore ID ${chore.id} (Kid: ${chore.kidId})`,
+          );
+        } catch (err) {
+          this.logger.error(
+            `Error queuing reminder for chore ID ${chore.id}:`,
+            err,
+          );
+        }
+      }
+    } catch (error) {
+      this.logger.error('Failed to run chore reminder cron:', error);
     }
   }
 }

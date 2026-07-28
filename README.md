@@ -131,7 +131,3 @@ npm run start:dev
 ```
 
 Sau khi khởi động thành công, bạn có thể truy cập **Swagger UI** tại: 👉 `http://localhost:3000/api/docs`
-
-## 📖 Dành cho AI Assistants
-
-Nếu bạn là một AI Agent đang làm việc trên dự án này, **BẮT BUỘC** bạn phải đọc các tài liệu tiêu chuẩn tại file [AGENTS.md](./AGENTS.md) và thư mục `.agents/` trước khi tiến hành viết code hay sửa đổi bất kỳ thứ gì!
