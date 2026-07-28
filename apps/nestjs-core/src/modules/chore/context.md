@@ -13,7 +13,7 @@ Quản lý các nghiệp vụ liên quan đến Việc nhà (Chore) của ứng 
       - Nếu AI trả về `isApproved = true`: Tự động gọi Transaction duyệt và cộng sao. Socket.io gửi event `chore_submitted` về máy Parent. Đẩy Push Notification báo cho Parent biết AI đã tự động duyệt.
       - Nếu AI trả về `isApproved = false` và `confidence < 0.8` hoặc có lỗi gọi gRPC (Timeout/Disconnect): Fallback chuyển về `WAITING_APPROVAL`, chờ phụ huynh duyệt thủ công. Gửi event `chore_submitted` và đẩy Push báo Parent vào kiểm tra.
       - Nếu AI trả về `isApproved = false` và `confidence >= 0.8`: Chuyển trạng thái `REJECTED`, ghi `parentFeedback` từ AI. Socket.io gửi event `chore_submitted` về máy Parent kèm feedback lỗi.
-  - Nếu `requireProof = false`: Tự động duyệt ngay lập tức và cộng sao. Gửi event `chore_submitted` và đẩy Push báo cho Parent.
+  - Nếu `requireProof = false`: Chuyển sang trạng thái `WAITING_APPROVAL` thay vì tự động duyệt, chờ phụ huynh kiểm tra duyệt thủ công. Gửi event `chore_submitted` kèm `kidName` và đẩy Push báo cho Phụ huynh với từ khóa chuẩn "Phụ huynh".
 - Parent duyệt qua `PUT /chores/:id/review`.
   - Nếu `APPROVED`: Chạy **Transaction SQL** để đổi trạng thái `APPROVED`, cộng `starsReward` vào `starBalance` của bé, và ghi một bản ghi vào bảng `Transaction` với type là `EARN`. Socket.io phát event `chore_reviewed` (status: APPROVED) sang máy bé. Đẩy Push Notification báo tin vui cho bé.
   - Nếu `REJECTED`: Đổi trạng thái thành `REJECTED`, cập nhật `parentFeedback`. Socket.io phát event `chore_reviewed` (status: REJECTED). Đẩy Push báo bé làm lại.

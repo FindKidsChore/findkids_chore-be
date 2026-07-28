@@ -67,7 +67,7 @@ export class ChoreService {
       },
     });
 
-    const parentName = parent.name || 'Bố/mẹ';
+    const parentName = parent.name || 'Phụ huynh';
     const kidName = kid.name || 'Bé';
     const notifyMsg = `${kidName} ơi, ${parentName} vừa thêm nhiệm vụ mới hãy vào xem nhé`;
 
@@ -217,6 +217,12 @@ export class ChoreService {
       throw new BadRequestException('CANNOT_SUBMIT_CHORE_IN_CURRENT_STATUS');
     }
 
+    const kid = await this.prisma.user.findUnique({
+      where: { id: kidId },
+      select: { name: true },
+    });
+    const kidName = kid?.name || 'Bé';
+
     if (chore.requireProof) {
       if (!dto.proofImageUrl) {
         throw new BadRequestException('BAD_REQUEST_PROOF_REQUIRED');
@@ -242,6 +248,7 @@ export class ChoreService {
               choreId,
               title: chore.title,
               kidId,
+              kidName,
               status: ChoreStatus.APPROVED,
               starsAwarded: chore.starsReward,
             });
@@ -260,6 +267,7 @@ export class ChoreService {
             this.logger.warn(
               `AI is unsure or unavailable, falling back to manual review. Confidence: ${response.confidence}`,
             );
+            const notifyMsg = `${kidName} vừa hoàn thành việc "${chore.title}" (AI cần hỗ trợ) và cần Phụ huynh kiểm tra duyệt!`;
             const result = await this.prisma.assignedChore.update({
               where: { id: choreId },
               data: {
@@ -273,12 +281,14 @@ export class ChoreService {
               choreId,
               title: chore.title,
               kidId,
+              kidName,
               status: ChoreStatus.WAITING_APPROVAL,
+              message: notifyMsg,
             });
             this.notificationService.queuePush({
               userId: chore.parentId,
               title: 'Bé đã nộp bài! 📸',
-              body: `Bé vừa hoàn thành việc ${chore.title} (AI cần hỗ trợ). Bố/mẹ vào kiểm tra nhé!`,
+              body: `Bé vừa hoàn thành việc ${chore.title} (AI cần hỗ trợ). Phụ huynh vào kiểm tra duyệt nhé!`,
               data: { choreId, type: 'CHORE_WAITING_APPROVAL' },
             });
             return result;
@@ -296,6 +306,7 @@ export class ChoreService {
               choreId,
               title: chore.title,
               kidId,
+              kidName,
               status: ChoreStatus.REJECTED,
               feedback: response.message,
             });
@@ -308,6 +319,7 @@ export class ChoreService {
         }
       }
 
+      const notifyMsg = `${kidName} vừa hoàn thành việc "${chore.title}" và cần Phụ huynh kiểm tra duyệt!`;
       const result = await this.prisma.assignedChore.update({
         where: { id: choreId },
         data: {
@@ -320,31 +332,41 @@ export class ChoreService {
         choreId,
         title: chore.title,
         kidId,
+        kidName,
         status: ChoreStatus.WAITING_APPROVAL,
+        message: notifyMsg,
       });
       this.notificationService.queuePush({
         userId: chore.parentId,
         title: 'Bé đã nộp bài! 📸',
-        body: `Bé vừa hoàn thành việc ${chore.title}. Bố/mẹ vào kiểm tra nhé!`,
+        body: `Bé vừa hoàn thành việc ${chore.title}. Phụ huynh vào kiểm tra duyệt nhé!`,
         data: { choreId, type: 'CHORE_WAITING_APPROVAL' },
       });
       return result;
     }
 
-    // Nếu không yêu cầu ảnh chứng minh -> Tự động duyệt ngay lập tức
-    const result = await this.executeApproveChoreTransaction(chore);
+    // Nếu không yêu cầu ảnh chứng minh -> Chuyển sang WAITING_APPROVAL để Phụ huynh duyệt thủ công
+    const notifyMsg = `${kidName} vừa hoàn thành việc "${chore.title}" và cần Phụ huynh kiểm tra duyệt!`;
+    const result = await this.prisma.assignedChore.update({
+      where: { id: choreId },
+      data: {
+        status: ChoreStatus.WAITING_APPROVAL,
+        parentFeedback: null,
+      },
+    });
     this.eventsGateway.emitToFamily(familyId, 'chore_submitted', {
       choreId,
       title: chore.title,
       kidId,
-      status: ChoreStatus.APPROVED,
-      starsAwarded: chore.starsReward,
+      kidName,
+      status: ChoreStatus.WAITING_APPROVAL,
+      message: notifyMsg,
     });
     this.notificationService.queuePush({
       userId: chore.parentId,
-      title: 'Bé đã hoàn thành! 🌟',
-      body: `Bé vừa hoàn thành việc ${chore.title} (Không yêu cầu minh chứng).`,
-      data: { choreId, type: 'CHORE_AUTO_APPROVED' },
+      title: 'Bé đã hoàn thành! ✨',
+      body: `Bé vừa hoàn thành việc ${chore.title}. Phụ huynh vào kiểm tra duyệt nhé!`,
+      data: { choreId, type: 'CHORE_WAITING_APPROVAL' },
     });
     return result;
   }
