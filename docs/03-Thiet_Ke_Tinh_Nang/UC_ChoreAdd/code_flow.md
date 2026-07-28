@@ -7,15 +7,17 @@ Tài liệu này giúp bạn ôn tập để trả lời Hội đồng Bảo v�
 - **Tên tính năng / Tên hàm xử lý chính**: Tính năng giao việc mới cho trẻ. Hàm xử lý chính là `createChore`.
 - **Vị trí file**: [chore.service.ts: L39-L93](../../../../apps/nestjs-core/src/modules/chore/chore.service.ts#L39-L93)
 - **Giải thích thuật toán / Kỹ thuật khó**:
-  - **Phân nhánh lưu trữ (Branching Logic)**: Hệ thống sử dụng một thuật toán "nhánh rẽ" dựa trên `repeatSchedule`. Việc lưu trực tiếp thành công việc vật lý (`AssignedChore`) kèm trường `repeatSchedule` kiểu JSON cho phép theo dõi lịch lặp lại hàng tuần hoặc hàng ngày. Cronjob (nhờ thư viện `bullmq` / nestjs-worker) sẽ chạy ngầm Just-in-time để sinh nhiệm vụ theo cấu hình lặp.
+  - **Mô Hình Chuẩn Template & Instance (Mẫu & Thực thi)**: Hệ thống phân tách rõ ràng giữa bản ghi **Bản mẫu Template** (`repeatSchedule != null`, `baseChoreId: null`) lưu giữ quy tắc lặp và các bản ghi **Bản thực thi Instance** (`baseChoreId = template.id`, `repeatSchedule: null`, `status: PENDING`) được sinh ra hàng ngày để trẻ em làm và phụ huynh duyệt.
+  - **Khởi tạo Instance Tức thì (Instant Instance Creation)**: Khi phụ huynh giao nhiệm vụ lặp lại mà ngày hôm nay thuộc lịch lặp, `createChore` ngoài việc lưu bản gốc Template sẽ tự động khởi tạo ngay 1 bản ghi Instance cho ngày hôm nay (`dueDate: endOfToday`), giúp bé thấy và thực hiện việc ngay lập tức mà không phải chờ Cronjob đêm.
   - **Phát Kép Sự Kiện Thời Gian Thực (Dual-Emit WebSocket)**: Khi nhiệm vụ được tạo, `ChoreService` gọi `EventsGateway.emitToFamily(familyId, 'chore_created', payload)` ([events.gateway.ts: L123-L133](../../../../apps/nestjs-core/src/modules/events/events.gateway.ts#L123-L133)). Gateway vừa phát sự kiện vào Room gia đình (`server.to(familyId).emit`), vừa phát fallback/broadcast toàn cục kèm `familyId` trong payload để đảm bảo 100% Client di động (Mobile App) nhận được sự kiện ngay lập tức.
   - **Hàng đợi Thông báo (BullMQ Push Queue)**: Đồng thời gửi job `queuePush` vào BullMQ thông báo tới thiết bị của bé với lời nhắn thân thiện: `"[Tên bé] ơi, [Tên bố/mẹ] vừa thêm nhiệm vụ mới hãy vào xem nhé"`.
 - **Luồng gọi (Call Flow)**:
   1. Phụ huynh gọi API `POST /api/v1/chores`. `ChoreController` tiếp nhận và gọi sang `ChoreService.createChore()` ([chore.service.ts: L39](../../../../apps/nestjs-core/src/modules/chore/chore.service.ts#L39)).
   2. Hệ thống kiểm tra xác thực và sự tồn tại của Phụ huynh (`Role.PARENT`) và Bé (`Role.KID`) trong cùng gia đình (`familyId`).
-  3. Tạo bản ghi mới vào bảng `AssignedChore` trong PostgreSQL qua Prisma (status: `PENDING`), lưu trữ `imageUrl` và `repeatSchedule`.
-  4. Phát sự kiện WebSocket `'chore_created'` qua `EventsGateway.emitToFamily()` để cập nhật UI Realtime cho cả gia đình.
-  5. Đẩy tin nhắn Push Notification vào hàng đợi BullMQ (`NotificationService.queuePush()`).
+  3. Tạo bản ghi Mẫu Template mới vào bảng `AssignedChore` trong PostgreSQL qua Prisma (status: `PENDING`), lưu trữ `repeatSchedule`.
+  4. Nếu ngày khởi tạo khớp lịch lặp, tự động tạo thêm bản ghi Instance thực thi cho ngày hôm nay (`baseChoreId = template.id`, `status: PENDING`).
+  5. Phát sự kiện WebSocket `'chore_created'` qua `EventsGateway.emitToFamily()` để cập nhật UI Realtime cho cả gia đình.
+  6. Đẩy tin nhắn Push Notification vào hàng đợi BullMQ (`NotificationService.queuePush()`).
 
 ## 2. Lấy Danh Sách Việc Nhà Cho Bé (Get Kid Chores)
 
