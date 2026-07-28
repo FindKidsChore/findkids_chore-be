@@ -67,6 +67,37 @@ export class ChoreService {
       },
     });
 
+    // Nếu là nhiệm vụ lặp lại và hôm nay khớp với lịch lặp, sinh ngay Instance cho ngày hôm nay
+    const DAY_MAP = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+    const todayStr = DAY_MAP[new Date().getDay()];
+    if (
+      Array.isArray(dto.repeatSchedule) &&
+      dto.repeatSchedule.includes(todayStr as any)
+    ) {
+      const endOfToday = new Date();
+      endOfToday.setHours(23, 59, 59, 999);
+
+      await this.prisma.assignedChore.create({
+        data: {
+          familyId,
+          parentId,
+          kidId: dto.kidId,
+          title: dto.title,
+          starsReward: dto.starsReward,
+          status: ChoreStatus.PENDING,
+          timeOfDay: dto.timeOfDay as any,
+          alarmTime: dto.alarmTime,
+          requireProof: dto.requireProof,
+          aiReview: dto.aiReview,
+          repeatSchedule: Prisma.DbNull, // Instance không lặp lại nữa
+          baseChoreId: chore.id, // Liên kết với Template gốc
+          dueDate: endOfToday,
+          description: dto.description,
+          imageUrl: dto.imageUrl,
+        },
+      });
+    }
+
     const parentName = parent.name || 'Phụ huynh';
     const kidName = kid.name || 'Bé';
     const notifyMsg = `${kidName} ơi, ${parentName} vừa thêm nhiệm vụ mới hãy vào xem nhé`;
