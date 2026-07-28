@@ -484,6 +484,8 @@ export class ChoreService {
       where: { id: choreId },
     });
 
+    this.eventsGateway.emitToFamily(familyId, 'chore_deleted', { id: choreId });
+
     return { success: true };
   }
 
