@@ -39,8 +39,8 @@ Là nơi lưu trữ tạm các gói hàng (Jobs) được xếp thành một hà
 
 ### C. Consumer / Worker (Kẻ làm thuê)
 
-Tại `NotificationProcessor.ts`, ta khởi tạo một Worker. Nó giống như một nhân viên cần mẫn đứng ở cửa kho Redis.
-Worker này chạy độc lập dưới **Background** (Không ảnh hưởng đến các request của User).
+Tại ứng dụng hoàn toàn tách biệt `apps/nestjs-worker`, ta khởi tạo một Worker (`NotificationProcessor.ts`). Nó giống như một nhân viên cần mẫn làm việc ở một tòa nhà khác, chỉ chuyên đứng canh ở cửa kho Redis.
+Việc tách riêng quá trình xử lý nền ra một app độc lập giúp hệ thống đạt khả năng Scale cực mạnh: Ta có thể chạy 10 con Server API Gateway và 5 con Server Worker một cách hoàn toàn tách biệt.
 
 - Nó mở kho Redis ra, lấy gói hàng đầu tiên.
 - Nó thấy nhãn `send-email`.

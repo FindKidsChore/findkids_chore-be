@@ -1,11 +1,6 @@
 # Báo cáo Tổng kết Tính năng: Module Shop & Real Rewards
 
-## Phần 1: Danh sách các File đã tạo/chỉnh sửa
-
-- `[MODIFY]` `apps/nestjs-core/src/modules/shop/shop.service.ts`: Cài đặt API `consumeReward` dùng để Bố/mẹ xác nhận đã trao thưởng (VD: mua kẹo, đi xem phim) cho trẻ.
-- `[MODIFY]` `apps/nestjs-core/src/modules/shop/shop.controller.ts`: Mở API endpoint `PATCH /api/v1/shop/inventory/:inventoryId/consume` dành riêng cho Parent.
-
-## Phần 2: Luồng tương tác (Flow & Architecture)
+## Phần 1: Sơ đồ Kiến trúc Tổng thể (Visual Diagram)
 
 Quá trình đổi thưởng ngoài đời thực đi từ lúc bé dùng "sao ảo" để mua (chuyển vào túi đồ) cho đến lúc phụ huynh duyệt trao ngoài đời thực.
 

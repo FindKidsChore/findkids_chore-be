@@ -1,14 +1,6 @@
 # Báo Cáo Chuyên Đề: Global Exception Filter & Cơ Chế Đa Ngôn Ngữ (i18n)
 
-## 1. Danh sách các File đã tạo/chỉnh sửa
-
-- **[NEW]** `apps/nestjs-core/src/shared/filters/http-exception.filter.ts`: Trái tim của hệ thống xử lý lỗi, nơi bắt mọi ngoại lệ HTTP trước khi chúng bay ra ngoài Client.
-- **[NEW]** `apps/nestjs-core/src/shared/constants/error-messages.constant.ts`: Từ điển chứa toàn bộ các mã lỗi (Error Codes) và nội dung thông báo tương ứng cho môi trường DEV và PROD.
-- **[NEW]** `apps/nestjs-core/src/shared/filters/context.md`: File tài liệu hóa bối cảnh của cơ chế xử lý lỗi.
-- **[MODIFY]** `apps/nestjs-core/src/app.module.ts`: Đăng ký `HttpExceptionFilter` vào luồng Dependency Injection toàn cục thông qua token `APP_FILTER`.
-- **[MODIFY]** 9 files Services/Controllers (như `shop.service.ts`, `chore.service.ts`, v.v.): Càn quét và thay thế toàn bộ chuỗi ký tự cứng (Hardcoded strings) bằng Hằng số lỗi.
-
-## 2. Luồng tương tác (Flow & Architecture)
+## Phần 1: Sơ đồ Kiến trúc Tổng thể (Visual Diagram)
 
 Luồng hoạt động của hệ thống giờ đây đã được quy chuẩn hóa thành một quy trình một chiều (One-way Flow) rất sạch sẽ:
 
@@ -19,7 +11,7 @@ Luồng hoạt động của hệ thống giờ đây đã được quy chuẩn 
 
 > Sơ đồ Tuần tự của kiến trúc này có thể xem chi tiết tại: `docs/diagrams/UC_ExceptionHandling_i18n/sequence_diagram.puml`.
 
-## 3. Kịch bản Thuyết trình trước Hội đồng (Presentation Pitch)
+## Phần 2: Kịch bản Thuyết trình (Pitch)
 
 Chào mừng Hội đồng đến với phần trình bày về **"Kiến trúc Xử lý Ngoại lệ Tập trung và Đa ngôn ngữ (i18n)"**.
 

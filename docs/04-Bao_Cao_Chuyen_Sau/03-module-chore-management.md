@@ -1,14 +1,6 @@
 # Báo cáo Tổng kết Tính năng: Module Chore
 
-## Phần 1: Danh sách các File đã tạo/chỉnh sửa
-
-- `[MODIFY]` `packages/ts-types/src/chore.schema.ts`: Cập nhật schema thêm `repeatSchedule` và `alarmTime`.
-- `[MODIFY]` `apps/nestjs-core/src/modules/chore/chore.service.ts`: Xử lý lưu `repeatSchedule` khi tạo chore, lọc các chore template khỏi danh sách hằng ngày.
-- `[MODIFY]` `apps/nestjs-core/prisma/schema.prisma`: Thêm cột `baseChoreId` vào bảng `AssignedChore` để liên kết các chore được sinh tự động với template gốc.
-- `[NEW]` `apps/nestjs-worker/src/modules/chore-cron/chore-cron.module.ts`: Khai báo module lập lịch sinh tự động Chore trên worker.
-- `[NEW]` `apps/nestjs-worker/src/modules/chore-cron/chore-cron.service.ts`: Logic Cronjob chạy định kỳ, quét các chore có `repeatSchedule`, kiểm tra `alarmTime` và tự động clone ra bản ghi `AssignedChore` mới cho ngày hôm đó.
-
-## Phần 2: Luồng tương tác (Flow & Architecture)
+## Phần 1: Sơ đồ Kiến trúc Tổng thể (Visual Diagram)
 
 Cronjob chạy độc lập trên `nestjs-worker` để giảm tải cho Core API (`nestjs-core`). Khi phụ huynh tạo một AssignedChore lặp lại, nó đóng vai trò là một template. Cronjob mỗi phút sẽ quét DB và tự động clone ra các instance cho trẻ thực hiện đúng giờ (alarmTime).
 
@@ -27,7 +19,7 @@ sequenceDiagram
     Worker->>DB: Clone ra AssignedChore (PENDING) cho trẻ
 ```
 
-## Phần 3: Kịch bản Thuyết trình trước Hội đồng (Presentation Pitch)
+## Phần 2: Kịch bản Thuyết trình trước Hội đồng (Pitch)
 
 **Vấn đề đặt ra (Problem):**
 Phụ huynh mong muốn giao việc nhà lặp lại hằng ngày hoặc theo lịch cố định (T2, T4, T6). Tuy nhiên, nếu bắt phụ huynh phải tạo thủ công (One-off Chore) mỗi ngày thì sẽ rất phiền toái.
@@ -48,7 +40,7 @@ Bố mẹ được hoàn toàn giải phóng khỏi việc giao việc thủ cô
 
 ---
 
-## Phần 4: Quy ước Giao tiếp FE-BE & Trải nghiệm Màn hình "Nhiệm vụ" (Parent UX - Task PENDING)
+## Phần 3: Quy ước Giao tiếp FE-BE & Trải nghiệm Màn hình "Nhiệm vụ" (Parent UX)
 
 ### 1. Phân tích hiện trạng trải nghiệm (UX Observation)
 
@@ -67,7 +59,7 @@ Bố mẹ được hoàn toàn giải phóng khỏi việc giao việc thủ cô
 
 ---
 
-## Phần 5: Cải tiến Quy trình Nộp/Duyệt Việc nhà & Phát sự kiện Thời gian thực (Chore Lifecycle & Real-time Dual-Emit)
+## Phần 4: Cải tiến Quy trình Nộp/Duyệt Việc nhà & Phát sự kiện Thời gian thực
 
 ### 1. Chuẩn hóa Mô hình Trạng thái (Chore Status Simplification)
 
@@ -86,3 +78,25 @@ Bố mẹ được hoàn toàn giải phóng khỏi việc giao việc thủ cô
 
 - **Cơ chế Phát kép (Dual-Emit)**: Mọi sự kiện thay đổi vòng đời việc nhà (`chore_created`, `chore_submitted`, `chore_approved`, `chore_rejected`, `chore_updated`, `chore_deleted`) đều được phát theo phòng gia đình (`familyId`).
 - **Tối ưu trải nghiệm Frontend**: DTO sự kiện `chore_submitted` được bổ sung `kidName` và `message` động (ví dụ: _"Bé vừa hoàn thành việc... và cần Phụ huynh kiểm tra duyệt!"_) giúp UI của cả Phụ huynh và Bé lập tức cập nhật trạng thái mới mà không cần thực hiện polling hay tải lại trang.
+
+---
+
+## Phần 5: Kiến trúc Direct Upload Ảnh Minh Chứng (AWS S3 Presigned URL)
+
+Một phần cực kỳ quan trọng trong luồng nộp bài (Submit Chore) của bé là **Tải ảnh minh chứng (Proof Image)**.
+
+### 1. Vấn đề của luồng tải ảnh truyền thống
+
+Thông thường, khi người dùng tải ảnh lên, Mobile App sẽ gửi nguyên cục Binary ảnh 5MB lên Server NestJS, sau đó Server NestJS mới tải tiếp 5MB đó lên AWS S3. Cách làm này tạo ra nút thắt cổ chai cực lớn (Memory & Bandwidth Bottleneck). Nếu có 100 bé nộp ảnh cùng lúc, Server sẽ phải gánh 500MB dữ liệu truyền qua lại, rất dễ bị OOM (Out Of Memory) và sập mạng.
+
+### 2. Giải pháp: Kiến trúc Direct Upload phi tập trung
+
+Chúng tôi thiết kế lại luồng upload theo chuẩn Serverless:
+
+- Bé bấm "Chụp ảnh" -> App gửi request xin phép (dung lượng chỉ 1KB) lên Server NestJS.
+- Server kiểm tra quyền hạn, dùng IAM Secret Key để **Ký một chữ ký điện tử (Presigned URL)** có thời hạn đúng 15 phút rồi trả về cho App.
+- App sử dụng đường link được cấp phép này để đẩy **trực tiếp 5MB ảnh thẳng lên AWS S3**.
+
+### 3. Ưu điểm Kiến trúc
+
+Nhờ cơ chế này, Server Backend NestJS hoàn toàn "rảnh tay" (Zero-Load), không phải tốn dù chỉ 1 MB RAM nào để chứa ảnh của user. Tốc độ upload của người dùng cũng tăng lên tối đa vì họ kết nối trực tiếp với hạ tầng CDN khổng lồ của Amazon.

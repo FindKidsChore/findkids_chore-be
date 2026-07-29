@@ -1,16 +1,6 @@
 # TỔNG KẾT VÀ THUYẾT TRÌNH: GAMIFICATION & REWARDS
 
-## Phần 1: Danh sách các File đã tạo/chỉnh sửa
-
-- **[NEW] `apps/nestjs-core/src/modules/gamification/gamification.module.ts`**: Đóng gói các tính năng Game hóa thành một Module độc lập, nhúng `PrismaModule` và `EventsModule`.
-- **[NEW] `apps/nestjs-core/src/modules/gamification/gamification.controller.ts`**: Cung cấp API `checkin`, `check-level` và `titles` cho Frontend Mobile gọi.
-- **[NEW] `apps/nestjs-core/src/modules/gamification/gamification.service.ts`**: Chứa Core Logic về cách tính điểm, nâng chuỗi (streak) và tự động xét duyệt thăng cấp (Level up).
-- **[MODIFY] `apps/nestjs-core/src/modules/gamification/gamification.service.ts`**: Bổ sung `@OnEvent('chore.approved')` để lắng nghe sự kiện, cấp phát Huy hiệu (Badges) và gửi Push Notification.
-- **[NEW] `apps/nestjs-core/prisma/seed.ts`**: Kịch bản (Script) khởi tạo các vật phẩm Avatar mặc định cho Cửa hàng (Mũ, Kính, Áo choàng...).
-- **[MODIFY] `apps/nestjs-core/src/modules/shop/shop.service.ts`**: Bổ sung luật Mutually Exclusive vào hàm `equipItem` (tự động cởi đồ cũ khi mặc đồ mới).
-- **[NEW] `apps/nestjs-core/src/modules/shop/shop.service.spec.ts`**: File Unit Test kiểm tra toàn bộ luồng Transaction.
-
-## Phần 2: Luồng tương tác (Flow & Architecture)
+## Phần 1: Sơ đồ Kiến trúc Tổng thể (Visual Diagram)
 
 Luồng hoạt động khi trẻ em thực hiện "Điểm danh hàng ngày" hoặc "Mua vật phẩm" được mô tả như sau:
 

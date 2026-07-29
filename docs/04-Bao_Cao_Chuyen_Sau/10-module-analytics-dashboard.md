@@ -1,19 +1,6 @@
 # TỔNG KẾT TÍNH NĂNG: ANALYTICS DASHBOARD
 
-## Phần 1: Danh sách các File đã tạo/chỉnh sửa
-
-- **[NEW] `apps/nestjs-core/src/modules/analytics/analytics.module.ts`**: Khai báo Analytics Module, import PrismaModule và AiModule.
-- **[NEW] `apps/nestjs-core/src/modules/analytics/analytics.controller.ts`**: Controller cung cấp các API endpoints cho thống kê Năng suất, Thu/chi Sao, và xem Nhận xét.
-- **[NEW] `apps/nestjs-core/src/modules/analytics/analytics.service.ts`**: Xử lý logic tính toán tỷ lệ hoàn thành công việc, phân tích dòng tiền và chứa Cronjob `@Cron` tự động sinh nhận xét (AI Insights).
-- **[NEW] `apps/nestjs-core/src/modules/analytics/dto/analytics.dto.ts`**: Định nghĩa Payload và Query params (như `timeframe`).
-- **[MODIFY] `apps/nestjs-core/src/modules/ai/ai.service.ts`**: Bổ sung hàm `generateDashboardInsights` để gọi gRPC sang Python AI Microservice phục vụ cho việc sinh nhận xét.
-- **[MODIFY] `apps/nestjs-core/prisma/schema.prisma`**: Thêm model `Insight` để lưu trữ lịch sử các nhận xét được sinh ra.
-- **[NEW] `apps/nestjs-worker/src/modules/analytics-cron/analytics-cron.module.ts`**: Module worker chạy độc lập.
-- **[NEW] `apps/nestjs-worker/src/modules/analytics-cron/analytics-cron.service.ts`**: Đóng vai trò **Producer** đẩy Job vào BullMQ.
-- **[NEW] `apps/nestjs-worker/src/modules/analytics-cron/analytics.processor.ts`**: Đóng vai trò **Consumer** xử lý Job từ Queue.
-- **[MODIFY] `apps/nestjs-worker/src/app.module.ts`**: Đăng ký Module chạy ngầm vào Worker App.
-
-## Phần 2: Luồng tương tác (Flow & Architecture)
+## Phần 1: Sơ đồ Kiến trúc Tổng thể (Visual Diagram)
 
 ### 1. Luồng xem thống kê Năng suất & Dòng tiền
 

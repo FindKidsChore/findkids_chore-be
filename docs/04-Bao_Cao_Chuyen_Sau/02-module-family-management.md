@@ -1,13 +1,6 @@
 # Báo cáo Tổng kết Tính năng: Module Family
 
-## Phần 1: Danh sách các File đã tạo/chỉnh sửa
-
-- `[MODIFY]` `packages/ts-types/src/family.schema.ts`: Khai báo validation Zod `UpdateFamilySchema` cho tính năng đổi tên Family.
-- `[MODIFY]` `apps/nestjs-core/src/modules/family/dto/family.dto.ts`: Bổ sung class DTO `UpdateFamilyDto` export dùng cho Swagger/Validation.
-- `[MODIFY]` `apps/nestjs-core/src/modules/family/family.service.ts`: Cài đặt logic cho `updateFamilyDetails` và đặc biệt là `leaveFamily` (xử lý bàn giao, xóa Chore và xóa tài khoản Parent).
-- `[MODIFY]` `apps/nestjs-core/src/modules/family/family.controller.ts`: Mở API endpoint `PATCH /api/v1/family` và `POST /api/v1/family/leave`.
-
-## Phần 2: Luồng tương tác (Flow & Architecture)
+## Phần 1: Sơ đồ Kiến trúc Tổng thể (Visual Diagram)
 
 Xử lý tác vụ rời gia đình (Leave Family) là một luồng phức tạp yêu cầu tính toàn vẹn dữ liệu cao (ACID) để không làm mất lịch sử điểm số của trẻ em.
 

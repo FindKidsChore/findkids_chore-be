@@ -1,14 +1,6 @@
 # TỔNG KẾT VÀ THUYẾT TRÌNH: HỆ THỐNG THÔNG BÁO (NOTIFICATIONS MODULE & WORKER)
 
-## Phần 1: Kiến trúc Microservices Mới
-
-Hệ thống thông báo ban đầu được gắn liền với `nestjs-core`, tuy nhiên sau quá trình nâng cấp kiến trúc, nhóm đã tiến hành **tách biệt hoàn toàn (Decoupling)** phần xử lý nền nặng nề ra thành một Microservice độc lập có tên là `nestjs-worker`.
-
-- **`nestjs-core`**: Đóng vai trò là API Gateway (Publisher), chỉ duy trì `NotificationService` để tiếp nhận các yêu cầu gửi thông báo từ nội bộ và ném thẳng vào Hàng đợi (Queue).
-- **`nestjs-worker`**: Đóng vai trò là Consumer / Background Service, chạy ngầm không cần HTTP Server. Nó chứa `NotificationProcessor`, `EmailService`, và `PushService` để lấy dữ liệu từ Queue và thực thi giao tiếp với Google Firebase / Resend.
-- **`@findkids/ts-types`**: Một Monorepo Package chứa các Data Transfer Object (như `SendEmailPayload`) được biên dịch sẵn, đảm bảo cả Core và Worker đều hiểu chung một cấu trúc dữ liệu khi giao tiếp qua Redis (Type Safety in Distributed Systems).
-
-## Phần 2: Luồng tương tác (Flow & Architecture)
+## Phần 1: Sơ đồ Kiến trúc Tổng thể (Visual Diagram)
 
 Hệ thống được thiết kế theo mô hình **Event-driven Asynchronous (Bất đồng bộ qua Hàng đợi)** nhằm tối đa hóa hiệu năng.
 
@@ -93,7 +85,7 @@ Kết quả là hệ thống đã giải phóng hoàn toàn gánh nặng khỏi 
 
 ---
 
-## Phần 4: Cơ chế Nhắc nhở Nhiệm vụ khi đến giờ - Dual-Layer Reliability (Offline-First & Server Cron)
+## Phần 3: Cơ chế Nhắc nhở Nhiệm vụ khi đến giờ - Dual-Layer Reliability (Offline-First & Server Cron)
 
 Để bảo đảm Trẻ em **không bao giờ bỏ lỡ giờ làm việc nhà** (`alarmTime`, định dạng `HH:mm`) ngay cả trong các kịch bản thực tế khắc nghiệt (như thiết bị mất kết nối Internet, máy ngủ, hoặc tắt ứng dụng), hệ thống thiết lập kiến trúc **Dual-Layer Reliability (2 Tầng Bảo Vệ Kép)**:
 

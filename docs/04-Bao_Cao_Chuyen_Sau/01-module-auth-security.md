@@ -1,18 +1,6 @@
 # BÁO CÁO VÀ THUYẾT TRÌNH: TÍNH NĂNG AUTHENTICATION, OTP & RBAC
 
-## Phần 1: Danh sách các File đã tạo và chỉnh sửa
-
-- **[NEW/MODIFY]** `apps/nestjs-core/src/modules/auth/auth.controller.ts`: Tiếp nhận HTTP Request liên quan đến xác thực (đăng nhập Google, join family, mã PIN, gửi & xác thực OTP). Bổ sung API `POST /otp/send` và `POST /otp/verify` kèm đầy đủ Swagger Docs.
-- **[NEW/MODIFY]** `apps/nestjs-core/src/modules/auth/auth.service.ts`: Chứa toàn bộ logic xử lý (gọi Prisma, JWT, Google Auth Library). Tích hợp `Resend` SDK, sinh mã OTP 6 số, cập nhật vào Database và gửi email tới người dùng. Xử lý logic verify và trả về JWT Token.
-- **[NEW/MODIFY]** `apps/nestjs-core/src/modules/auth/dto/auth.dto.ts` & `packages/ts-types/src/auth.schema.ts`: Định nghĩa các schema Zod validation cho request body (`SendOtpSchema`, `VerifyOtpSchema`, v.v.).
-- **[NEW]** `apps/nestjs-core/src/modules/auth/strategies/jwt.strategy.ts` & `jwt-auth.guard.ts`: Cấu hình Passport Strategy để giải mã và xác thực token.
-- **[MODIFY]** `apps/nestjs-core/prisma/schema.prisma`: Bổ sung trường `otpCode` và `otpExpiresAt` vào model `User` để hỗ trợ lưu trữ trạng thái của quá trình xác thực OTP.
-- **[NEW]** `apps/nestjs-core/src/common/decorators/roles.decorator.ts`: Tạo decorator `@Roles()` để gắn Role mong muốn (KID, PARENT) vào Metadata của từng Controller/Route.
-- **[NEW]** `apps/nestjs-core/src/common/guards/roles.guard.ts`: Logic phân quyền trung tâm (RBAC), đọc `user.role` từ JWT và đối chiếu với Metadata của Route để cấp phép hoặc ném lỗi 403 Forbidden.
-
----
-
-## Phần 2: Luồng tương tác (Flow & Architecture)
+## Phần 1: Sơ đồ Kiến trúc Tổng thể (Visual Diagram)
 
 ### 1. Đăng nhập cơ bản & Sliding Session
 

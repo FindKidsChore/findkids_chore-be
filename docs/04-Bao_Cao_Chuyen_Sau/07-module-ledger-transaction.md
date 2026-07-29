@@ -1,13 +1,6 @@
 # TỔNG KẾT VÀ THUYẾT TRÌNH TÍNH NĂNG: LEDGER MODULE (SỔ CÁI)
 
-## Phần 1: Danh sách các File đã tạo/chỉnh sửa
-
-- **[NEW]** `apps/nestjs-core/src/modules/ledger/ledger.controller.ts`: Tiếp nhận HTTP Request (thưởng/phạt thủ công, xem lịch sử, và **Chuyển sao - Transfer**).
-- **[NEW]** `apps/nestjs-core/src/modules/ledger/ledger.service.ts`: Xử lý giao dịch ACID trung tâm, tương tác trực tiếp với Prisma `$transaction` và áp dụng **Pessimistic Locking**.
-- **[NEW]** `apps/nestjs-core/src/modules/ledger/dto/ledger.dto.ts`: Zod schema validation thông qua package `@findkids/ts-types`.
-- **[NEW]** `packages/ts-types/src/ledger.schema.ts`: Định nghĩa schema cho ManualTransaction, HistoryQuery và TransferStars.
-
-## Phần 2: Luồng tương tác (Flow & Architecture)
+## Phần 1: Sơ đồ Kiến trúc Tổng thể (Visual Diagram)
 
 Module Ledger đóng vai trò như một ngân hàng nội bộ. Dưới đây là luồng giao dịch được gọi từ các Controller:
 

@@ -1,13 +1,6 @@
 # BÁO CÁO TÍNH NĂNG: EVENTS MODULE (SOCKET.IO)
 
-## Phần 1: Danh sách các File đã tạo/chỉnh sửa
-
-- [NEW] `apps/nestjs-core/src/modules/events/events.module.ts`: Khai báo Module sự kiện thời gian thực.
-- [MODIFY] `apps/nestjs-core/src/modules/events/events.gateway.ts`: Mở rộng để xử lý Message Chat và Live Tracking GPS.
-- [NEW] `apps/nestjs-core/src/modules/events/context.md`: Tài liệu kỹ thuật bối cảnh cho Events Module.
-- [MODIFY] `apps/nestjs-core/src/app.module.ts`: Khai báo import `EventsModule` vào hệ thống chính.
-
-## Phần 2: Luồng tương tác (Flow & Architecture)
+## Phần 1: Sơ đồ Kiến trúc Tổng thể (Visual Diagram)
 
 Hệ thống Events Gateway hoạt động như một trạm thu phát tín hiệu riêng tư. Khi người dùng mở App, App sẽ cố gắng kết nối Socket kèm theo JWT Token. Gateway giải mã Token này để biết người dùng thuộc gia đình nào (`familyId`), sau đó xếp người dùng vào đúng Room tương ứng.
 Khi có sự kiện từ các Module khác (như `ChoreService`), Server sẽ chỉ Broadcast dữ liệu tới duy nhất Room của gia đình đó.
