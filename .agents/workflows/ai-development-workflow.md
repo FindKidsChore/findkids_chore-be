@@ -17,12 +17,14 @@
 ## 3. Thực Thi Code (Execution)
 
 - Sau khi đã chắc chắn đang ở đúng nhánh (branch) mới tạo và có kế hoạch đã được duyệt, AI mới chính thức bắt đầu thực thi việc sinh code, sửa file và áp dụng các thay đổi vào hệ thống.
+- **Kiểm tra Hậu kiểm (Post-validation) với Script:** Nếu AI sử dụng các đoạn Script tự động để sửa đổi file hàng loạt (Mass Edit/Regex), AI **BẮT BUỘC** phải kiểm tra kỹ các trường hợp ngoại lệ (Edge cases) hoặc dùng công cụ View File kiểm tra ngẫu nhiên để đảm bảo script không bỏ sót. Tuyệt đối không tự tin 100% vào Script.
 - **Kiểm tra Kỹ năng (Skill Checks):** Trước khi bắt tay vào viết code, AI **BẮT BUỘC** phải rà soát qua thư mục `.agents/skills/` (Ví dụ: `swagger-documentation`) để xem dự án có yêu cầu bắt buộc nào về mặt kỹ thuật không. AI phải áp dụng chính xác các thư viện, decorator và kiến trúc đã được quy định trong các file SKILL này.
 - **Quy tắc Comment Code:** Trong quá trình viết code, AI **BẮT BUỘC** phải thêm các comment (chú thích) rõ ràng cho các dòng code xử lý logic phức tạp, đồng thời phải viết comment chuẩn (như JSDoc/Docstring) để giải thích chi tiết mục đích và chức năng của các hàm. Điều này đảm bảo User hoặc các AI khác khi đọc lại code sau này sẽ hiểu ngay lập tức.
 
 ## 4. Cập Nhật Kho Tài Liệu Học Thuật & Bối Cảnh (Documentation Updates)
 
 - Ngay sau khi hoàn thành code, AI **BẮT BUỘC** phải cập nhật lại file `context.md` của module vừa xử lý để bảo toàn "bộ não" kỹ thuật cho các lần làm việc sau (tham khảo `feature-context.md`).
+- **Cập nhật Mục lục (README/Index):** BẤT CỨ KHI NÀO AI thêm mới, xóa bỏ, hoặc gộp (merge) các file trong một thư mục (đặc biệt là `docs/`), AI **BẮT BUỘC** phải rà soát và cập nhật file `README.md` hoặc file Mục lục của thư mục đó (nếu có) để đảm bảo đồng bộ.
 - Đặc biệt chú ý hệ thống thư mục `docs/`. Vì dự án phục vụ cho việc học tập, nghiên cứu khoa học và bảo vệ Khóa luận, AI **BẮT BUỘC** phải rà soát và tự động sinh thêm/cập nhật tài liệu vào các thư mục sau (nếu tính năng có liên quan):
   - **LƯU Ý VỀ MERMAID:** Mọi sơ đồ sinh ra trong các file Markdown (`.md`) thuộc thư mục `docs/` **BẮT BUỘC** phải tuân thủ quy tắc tại `rules/mermaid-diagram-standards.md`.
   - **`docs/03-Thiet_Ke_Tinh_Nang/UC_<Tên_Usecase>/`**: [QUAN TRỌNG TỐI CAO] AI **BẮT BUỘC** phải đọc và tuân thủ tuyệt đối bộ luật tại `rules/feature-diagram-standards.md` để sinh ra bộ 3 sơ đồ PlantUML (Activity, Sequence, Class) vào thư mục riêng biệt, trong đó bắt buộc phải có thẻ Header ghi chú tính năng tham chiếu tới Usecase nào.

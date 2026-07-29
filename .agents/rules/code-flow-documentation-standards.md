@@ -11,6 +11,7 @@ Tất cả tài liệu giải thích luồng code phải được lưu tại th�
 Tài liệu Code Flow BẮT BUỘC phải bao gồm các yếu tố sau:
 
 - **Tên tính năng / Tên hàm xử lý chính**: Trình bày rõ ràng hàm/phương thức nào chịu trách nhiệm chính.
+- **Thư viện sử dụng (NPM Packages)**: AI **BẮT BUỘC** phải rà soát file `package.json`, liệt kê chính xác các thư viện (ví dụ: `bcrypt`, `bullmq`, `nestjs-zod`) được dùng trong luồng này và giải thích chi tiết thư viện đó dùng làm gì.
 - **Giải thích thuật toán / Kỹ thuật khó**: Giải thích chi tiết các đoạn code phức tạp (VD: Pessimistic Locking, BullMQ Worker, Socket.io, JWT Auth, Event-Driven) dưới góc độ "trả lời câu hỏi của Hội đồng".
 - **Luồng gọi (Call Flow)**: Liệt kê từng bước (Step-by-step) cách Client gọi lên Controller, Controller gọi xuống Service, Service giao tiếp với Database.
 

@@ -30,7 +30,9 @@ Mỗi khi nhận yêu cầu phát triển tính năng mới hoặc sửa lỗi, 
 Để đảm bảo không bỏ sót yêu cầu, AI **BẮT BUỘC** phải:
 
 1. Ngay lập tức tạo hoặc cập nhật file Artifact `task.md` chứa một Checklist 6 bước tương ứng với file quy trình (Lên kế hoạch, Nhánh Git, Thực thi code, Cập nhật tài liệu, Tổng kết thuyết trình, Commit).
-2. Khi tới **Bước 4 (Cập nhật tài liệu)**, AI BẮT BUỘC phải tạo một thư mục riêng cho Usecase tại `docs/03-Thiet_Ke_Tinh_Nang/UC_<Tên_Usecase>/` (ví dụ: `docs/03-Thiet_Ke_Tinh_Nang/UC_BuyReward/`) và sinh ra đủ 3 file sơ đồ chuẩn học thuật: `activity_diagram.puml`, `sequence_diagram.puml`, `class_diagram.puml` nếu áp dụng.
-3. Khi tới **Bước 4**, AI BẮT BUỘC phải update các file sơ đồ tổng thể trong `docs/02-Kien_Truc_He_Thong/`.
-4. Khi tới **Bước 4**, AI BẮT BUỘC phải tạo thêm file Code Flow tại `docs/03-Thiet_Ke_Tinh_Nang/UC_<Tên_Usecase>/code_flow.md` (nằm chung thư mục với sơ đồ) và tuân thủ tuyệt đối việc dùng đường dẫn tương đối (Relative path) trỏ đến dòng mã nguồn theo cấu trúc gạch đầu dòng (Bullet List).
-5. Không bao giờ được báo cáo hoàn thành công việc nếu checklist trong `task.md` chưa được đánh dấu `[x]` đầy đủ.
+2. Khi tới **Bước 3 (Thực thi code)**, AI BẮT BUỘC phải cẩn thận với các Script sửa file hàng loạt. Luôn có bước **Hậu kiểm (Post-validation)** để đảm bảo script không bỏ sót các trường hợp ngoại lệ.
+3. Khi tới **Bước 4 (Cập nhật tài liệu)**, AI BẮT BUỘC phải tạo một thư mục riêng cho Usecase tại `docs/03-Thiet_Ke_Tinh_Nang/UC_<Tên_Usecase>/` (ví dụ: `docs/03-Thiet_Ke_Tinh_Nang/UC_BuyReward/`) và sinh ra đủ 3 file sơ đồ chuẩn học thuật: `activity_diagram.puml`, `sequence_diagram.puml`, `class_diagram.puml` nếu áp dụng.
+4. Khi tới **Bước 4**, AI BẮT BUỘC phải update các file sơ đồ tổng thể trong `docs/02-Kien_Truc_He_Thong/`.
+5. Khi tới **Bước 4**, AI BẮT BUỘC phải tạo thêm file Code Flow tại `docs/03-Thiet_Ke_Tinh_Nang/UC_<Tên_Usecase>/code_flow.md` (nằm chung thư mục với sơ đồ) và tuân thủ tuyệt đối việc dùng đường dẫn tương đối (Relative path) trỏ đến dòng mã nguồn, **đồng thời phải liệt kê và giải thích các thư viện NPM được sử dụng**.
+6. Khi tới **Bước 4**, nếu tạo/xóa/gộp file trong một thư mục, AI **BẮT BUỘC** phải cập nhật lại file `README.md` hoặc Mục lục của thư mục đó.
+7. Không bao giờ được báo cáo hoàn thành công việc nếu checklist trong `task.md` chưa được đánh dấu `[x]` đầy đủ.
