@@ -78,18 +78,18 @@ export class AuthController {
   }
 
   /**
-   * Đăng xuất và đưa token vào blacklist.
+   * Đăng xuất và xóa phiên trên Redis (Single Sign-Out).
    */
   @Post('logout')
   @HttpCode(200)
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Logout and blacklist token' })
+  @ApiOperation({ summary: 'Logout and terminate session on Redis' })
   @ApiResponse({ status: 200, description: 'Logout successful' })
   async logout(@Req() req: Request & { user: any }) {
     const authHeader = req.headers.authorization;
     const token = authHeader?.split(' ')[1] as string;
-    return this.authService.logout(token, req.user.exp);
+    return this.authService.logout(token);
   }
 
   /**
