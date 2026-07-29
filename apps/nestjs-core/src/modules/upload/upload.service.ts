@@ -2,8 +2,11 @@ import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import * as crypto from 'crypto';
-import { PresignedUrlsDto, PresignedUrlsResponseDto, PresignedUrlResponseItemDto } from './dto/upload.dto';
+import {
+  PresignedUrlsDto,
+  PresignedUrlsResponseDto,
+  PresignedUrlResponseItemDto,
+} from './dto/upload.dto';
 
 @Injectable()
 export class UploadService {
@@ -13,9 +16,18 @@ export class UploadService {
   private readonly cloudFrontUrl: string;
 
   constructor(private readonly configService: ConfigService) {
-    const region = this.configService.get<string>('CLOUD_REGION', 'ap-southeast-1');
-    const accessKeyId = this.configService.get<string>('CLOUD_ACCESS_KEY_ID', '');
-    const secretAccessKey = this.configService.get<string>('CLOUD_SECRET_ACCESS_KEY', '');
+    const region = this.configService.get<string>(
+      'CLOUD_REGION',
+      'ap-southeast-1',
+    );
+    const accessKeyId = this.configService.get<string>(
+      'CLOUD_ACCESS_KEY_ID',
+      '',
+    );
+    const secretAccessKey = this.configService.get<string>(
+      'CLOUD_SECRET_ACCESS_KEY',
+      '',
+    );
     this.bucketName = this.configService.get<string>('CLOUD_BUCKET_NAME', '');
 
     let cfUrl = this.configService.get<string>('CLOUDFRONT_URL', '');
@@ -45,7 +57,6 @@ export class UploadService {
       throw new BadRequestException('FILES_LIST_REQUIRED');
     }
 
-    const folder = dto.folder || 'avatars';
     const results: PresignedUrlResponseItemDto[] = [];
 
     for (const fileItem of dto.files) {
@@ -63,8 +74,24 @@ export class UploadService {
       };
       const ext = extMap[fileItem.fileType] || 'jpg';
 
-      // Sinh tên file độc nhất: folder/user_{userId}_{timestamp}_{uuid}.{ext}
-      const filename = `${folder}/user_${userId}_${Date.now()}_${crypto.randomUUID()}.${ext}`;
+      const targetUserId = dto.targetUserId || userId;
+      const choreId = dto.choreId;
+      const timestamp = Date.now();
+
+      let filename = '';
+      if (dto.category === 'chore_proof') {
+        const cId = choreId || 'general';
+        filename = `chores/users/${targetUserId}/tasks/${cId}/proof-${timestamp}.${ext}`;
+      } else if (
+        dto.category === 'chore_icon' ||
+        (choreId && dto.folder === 'chores')
+      ) {
+        const cId = choreId || 'general';
+        filename = `avatars/chores/${cId}/icon-${timestamp}.${ext}`;
+      } else {
+        // Profile avatar
+        filename = `avatars/users/${targetUserId}/avatar-${timestamp}.${ext}`;
+      }
 
       // Tạo S3 PutObjectCommand
       const command = new PutObjectCommand({
@@ -74,7 +101,9 @@ export class UploadService {
       });
 
       // Ký Presigned URL có thời hạn 15 phút (900 giây)
-      const uploadUrl = await getSignedUrl(this.s3Client, command, { expiresIn: 900 });
+      const uploadUrl = await getSignedUrl(this.s3Client, command, {
+        expiresIn: 900,
+      });
 
       // Ghép CloudFront CDN URL chính thức
       const fileUrl = this.cloudFrontUrl
@@ -87,7 +116,9 @@ export class UploadService {
       });
     }
 
-    this.logger.log(`Generated ${results.length} presigned URLs for user ${userId}`);
+    this.logger.log(
+      `Generated ${results.length} presigned URLs for user ${userId}`,
+    );
     return { data: results };
   }
 }

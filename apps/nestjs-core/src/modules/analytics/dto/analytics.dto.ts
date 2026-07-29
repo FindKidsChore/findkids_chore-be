@@ -1,5 +1,5 @@
 import { createZodDto } from 'nestjs-zod';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 import { AnalyticsQuerySchema } from '@findkids/ts-types';
 
 export class AnalyticsQueryDto extends createZodDto(AnalyticsQuerySchema) {}
@@ -24,7 +24,7 @@ export class KidProductivityDto {
 export class ProductivityResponseDto {
   @ApiProperty({ example: 80 })
   averageCompletionRate: number;
-  
+
   @ApiProperty({ example: 'UP' })
   trend: string;
 

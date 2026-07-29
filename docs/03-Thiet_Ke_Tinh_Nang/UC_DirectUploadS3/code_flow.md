@@ -15,10 +15,13 @@ Tài liệu này mô tả chi tiết luồng mã nguồn xử lý cấp quyền 
   - [upload.service.ts:L15-L34](file:///e:/FC/FINDKIDS_CHORE-BE/apps/nestjs-core/src/modules/upload/upload.service.ts#L15-L34)
 - Bước 2: Hàm `generatePresignedUrls` kiểm tra mảng `files` và định dạng `image/*`.
   - [upload.service.ts:L40-L55](file:///e:/FC/FINDKIDS_CHORE-BE/apps/nestjs-core/src/modules/upload/upload.service.ts#L40-L55)
-- Bước 3: Sinh tên file độc nhất `folder/user_{userId}_{timestamp}_{uuid}.{ext}` và khởi tạo `PutObjectCommand`.
-  - [upload.service.ts:L57-L74](file:///e:/FC/FINDKIDS_CHORE-BE/apps/nestjs-core/src/modules/upload/upload.service.ts#L57-L74)
+- Bước 3: Kiểm tra `category`, `targetUserId`, `choreId` để sinh đường dẫn S3 Key phân cấp chuẩn hóa:
+  - Profile Avatar: `avatars/users/<user_id>/avatar-<timestamp>.<ext>`
+  - Chore Icon: `avatars/chores/<chore_id>/icon-<timestamp>.<ext>`
+  - Chore Proof: `chores/users/<user_id>/tasks/<chore_id>/proof-<timestamp>.<ext>`
+  - [upload.service.ts:L66-L81](file:///e:/FC/FINDKIDS_CHORE-BE/apps/nestjs-core/src/modules/upload/upload.service.ts#L66-L81)
 - Bước 4: Gọi `getSignedUrl` với thời hạn 15 phút (900s) và ghép URL CloudFront CDN.
-  - [upload.service.ts:L76-L88](file:///e:/FC/FINDKIDS_CHORE-BE/apps/nestjs-core/src/modules/upload/upload.service.ts#L76-L88)
+  - [upload.service.ts:L83-L100](file:///e:/FC/FINDKIDS_CHORE-BE/apps/nestjs-core/src/modules/upload/upload.service.ts#L83-L100)
 
 ## 3. Expose API REST Endpoint tại UploadController
 

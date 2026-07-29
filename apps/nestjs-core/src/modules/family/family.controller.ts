@@ -17,7 +17,14 @@ import {
   ApiResponse,
 } from '@nestjs/swagger';
 import { FamilyService } from './family.service';
-import { UpdateKidProfileDto, UpdateFamilyDto, FamilyDetailsResponseDto, SuccessResponseDto, CreateFamilyMemberDto, FamilyMemberDto } from './dto/family.dto';
+import {
+  UpdateKidProfileDto,
+  UpdateFamilyDto,
+  FamilyDetailsResponseDto,
+  SuccessResponseDto,
+  CreateFamilyMemberDto,
+  FamilyMemberDto,
+} from './dto/family.dto';
 import { JwtAuthGuard } from '../auth/strategies/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
@@ -50,7 +57,11 @@ export class FamilyController {
    */
   @Post('members')
   @ApiOperation({ summary: 'Create a new family member profile' })
-  @ApiResponse({ status: 201, type: FamilyMemberDto, description: 'Member created successfully' })
+  @ApiResponse({
+    status: 201,
+    type: FamilyMemberDto,
+    description: 'Member created successfully',
+  })
   @ApiResponse({ status: 400, description: 'Bad Request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async createFamilyMember(
@@ -69,7 +80,11 @@ export class FamilyController {
    */
   @Put('members/:childId')
   @ApiOperation({ summary: 'Update kid profile (Parent only)' })
-  @ApiResponse({ status: 200, type: SuccessResponseDto, description: 'Kid profile updated successfully' })
+  @ApiResponse({
+    status: 200,
+    type: SuccessResponseDto,
+    description: 'Kid profile updated successfully',
+  })
   @ApiResponse({ status: 400, description: 'Bad Request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 404, description: 'NOT_FOUND_KID' })
@@ -94,7 +109,11 @@ export class FamilyController {
    */
   @Delete('members/:childId')
   @ApiOperation({ summary: 'Remove a kid from the family (Parent only)' })
-  @ApiResponse({ status: 200, type: SuccessResponseDto, description: 'Kid removed successfully' })
+  @ApiResponse({
+    status: 200,
+    type: SuccessResponseDto,
+    description: 'Kid removed successfully',
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 404, description: 'NOT_FOUND_KID' })
   async removeKid(@CurrentUser() user: any, @Param('childId') childId: string) {
@@ -133,7 +152,11 @@ export class FamilyController {
   @ApiOperation({
     summary: 'Leave the family and transfer chores (Parent only)',
   })
-  @ApiResponse({ status: 200, type: SuccessResponseDto, description: 'Successfully left the family' })
+  @ApiResponse({
+    status: 200,
+    type: SuccessResponseDto,
+    description: 'Successfully left the family',
+  })
   @ApiResponse({ status: 400, description: 'Bad Request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async leaveFamily(@CurrentUser() user: any) {

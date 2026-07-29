@@ -9,9 +9,7 @@ import { NotificationService } from './notification.service';
       name: 'notifications',
     }),
   ],
-  providers: [
-    NotificationService,
-  ],
+  providers: [NotificationService],
   exports: [NotificationService], // Export để các module khác xài
 })
 export class NotificationsModule {}

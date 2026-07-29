@@ -126,7 +126,10 @@ export class AuthController {
     type: InviteCodeResponseDto,
     description: 'Invite code created successfully',
   })
-  @ApiResponse({ status: 400, description: 'Target user must belong to your family' })
+  @ApiResponse({
+    status: 400,
+    description: 'Target user must belong to your family',
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 404, description: 'User not found' })
   async createInviteCode(
@@ -257,7 +260,10 @@ export class AuthController {
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith('Bearer ')) {
       const oldToken = authHeader.substring(7);
-      const newToken = await this.authService.renewTokenIfNeeded(oldToken, profile);
+      const newToken = await this.authService.renewTokenIfNeeded(
+        oldToken,
+        profile,
+      );
       if (newToken) {
         // Đính kèm Token mới vào Response Header để Interceptor của Frontend tự động hứng và lưu lại
         res.setHeader('x-token', newToken);
@@ -339,7 +345,10 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Revoke all other active device sessions' })
-  @ApiResponse({ status: 200, description: 'All other sessions revoked successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'All other sessions revoked successfully',
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async revokeOtherSessions(@CurrentUser() user: any) {
     return this.authService.revokeOtherSessions(user.id, user.sessionId);

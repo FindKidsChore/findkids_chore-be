@@ -277,9 +277,9 @@ describe('AuthService', () => {
     // Kỳ vọng: Trả về lỗi BadRequestException.
     it('joinFamily should throw BadRequestException if code invalid', async () => {
       mockPrisma.family.findUnique.mockResolvedValueOnce(null);
-      await expect(service.joinFamily({ inviteCode: '123456' })).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        service.joinFamily({ inviteCode: '123456' }),
+      ).rejects.toThrow(BadRequestException);
     });
 
     // Kịch bản 13: Bé đăng nhập thành công bằng mã số hợp lệ (joinFamily).

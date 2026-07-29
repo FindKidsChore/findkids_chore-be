@@ -7,7 +7,19 @@ import { RedisModule } from './redis/redis.module';
 
 @Global()
 @Module({
-  imports: [AiModule, EventsModule, PrismaModule, NotificationsModule, RedisModule],
-  exports: [AiModule, EventsModule, PrismaModule, NotificationsModule, RedisModule],
+  imports: [
+    AiModule,
+    EventsModule,
+    PrismaModule,
+    NotificationsModule,
+    RedisModule,
+  ],
+  exports: [
+    AiModule,
+    EventsModule,
+    PrismaModule,
+    NotificationsModule,
+    RedisModule,
+  ],
 })
 export class SharedModule {}

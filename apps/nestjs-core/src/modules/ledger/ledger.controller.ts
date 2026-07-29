@@ -24,7 +24,7 @@ import {
   TransferStarsDto,
   TransactionDto,
   TransactionHistoryResponseDto,
-  ManualTransactionResponseDto
+  ManualTransactionResponseDto,
 } from './dto/ledger.dto';
 import { Role } from '@prisma/client';
 
@@ -67,7 +67,11 @@ export class LedgerController {
   @ApiOperation({
     summary: 'Get transaction history of a kid (Both Parent and Kid can view)',
   })
-  @ApiResponse({ status: 200, type: TransactionHistoryResponseDto, description: 'Returns transaction history' })
+  @ApiResponse({
+    status: 200,
+    type: TransactionHistoryResponseDto,
+    description: 'Returns transaction history',
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 404, description: 'Child not found' })
   async getHistory(
@@ -89,7 +93,11 @@ export class LedgerController {
   @ApiOperation({
     summary: 'Kid transfers stars to another kid in the family',
   })
-  @ApiResponse({ status: 201, type: TransactionDto, description: 'Stars transferred successfully' })
+  @ApiResponse({
+    status: 201,
+    type: TransactionDto,
+    description: 'Stars transferred successfully',
+  })
   @ApiResponse({
     status: 400,
     description: 'Insufficient stars or invalid transfer',

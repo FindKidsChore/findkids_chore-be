@@ -74,4 +74,3 @@ export class InviteCodeResponseDto {
   @ApiProperty({ example: 'user-uuid' })
   userId: string;
 }
-

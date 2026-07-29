@@ -4,7 +4,11 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { PrismaService } from '../../shared/prisma/prisma.service';
-import { UpdateKidProfileDto, UpdateFamilyDto, CreateFamilyMemberDto } from './dto/family.dto';
+import {
+  UpdateKidProfileDto,
+  UpdateFamilyDto,
+  CreateFamilyMemberDto,
+} from './dto/family.dto';
 import { Role, Prisma } from '@prisma/client';
 
 @Injectable()
@@ -58,12 +62,14 @@ export class FamilyService {
       where: { id: parentId, familyId, role: Role.PARENT },
     });
     if (!parent)
-      throw new UnauthorizedException('UNAUTHORIZED_ONLY_PARENTS_CAN_CREATE_MEMBER');
+      throw new UnauthorizedException(
+        'UNAUTHORIZED_ONLY_PARENTS_CAN_CREATE_MEMBER',
+      );
 
     const newMember = await this.prisma.user.create({
       data: {
         name: dto.name,
-        role: dto.role as Role,
+        role: dto.role,
         birthday: new Date(dto.birthday),
         avatarUrl: (dto as any).avatarUrl || null,
         familyId,
@@ -74,7 +80,7 @@ export class FamilyService {
         role: true,
         avatarUrl: true,
         starBalance: true,
-      }
+      },
     });
 
     return newMember;

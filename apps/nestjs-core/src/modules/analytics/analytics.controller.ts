@@ -6,7 +6,12 @@ import {
   ApiBearerAuth,
   ApiResponse,
 } from '@nestjs/swagger';
-import { AnalyticsQueryDto, ProductivityResponseDto, CashflowResponseDto, InsightDto } from './dto/analytics.dto';
+import {
+  AnalyticsQueryDto,
+  ProductivityResponseDto,
+  CashflowResponseDto,
+  InsightDto,
+} from './dto/analytics.dto';
 import { SuccessResponseDto } from '../family/dto/family.dto';
 import { JwtAuthGuard } from '../auth/strategies/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -55,7 +60,11 @@ export class AnalyticsController {
   @Get('insights')
   @Roles(Role.PARENT)
   @ApiOperation({ summary: 'Lấy nhận xét tự động từ AI (đã lưu trong DB)' })
-  @ApiResponse({ status: 200, type: [InsightDto], description: 'Trả về mảng lịch sử các nhận xét' })
+  @ApiResponse({
+    status: 200,
+    type: [InsightDto],
+    description: 'Trả về mảng lịch sử các nhận xét',
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async getInsights(@Req() req: any) {
     return this.analyticsService.getInsights(req.user.familyId);

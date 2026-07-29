@@ -1,10 +1,4 @@
-import {
-  Controller,
-  Post,
-  Body,
-  UseGuards,
-  HttpCode,
-} from '@nestjs/common';
+import { Controller, Post, Body, UseGuards, HttpCode } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
@@ -30,14 +24,18 @@ export class UploadController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Get AWS S3 presigned upload URLs (Supports 1 to N files concurrently)',
+    summary:
+      'Get AWS S3 presigned upload URLs (Supports 1 to N files concurrently)',
   })
   @ApiResponse({
     status: 200,
     type: PresignedUrlsResponseDto,
     description: 'Returns presigned upload URLs and CloudFront CDN file URLs',
   })
-  @ApiResponse({ status: 400, description: 'Files list required or invalid mime type' })
+  @ApiResponse({
+    status: 400,
+    description: 'Files list required or invalid mime type',
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async getPresignedUrls(
     @CurrentUser() user: any,
