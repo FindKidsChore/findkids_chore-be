@@ -6,8 +6,30 @@ export class PresignedFileItemDto {
 }
 
 export class PresignedUrlsDto {
-  @ApiPropertyOptional({ example: 'avatars', description: 'Folder name in S3 (e.g. avatars, chores)' })
+  @ApiPropertyOptional({
+    example: 'avatars',
+    description: 'Folder name in S3 (e.g. avatars, chores)',
+  })
   folder?: string;
+
+  @ApiPropertyOptional({
+    example: 'avatar',
+    enum: ['avatar', 'chore_icon', 'chore_proof'],
+    description: 'Upload category type',
+  })
+  category?: 'avatar' | 'chore_icon' | 'chore_proof';
+
+  @ApiPropertyOptional({
+    example: 'usr123',
+    description: 'Target user ID for the asset',
+  })
+  targetUserId?: string;
+
+  @ApiPropertyOptional({
+    example: 'chr456',
+    description: 'Chore ID associated with the asset',
+  })
+  choreId?: string;
 
   @ApiProperty({
     type: [PresignedFileItemDto],
@@ -17,10 +39,16 @@ export class PresignedUrlsDto {
 }
 
 export class PresignedUrlResponseItemDto {
-  @ApiProperty({ example: 'https://s3.ap-southeast-1.amazonaws.com/...', description: 'S3 Presigned URL for HTTP PUT' })
+  @ApiProperty({
+    example: 'https://s3.ap-southeast-1.amazonaws.com/...',
+    description: 'S3 Presigned URL for HTTP PUT',
+  })
   uploadUrl: string;
 
-  @ApiProperty({ example: 'https://d1a0ai1ujo2axo.cloudfront.net/avatars/avatar_123.jpg', description: 'Public CloudFront CDN URL' })
+  @ApiProperty({
+    example: 'https://d1a0ai1ujo2axo.cloudfront.net/avatars/avatar_123.jpg',
+    description: 'Public CloudFront CDN URL',
+  })
   fileUrl: string;
 }
 

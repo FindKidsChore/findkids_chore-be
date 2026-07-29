@@ -484,11 +484,25 @@ export class ChoreService {
     });
     if (!chore) throw new NotFoundException('Chore not found');
 
-    await this.prisma.assignedChore.delete({
-      where: { id: choreId },
+    const targetTemplateId = chore.baseChoreId || chore.id;
+
+    // Xóa cả bản ghi được chỉ định VÀ bản ghi gốc/con liên quan để tránh hiện tượng xóa Instance xong lại hiện lùi về Template (phải bấm xóa 2 lần)
+    await this.prisma.assignedChore.deleteMany({
+      where: {
+        familyId,
+        OR: [
+          { id: choreId },
+          { id: targetTemplateId },
+          { baseChoreId: targetTemplateId },
+          { baseChoreId: choreId },
+        ],
+      },
     });
 
-    this.eventsGateway.emitToFamily(familyId, 'chore_deleted', { id: choreId });
+    this.eventsGateway.emitToFamily(familyId, 'chore_deleted', {
+      id: choreId,
+      templateId: targetTemplateId,
+    });
 
     return { success: true };
   }
