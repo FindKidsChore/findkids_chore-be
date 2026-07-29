@@ -39,8 +39,8 @@ Ngăn chặn truy cập chéo dữ liệu để đảm bảo quyền riêng tư.
 
 Trong tương lai, Backend NestJS sẽ được trang bị hệ thống Bảo vệ (Guards) ở mức API Gateway / Controller.
 
-1. **Gắn Role vào JWT Payload:** Khi user đăng nhập, Token sinh ra sẽ chứa sẵn `userId`, `familyId` và `role`.
-2. **Xây dựng `RolesGuard`:** Một lớp bảo vệ can thiệp vào vòng đời của Request trước khi nó chạm tới Controller.
+1. **Giải mã JWT lấy Định danh:** Khi user gọi API, Token gửi lên CHỈ chứa `userId` (tránh lộ thông tin nhạy cảm như Role ra ngoài Client).
+2. **Xây dựng `RolesGuard`:** Một lớp bảo vệ can thiệp vào vòng đời của Request trước khi nó chạm tới Controller. Tại đây, hệ thống sẽ dùng `userId` để query Role từ CSDL (hoặc Redis Cache) để đảm bảo Role luôn là bản cập nhật mới nhất (ngăn chặn tình trạng bị tước quyền nhưng token cũ vẫn còn hiệu lực).
 3. **Sử dụng Custom Decorator:**
 
 ```typescript
