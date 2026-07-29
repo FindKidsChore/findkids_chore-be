@@ -20,7 +20,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       // 3. Chỉ chấp nhận thuật toán bất đối xứng RS256
       algorithms: ['RS256'],
       // 4. Khai báo secretOrKeyProvider để lấy Khóa Công Khai (Public Key) động theo từng Token/Session.
-      secretOrKeyProvider: async (request: Request, rawJwtToken: string, done: (err: any, secretOrKey?: string | Buffer) => void) => {
+      secretOrKeyProvider: (
+        request: Request,
+        rawJwtToken: string,
+        done: (err: any, secretOrKey?: string | Buffer) => void,
+      ) => {
         try {
           // Bóc tách nội dung Token (không Verify chữ ký lúc này) để lấy userId (sub) và sessionId (sid)
           const decoded = jwt.decode(rawJwtToken) as jwt.JwtPayload;
@@ -32,13 +36,21 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
           const redisKey = decoded.sid
             ? `jwt:public_key:${decoded.sub}:${decoded.sid}`
             : `jwt:public_key:${decoded.sub}`;
-          const publicKey = await redisService.get(redisKey);
-          if (!publicKey) {
-            return done(new UnauthorizedException('Session expired or key not found'));
-          }
 
-          // Trả về Public Key để Passport tiến hành Verify chữ ký RS256
-          done(null, publicKey);
+          redisService
+            .get(redisKey)
+            .then((publicKey) => {
+              if (!publicKey) {
+                return done(
+                  new UnauthorizedException('Session expired or key not found'),
+                );
+              }
+              // Trả về Public Key để Passport tiến hành Verify chữ ký RS256
+              done(null, publicKey);
+            })
+            .catch((error) => {
+              done(error);
+            });
         } catch (error) {
           done(error);
         }
@@ -71,7 +83,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (!user) {
       throw new UnauthorizedException();
     }
-    
+
     // Xóa password trước khi gán vào request context (req.user)
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { password, ...result } = user;

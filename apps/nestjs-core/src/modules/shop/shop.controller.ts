@@ -14,7 +14,12 @@ import {
   ApiResponse,
 } from '@nestjs/swagger';
 import { ShopService } from './shop.service';
-import { CreateShopItemDto, EquipItemDto, ShopItemDto, InventoryDto } from './dto/shop.dto';
+import {
+  CreateShopItemDto,
+  EquipItemDto,
+  ShopItemDto,
+  InventoryDto,
+} from './dto/shop.dto';
 import { SuccessResponseDto } from '../family/dto/family.dto';
 import { JwtAuthGuard } from '../auth/strategies/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -34,7 +39,11 @@ export class ShopController {
    */
   @Get()
   @ApiOperation({ summary: 'Get all shop items available to the family' })
-  @ApiResponse({ status: 200, type: [ShopItemDto], description: 'Returns an array of shop items' })
+  @ApiResponse({
+    status: 200,
+    type: [ShopItemDto],
+    description: 'Returns an array of shop items',
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async getShopItems(@CurrentUser() user: any) {
     return this.shopService.getShopItems(user.familyId);
@@ -49,7 +58,11 @@ export class ShopController {
    */
   @Post()
   @ApiOperation({ summary: 'Create a custom real reward (Parent only)' })
-  @ApiResponse({ status: 201, type: ShopItemDto, description: 'Reward created successfully' })
+  @ApiResponse({
+    status: 201,
+    type: ShopItemDto,
+    description: 'Reward created successfully',
+  })
   @ApiResponse({ status: 400, description: 'Bad Request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async createCustomReward(
@@ -111,7 +124,11 @@ export class ShopController {
    */
   @Put('inventory/:id/equip')
   @ApiOperation({ summary: 'Equip or unequip an avatar item (Kid only)' })
-  @ApiResponse({ status: 200, type: SuccessResponseDto, description: 'Item equipped status updated' })
+  @ApiResponse({
+    status: 200,
+    type: SuccessResponseDto,
+    description: 'Item equipped status updated',
+  })
   @ApiResponse({ status: 400, description: 'Bad Request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async equipItem(
@@ -130,7 +147,11 @@ export class ShopController {
    */
   @Put('inventory/:id/deliver')
   @ApiOperation({ summary: 'Mark a real reward as delivered (Parent only)' })
-  @ApiResponse({ status: 200, type: SuccessResponseDto, description: 'Reward marked as delivered' })
+  @ApiResponse({
+    status: 200,
+    type: SuccessResponseDto,
+    description: 'Reward marked as delivered',
+  })
   @ApiResponse({ status: 400, description: 'Bad Request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async deliverReward(
