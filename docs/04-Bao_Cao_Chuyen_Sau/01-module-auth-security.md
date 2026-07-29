@@ -72,7 +72,7 @@ Em xin trình bày về tính năng Cốt lõi đầu tiên của hệ thống: 
 
 **3. Điểm nhấn Công nghệ (Technical Highlights):**
 
-> - **Tuân thủ Chuẩn quốc tế JWT (RFC 7519) & Quản lý Đa phiên:** Payload của Token tuyệt đối không lưu `role` (để bảo mật), mà chỉ sử dụng các chuẩn quốc tế: `sub` (Subject - đóng vai trò là `userId`), `familyId` (để chặn Hacker giả mạo ID, đồng thời tăng tốc độ truy vấn đa khách thuê). Đặc biệt, hệ thống sử dụng `sid` (Session ID) để lưu trữ phiên. Mã `sid` này giúp hệ thống kiểm soát Public Key trên Redis, cho phép Đăng xuất độc lập từng thiết bị (Single Sign-Out) và Gia hạn phiên cực kỳ mượt mà.
+> - **Tuân thủ Chuẩn quốc tế JWT (RFC 7519) & Quản lý Đa phiên:** Payload của Token tuyệt đối không lưu `role` (để bảo mật), mà chỉ sử dụng các chuẩn quốc tế: `sub` (Subject - đóng vai trò là `userId`), `familyId` (để chặn Hacker giả mạo ID, đồng thời tăng tốc độ truy vấn trong kiến trúc Multi-tenant / Đa khách thuê). Đặc biệt, hệ thống sử dụng `sid` (Session ID) để lưu trữ phiên. Mã `sid` này giúp hệ thống kiểm soát Public Key trên Redis, cho phép Đăng xuất độc lập từng thiết bị (Single Sign-Out) và Gia hạn phiên cực kỳ mượt mà.
 > - **Bảo mật không lưu trữ State (Stateless Security) & Sliding Session:** Sử dụng JWT kết hợp Sliding Session. Khi token sắp hết hạn, hệ thống tự động gia hạn ngầm qua Header `x-token`, giảm tải Database mà vẫn giữ trải nghiệm liền mạch.
 > - **Zod Validation xuyên suốt:** Validate từ DTO Backend đến Interface Frontend qua package `ts-types` dùng chung.
 > - **Chống Replay Attack OTP:** Ngay khi OTP xác thực thành công, DB lập tức set giá trị đó thành NULL, đảm bảo mã OTP chỉ dùng 1 lần duy nhất.
