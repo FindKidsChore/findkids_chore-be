@@ -751,15 +751,17 @@ export class AuthService {
   }
 
   /**
-   * Đăng xuất: Đưa token vào danh sách đen (Blacklist) bằng Redis.
-   * Thời gian tồn tại của key trên Redis sẽ bằng thời gian còn lại của Token.
+   * Đăng xuất: Rút củi đáy nồi bằng cách Xóa sổ hoàn toàn Public Key và Session Meta trên Redis.
+   * Khi Public Key bị xóa, mọi Token cũ sẽ không thể verify được chữ ký nữa (Signature Verification Failed).
    */
-  async logout(token: string, exp: number) {
-    const currentUnix = Math.floor(Date.now() / 1000);
-    const ttl = exp - currentUnix;
+  async logout(token: string) {
+    const decoded = this.jwtService.decode(token);
 
-    if (ttl > 0) {
-      await this.redisService.setEx(`blacklist:${token}`, ttl, 'true');
+    if (decoded && decoded.sub && decoded.sid) {
+      await this.redisService.del([
+        `jwt:public_key:${decoded.sub}:${decoded.sid}`,
+        `jwt:session_meta:${decoded.sub}:${decoded.sid}`,
+      ]);
     }
 
     return { success: true };

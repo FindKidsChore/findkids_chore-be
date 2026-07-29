@@ -50,12 +50,20 @@ import { HttpExceptionFilter } from './shared/filters/http-exception.filter';
     // 2. BullMQ (Redis) Setup
     BullModule.forRootAsync({
       imports: [ConfigModule],
-      useFactory: (configService: ConfigService) => ({
-        connection: {
-          host: configService.get<string>('REDIS_HOST'),
-          port: configService.get<number>('REDIS_PORT'),
-        },
-      }),
+      useFactory: (configService: ConfigService) => {
+        const isProd = configService.get<string>('NODE_ENV') === 'production';
+        return {
+          connection: {
+            host: configService.get<string>('REDIS_HOST'),
+            port: configService.get<number>('REDIS_PORT'),
+          },
+          // Áp dụng luật dọn dẹp tự động cho TẤT CẢ các Queue trong dự án
+          defaultJobOptions: {
+            removeOnComplete: isProd ? true : false,
+            removeOnFail: isProd ? 100 : false, // Giữ lại 100 lỗi gần nhất trên Prod để debug
+          },
+        };
+      },
       inject: [ConfigService],
     }),
 
