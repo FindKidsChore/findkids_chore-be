@@ -43,3 +43,9 @@
 
 - AI **TUYỆT ĐỐI KHÔNG ĐƯỢC TỰ ĐỘNG** thực hiện lệnh `git commit` hay `git push` sau khi code xong.
 - Các lệnh lưu lịch sử mã nguồn (commit/push) chỉ được phép thực thi **KHI VÀ CHỈ KHI** User có yêu cầu rõ ràng. Mặc định AI chỉ được viết code và dừng lại chờ User đánh giá.
+
+## 7. Quy trình Đóng Phiên Làm Việc (Session Wrap-up)
+
+- BẤT CỨ KHI NÀO User thông báo đi vắng, đi ngủ, hoặc sử dụng từ khóa **"Nghỉ ngơi"**, AI **BẮT BUỘC** phải chủ động tổng hợp toàn bộ các công việc (code, fix bug, docs, tối ưu hóa) đã làm được trong phiên đó và sinh ra một **Mẫu Task GitHub (GitHub Issue/Task Markdown)**.
+- Mẫu này phải chứa đầy đủ: Tiêu đề, Story Points, Sprint, Status (Done), Start date, Target date, Mô tả chi tiết, Danh sách công việc (Checklist), và Tiêu chí nghiệm thu (Acceptance Criteria).
+- Mục đích là để User có sẵn nội dung chuẩn mực dán ngay lên Project/Kanban Board để báo cáo tiến độ.
