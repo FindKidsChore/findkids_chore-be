@@ -14,3 +14,7 @@
 - Hỗ trợ cơ chế **Dual-Layer Reliability (2 Tầng Bảo Vệ Kép)** phối hợp với ứng dụng Mobile FE:
   - **Tầng 1 (Mobile Client):** Đặt báo thức nội bộ offline (`expo-notifications`).
   - **Tầng 2 (Worker Server):** Gửi Push Notification online cho tất cả thiết bị đã đăng ký của bé.
+
+## 3. Tiêu chuẩn Code (JSDoc)
+
+- Các hàm `@Cron` xử lý logic hẹn giờ như `handleRecurringChores` và `handleChoreReminders` **bắt buộc** phải được comment chi tiết bằng cú pháp `JSDoc`. Phải mô tả rõ mục đích quét dữ liệu, điều kiện chạy (giờ/ngày), và cách phân giải (như tạo ra clone hay đẩy vào queue) để tránh các hiệu ứng phụ (side-effects) do cronjob chạy đè nhau.

@@ -17,10 +17,12 @@ export class ChoreCronService {
   ) {}
 
   /**
-   * Chạy Cronjob định kỳ mỗi phút.
+   * Chạy Cronjob định kỳ mỗi phút một lần.
    * Quét cơ sở dữ liệu để tìm các việc nhà (Chore Template) có cài đặt lịch lặp lại (repeatSchedule).
-   * Nếu đúng ngày và giờ (alarmTime) hiện tại, hệ thống sẽ sinh ra một bản sao (Clone) của việc nhà đó
-   * để Trẻ em thực hiện trong ngày.
+   * Nếu đúng ngày trong tuần và đúng giờ (`alarmTime`), hệ thống sẽ sinh ra một bản sao (Instance)
+   * của việc nhà đó để Trẻ em thực hiện trong ngày (tránh lặp/duplicate bằng cách check Instance trong ngày).
+   *
+   * @returns {Promise<void>}
    */
   @Cron(CronExpression.EVERY_MINUTE)
   async handleRecurringChores() {
@@ -113,9 +115,12 @@ export class ChoreCronService {
   }
 
   /**
-   * Chạy Cronjob nhắc nhở nhiệm vụ định kỳ mỗi phút.
-   * Quét các công việc đang PENDING trong ngày có cài giờ alarmTime đúng với thời gian hiện tại
-   * để đẩy Job Push Notification vào hàng đợi BullMQ (gửi qua Firebase).
+   * Chạy Cronjob nhắc nhở nhiệm vụ định kỳ mỗi phút một lần.
+   * Quét các công việc đang ở trạng thái `PENDING` trong ngày có thời gian `alarmTime`
+   * trùng khớp với giờ hiện tại. Sau đó sẽ tạo Job 'send-push' và ném vào hàng đợi (Queue)
+   * để Worker đẩy thông báo lên thiết bị (Nhắc nhở bé đi làm việc nhà).
+   *
+   * @returns {Promise<void>}
    */
   @Cron(CronExpression.EVERY_MINUTE)
   async handleChoreReminders() {

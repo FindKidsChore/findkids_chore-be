@@ -20,3 +20,8 @@
 
 - Hiện tại đã hoàn thành luồng gRPC và fallback.
 - Cần tối ưu thời gian timeout cho gRPC request để tránh gián đoạn connection của Client nếu model load chậm.
+
+## Tiêu chuẩn Code (JSDoc)
+
+- Bắt buộc phải có bình luận JSDoc cho tất cả các Controller và Service.
+- Chú thích rõ ràng tham số (@param), kết quả trả về (@returns) và ngoại lệ (@throws) để đảm bảo chất lượng tài liệu nội bộ và quá trình sinh Swagger tự động.

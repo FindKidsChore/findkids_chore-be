@@ -29,3 +29,7 @@ Nó chạy hoàn toàn tách biệt khỏi `nestjs-core` và có nhiệm vụ du
 
 - Mọi Data Transfer Object (DTO) nhận từ Queue (như `SendEmailPayload`) phải được import từ gói dùng chung `@findkids/ts-types`.
 - Cần chú ý khi thay đổi định dạng HTML ở `auth.service.ts` (`nestjs-core`), nếu cấu trúc `<strong>...</strong>` thay đổi thì Regex bắt OTP trong `notification.processor.ts` cũng phải được cập nhật tương ứng.
+
+## Tiêu chuẩn Code (JSDoc)
+
+- Toàn bộ các Class như Processor (`NotificationProcessor`) và Service (`EmailService`, `PushService`) **bắt buộc** phải có bình luận `JSDoc` giải thích chi tiết mục đích hàm, các tham số (`@param`), ngoại lệ (`@throws`) và giá trị trả về (`@returns`). Điều này giúp team phân định rõ luồng chạy background của Worker so với Core API.

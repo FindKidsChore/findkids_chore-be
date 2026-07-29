@@ -28,6 +28,10 @@ interface AiGrpcService {
   ): Observable<GenerateInsightsResponse>;
 }
 
+/**
+ * Service đảm nhiệm việc giao tiếp với AI Microservice thông qua giao thức gRPC.
+ * Cung cấp các chức năng chấm điểm việc nhà (YOLOv8) và sinh nhận xét tổng quan (LLM).
+ */
 @Injectable()
 export class AiService implements OnModuleInit {
   private readonly logger = new Logger(AiService.name);
@@ -35,10 +39,21 @@ export class AiService implements OnModuleInit {
 
   constructor(@Inject('AI_PACKAGE') private client: ClientGrpc) {}
 
+  /**
+   * Khởi tạo kết nối gRPC tới AI Service khi module được load.
+   */
   onModuleInit() {
     this.aiGrpcService = this.client.getService<AiGrpcService>('AIService');
   }
 
+  /**
+   * Phân tích hình ảnh minh chứng việc nhà bằng mô hình AI (YOLOv8).
+   * Gửi URL ảnh và loại công việc sang AI Microservice, nhận về kết quả đánh giá (Duyệt hay không, độ tin cậy).
+   *
+   * @param imageUrl - URL ảnh minh chứng (thường là link AWS S3 Presigned hoặc CloudFront).
+   * @param choreType - Loại công việc nhà (ví dụ: LAU_NHA, RUA_BAT) để AI nạp model weight tương ứng.
+   * @returns {Promise<AnalyzeImageResponse>} Kết quả phân tích (isApproved, confidence, message).
+   */
   async analyzeChoreImage(
     imageUrl: string,
     choreType: string,
@@ -63,6 +78,13 @@ export class AiService implements OnModuleInit {
     }
   }
 
+  /**
+   * Sinh nhận xét và lời khuyên tổng quan (Insights) cho phụ huynh dựa trên dữ liệu thống kê.
+   * Gửi dữ liệu thô sang AI Microservice (LLM) để phân tích và trả về cấu trúc JSON Insights.
+   *
+   * @param promptData - Dữ liệu thống kê dạng chuỗi (thường là JSON stringified) về hoạt động của các bé.
+   * @returns {Promise<string>} Chuỗi JSON chứa mảng các nhận xét và gợi ý từ AI.
+   */
   async generateDashboardInsights(promptData: string): Promise<string> {
     try {
       this.logger.log(`Sending dashboard data to AI for insights generation`);

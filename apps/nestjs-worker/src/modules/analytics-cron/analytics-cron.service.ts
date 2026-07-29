@@ -14,8 +14,12 @@ export class AnalyticsCronService {
   ) {}
 
   /**
-   * Chạy Cronjob định kỳ vào lúc nửa đêm mỗi ngày (00:00).
-   * Lấy danh sách tất cả các gia đình và đẩy vào Queue 'analytics' để Worker xử lý bất đồng bộ.
+   * Chạy Cronjob tự động vào lúc nửa đêm mỗi ngày (00:00).
+   * Mục đích: Lấy danh sách tất cả ID các gia đình hiện có trong hệ thống và đẩy
+   * từng công việc tính toán (tổng hợp điểm, việc nhà) vào Queue 'analytics'.
+   * Việc đẩy vào Queue giúp chia nhỏ tải xử lý (Asynchronous) tránh quá tải Database.
+   *
+   * @returns {Promise<void>}
    */
   @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
   async handleCron() {

@@ -2,6 +2,10 @@ import { Injectable, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { TransactionType, Prisma } from '@prisma/client';
 
+/**
+ * Service quản lý các nghiệp vụ tiền tệ số (Sao) của hệ thống.
+ * Đảm bảo tính ACID của giao dịch thông qua Prisma Transaction và Pessimistic Locking.
+ */
 @Injectable()
 export class LedgerService {
   constructor(private readonly prisma: PrismaService) {}

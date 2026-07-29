@@ -27,3 +27,8 @@ Module `UploadService` quản lý nghiệp vụ cấp quyền tải lên tệp t
 
 - **ĐÃ XONG**: Triển khai đầy đủ `UploadService`, `UploadController`, DTOs validation và tích hợp AWS S3 Request Presigner (`@aws-sdk/s3-request-presigner`).
 - **ĐÃ XONG (Mới nhất)**: Bổ sung các trường `category`, `targetUserId`, `choreId` trong `PresignedUrlsDto` và chuẩn hóa cấu trúc thư mục S3 Key phân cấp sạch sẽ cho Avatar người dùng, Icon nhiệm vụ và Ảnh minh chứng làm việc nhà.
+
+## Tiêu chuẩn Code (JSDoc)
+
+- Bắt buộc phải có bình luận JSDoc cho tất cả các Controller và Service.
+- Chú thích rõ ràng tham số (@param), kết quả trả về (@returns) và ngoại lệ (@throws) để đảm bảo chất lượng tài liệu nội bộ và quá trình sinh Swagger tự động.

@@ -10,14 +10,24 @@ import { JwtAuthGuard } from '../auth/strategies/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { PresignedUrlsDto, PresignedUrlsResponseDto } from './dto/upload.dto';
 
+/**
+ * Controller xử lý các chức năng Upload File (ảnh minh chứng việc nhà, avatar).
+ * Thay vì upload trực tiếp vào Server, Controller sẽ trả về Presigned URL của AWS S3
+ * để thiết bị Mobile có thể gửi file trực tiếp lên Cloud.
+ */
 @ApiTags('Upload')
 @Controller('api/v1/upload')
 export class UploadController {
   constructor(private readonly uploadService: UploadService) {}
 
   /**
-   * API Xin danh sách Presigned URLs từ AWS S3 (Hỗ trợ từ 1 đến N ảnh đồng thời).
-   * Client nhận uploadUrl để HTTP PUT trực tiếp file binary lên S3 mà không cần đi qua đĩa/RAM của Backend.
+   * Cấp danh sách các URL tải lên (Presigned URLs) từ AWS S3 (Hỗ trợ từ 1 đến N ảnh đồng thời).
+   * Client (Mobile) nhận `uploadUrl` để gọi HTTP PUT trực tiếp gửi file binary lên S3
+   * mà không cần đi qua đĩa hoặc RAM của hệ thống Backend.
+   *
+   * @param user - Thông tin người dùng đang thực hiện (lấy từ JWT Token).
+   * @param dto - Cấu hình loại file cần upload và số lượng (mảng files).
+   * @returns {Promise<PresignedUrlsResponseDto>} Mảng chứa các link upload (S3) và link hiển thị (CloudFront).
    */
   @Post('presigned-urls')
   @HttpCode(200)

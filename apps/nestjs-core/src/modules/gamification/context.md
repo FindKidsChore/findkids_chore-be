@@ -23,3 +23,8 @@ Chịu trách nhiệm về Hệ thống Game hóa (Gamification) để tạo đ�
 - **ĐÃ XONG**: Cấp phát Badge dựa theo Streak (7 ngày, 30 ngày) kèm lưu vào bảng `Achievement`.
 - **ĐÃ XONG**: Tích hợp Push Notifications khi nhận Badge mới.
 - **ĐÃ XONG**: Tích hợp Swagger (ApiTags, ApiOperation, ApiResponse) và Zod schema cho Controller.
+
+## Tiêu chuẩn Code (JSDoc)
+
+- Bắt buộc phải có bình luận JSDoc cho tất cả các Controller và Service.
+- Chú thích rõ ràng tham số (@param), kết quả trả về (@returns) và ngoại lệ (@throws) để đảm bảo chất lượng tài liệu nội bộ và quá trình sinh Swagger tự động.

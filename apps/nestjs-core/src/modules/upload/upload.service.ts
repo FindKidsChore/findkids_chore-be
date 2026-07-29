@@ -8,6 +8,10 @@ import {
   PresignedUrlResponseItemDto,
 } from './dto/upload.dto';
 
+/**
+ * Service đảm nhiệm việc giao tiếp với AWS S3 thông qua AWS SDK v3.
+ * Cấp phát các URL có chữ ký bảo mật (Presigned) dùng một lần để tải file.
+ */
 @Injectable()
 export class UploadService {
   private readonly logger = new Logger(UploadService.name);
@@ -47,7 +51,12 @@ export class UploadService {
 
   /**
    * Sinh danh sách Presigned URLs cho phép Client upload 1 đến N file trực tiếp lên AWS S3.
-   * Giúp bóc tách hoàn toàn binary file khỏi Server NestJS.
+   * Cấu trúc thư mục động tuỳ thuộc vào Category (Avatar, Minh chứng).
+   *
+   * @param userId - ID người dùng đang thực hiện yêu cầu.
+   * @param dto - Chứa cấu hình danh sách file, mục đích (category), mime type.
+   * @returns {Promise<PresignedUrlsResponseDto>} Chứa danh sách URL để Client PUT trực tiếp (uploadUrl) và link tĩnh (fileUrl).
+   * @throws {BadRequestException} Nếu không có file hoặc loại file không phải ảnh.
    */
   async generatePresignedUrls(
     userId: string,

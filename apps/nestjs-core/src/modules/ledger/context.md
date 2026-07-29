@@ -27,3 +27,8 @@ Module đóng vai trò là "Sổ cái" quản lý toàn bộ giao dịch và tà
 
 - Mở rộng thêm tính năng cho vay hoặc tính lãi suất định kỳ.
 - **ĐÃ XONG**: Hoàn thiện tài liệu API (Swagger Exceptions) - Cập nhật chi tiết các ngoại lệ HTTP (`400`, `401`, `404`) cho API tạo giao dịch thủ công, xem lịch sử và chuyển sao.
+
+## Tiêu chuẩn Code (JSDoc)
+
+- Bắt buộc phải có bình luận JSDoc cho tất cả các Controller và Service.
+- Chú thích rõ ràng tham số (@param), kết quả trả về (@returns) và ngoại lệ (@throws) để đảm bảo chất lượng tài liệu nội bộ và quá trình sinh Swagger tự động.

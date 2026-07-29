@@ -82,6 +82,11 @@ export const TITLES_ROADMAP = [
   },
 ];
 
+/**
+ * Service quản lý các logic cốt lõi của Gamification (Trò chơi hóa)
+ * bao gồm Điểm danh (Check-in), Tính chuỗi (Streak), Thăng cấp (Leveling)
+ * và cấp phát Huy hiệu (Badges) dựa trên các Event.
+ */
 @Injectable()
 export class GamificationService {
   constructor(

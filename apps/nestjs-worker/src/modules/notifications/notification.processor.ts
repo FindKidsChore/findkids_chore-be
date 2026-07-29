@@ -17,7 +17,13 @@ export class NotificationProcessor extends WorkerHost {
   }
 
   /**
-   * Phương thức process() sẽ tự động bốc các job từ queue ra chạy
+   * Lắng nghe và xử lý tự động các Job được đẩy vào queue 'notifications' (BullMQ).
+   * Phân loại công việc dựa vào tên của Job (job.name):
+   * - `send-email`: Xử lý gửi thư hoặc OTP qua EmailService.
+   * - `send-push`: Xử lý gửi thông báo nổi lên điện thoại qua PushService.
+   *
+   * @param job - Đối tượng Job của BullMQ, chứa loại job và dữ liệu payload.
+   * @returns {Promise<any>}
    */
   async process(job: Job<any, any, string>): Promise<any> {
     this.logger.debug(

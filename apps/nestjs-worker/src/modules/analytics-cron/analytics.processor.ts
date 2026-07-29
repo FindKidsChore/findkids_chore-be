@@ -11,10 +11,13 @@ export class AnalyticsProcessor extends WorkerHost {
     super();
   }
   /**
-   * Xử lý background job từ hàng đợi 'analytics'.
-   * Nhận payload chứa familyId, sau đó truy vấn DB để tính toán và tổng hợp số liệu
-   * (tổng số việc nhà hoàn thành, tổng sao đạt được...)
-   * @param job Chứa tên job và payload (familyId).
+   * Xử lý background job (Worker) từ hàng đợi 'analytics' của BullMQ.
+   * Nhận payload chứa `familyId`, sau đó truy vấn Database để tính toán và tổng hợp
+   * các số liệu thống kê nặng (tổng số việc nhà hoàn thành, tổng sao tích lũy được).
+   * Kết quả dự kiến sẽ được đưa vào Data Warehouse (MongoDB) hoặc lưu trữ Log.
+   *
+   * @param job - Đối tượng Job chứa payload `familyId`.
+   * @returns {Promise<any>}
    */
   async process(job: Job<any, any, string>): Promise<any> {
     const { familyId } = job.data;
