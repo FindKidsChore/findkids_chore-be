@@ -22,6 +22,8 @@ export class ChoreDto {
   @ApiPropertyOptional({ example: 'https://example.com/icon.png' })
   imageUrl?: string;
   @ApiProperty({ example: 10 })
+  reminderOffset: number;
+  @ApiProperty({ example: 10 })
   starsReward: number;
   @ApiProperty({ example: 'PENDING' })
   status: string;
