@@ -15,6 +15,12 @@
   - **Tầng 1 (Mobile Client):** Đặt báo thức nội bộ offline (`expo-notifications`).
   - **Tầng 2 (Worker Server):** Gửi Push Notification online cho tất cả thiết bị đã đăng ký của bé.
 
-## 3. Tiêu chuẩn Code (JSDoc)
+## 3. Cơ chế Tự Phục Hồi (Self-Healing) & Tối ưu Môi trường
+
+- **Môi trường Development (`NODE_ENV === 'dev'`):** Bỏ qua bộ lọc `alarmTime`, tự động quét toàn bộ các Template lặp lại. Nếu chưa có Instance cho ngày hiện tại, Worker sẽ tự động sinh bù. Cơ chế này đặc biệt hữu ích khi dev ở local hay bị tắt Worker vào khung giờ 00:00, giúp hệ thống không bị "mất" task của ngày hôm đó.
+- **Môi trường Production:** Chỉ quét các Template có `alarmTime` khớp chính xác với giờ hiện tại (hoặc `null` vào lúc 00:00) nhằm tối ưu triệt để hiệu năng truy vấn Database.
+- Khi tạo bản sao (Clone) cho Instance mới, tự động bê luôn biến `reminderOffset` từ Template gốc sang để đảm bảo các cảnh báo nhắc nhở sớm hoạt động bình thường.
+
+## 4. Tiêu chuẩn Code (JSDoc)
 
 - Các hàm `@Cron` xử lý logic hẹn giờ như `handleRecurringChores` và `handleChoreReminders` **bắt buộc** phải được comment chi tiết bằng cú pháp `JSDoc`. Phải mô tả rõ mục đích quét dữ liệu, điều kiện chạy (giờ/ngày), và cách phân giải (như tạo ra clone hay đẩy vào queue) để tránh các hiệu ứng phụ (side-effects) do cronjob chạy đè nhau.

@@ -58,6 +58,7 @@ export class ChoreService {
         dueDate: new Date(dto.dueDate),
         timeOfDay: dto.timeOfDay as any,
         alarmTime: dto.alarmTime,
+        reminderOffset: dto.reminderOffset ?? 10,
         requireProof: dto.requireProof,
         aiReview: dto.aiReview,
         repeatSchedule: dto.repeatSchedule ? dto.repeatSchedule : Prisma.DbNull,
@@ -87,6 +88,7 @@ export class ChoreService {
           status: ChoreStatus.PENDING,
           timeOfDay: dto.timeOfDay as any,
           alarmTime: dto.alarmTime,
+          reminderOffset: dto.reminderOffset ?? 10,
           requireProof: dto.requireProof,
           aiReview: dto.aiReview,
           repeatSchedule: Prisma.DbNull, // Instance không lặp lại nữa
@@ -547,6 +549,7 @@ export class ChoreService {
     if (dto.timeOfDay !== undefined)
       updateData.timeOfDay = dto.timeOfDay as any;
     if (dto.alarmTime !== undefined) updateData.alarmTime = dto.alarmTime;
+    if (dto.reminderOffset !== undefined) updateData.reminderOffset = dto.reminderOffset;
     if (dto.requireProof !== undefined)
       updateData.requireProof = dto.requireProof;
     if (dto.aiReview !== undefined) updateData.aiReview = dto.aiReview;

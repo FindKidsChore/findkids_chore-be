@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const envSchema = z.object({
-  NODE_ENV: z.enum(['dev', 'staging', 'production', 'test']).default('dev'),
+  NODE_ENV: z.enum(['development', 'staging', 'production']).default('development'),
   DATABASE_URL: z.string().url(),
   MONGO_URI: z
     .string()

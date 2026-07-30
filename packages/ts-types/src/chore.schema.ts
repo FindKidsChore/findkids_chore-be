@@ -10,6 +10,7 @@ export const CreateChoreSchema = z.object({
   dueDate: z.string().datetime('dueDate must be a valid ISO Date'),
   timeOfDay: TimeOfDayEnum.optional().default('ANYTIME'),
   alarmTime: z.string().optional(),
+  reminderOffset: z.number().int().optional().default(10),
   requireProof: z.boolean().optional().default(false),
   aiReview: z.boolean().optional().default(false),
   repeatSchedule: z

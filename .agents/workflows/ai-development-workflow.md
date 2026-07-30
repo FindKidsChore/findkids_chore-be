@@ -1,3 +1,7 @@
+---
+description: 
+---
+
 # WORKFLOW: QUY TRÌNH PHÁT TRIỂN TÍNH NĂNG MỚI DÀNH CHO AI (AI DEVELOPMENT WORKFLOW)
 
 Để đảm bảo tính tổ chức, tránh sai sót và quản lý mã nguồn chặt chẽ, AI **BẮT BUỘC** phải tuân thủ quy trình sau mỗi khi nhận yêu cầu code một tính năng (feature) hoặc sửa lỗi (bug/fix) mới:
@@ -47,5 +51,5 @@
 ## 7. Quy trình Đóng Phiên Làm Việc (Session Wrap-up)
 
 - BẤT CỨ KHI NÀO User thông báo đi vắng, đi ngủ, hoặc sử dụng từ khóa **"Nghỉ ngơi"**, AI **BẮT BUỘC** phải chủ động tổng hợp toàn bộ các công việc (code, fix bug, docs, tối ưu hóa) đã làm được trong phiên đó và sinh ra một **Mẫu Task GitHub (GitHub Issue/Task Markdown)**.
-- Mẫu này phải chứa đầy đủ: Tiêu đề, Story Points, Sprint, Status (Done), Start date, Target date, Mô tả chi tiết, Danh sách công việc (Checklist), và Tiêu chí nghiệm thu (Acceptance Criteria).
+- Mẫu này phải chứa đầy đủ: Tiêu đề, Story Points, Sprint (đã được cài đặt 2 tuần, bắt đầu từ 20/6/2026), Status (Done), Start date, Target date, Mô tả chi tiết, Danh sách công việc (Checklist), và Tiêu chí nghiệm thu (Acceptance Criteria).
 - Mục đích là để User có sẵn nội dung chuẩn mực dán ngay lên Project/Kanban Board để báo cáo tiến độ.

@@ -14,7 +14,7 @@ export class ChoreCronService {
   constructor(
     private readonly prisma: PrismaService,
     @InjectQueue('notifications') private readonly notificationQueue: Queue,
-  ) {}
+  ) { }
 
   /**
    * Chạy Cronjob định kỳ mỗi phút một lần.
@@ -40,11 +40,14 @@ export class ChoreCronService {
         whereOr.push({ alarmTime: null });
       }
 
+      const isDev = process.env.NODE_ENV === 'development';
+
       const templates = await this.prisma.assignedChore.findMany({
         where: {
           repeatSchedule: { not: Prisma.DbNull },
           baseChoreId: null, // Đảm bảo đây là bản gốc (template)
-          OR: whereOr,
+          // Ở môi trường dev, bỏ điều kiện thời gian để quét và phục hồi task mỗi khi bật worker
+          ...(isDev ? {} : { OR: whereOr }),
         },
       });
 
@@ -90,6 +93,7 @@ export class ChoreCronService {
               status: 'PENDING',
               timeOfDay: template.timeOfDay,
               alarmTime: template.alarmTime,
+              reminderOffset: template.reminderOffset,
               streakTarget: template.streakTarget,
               requireProof: template.requireProof,
               aiReview: template.aiReview,

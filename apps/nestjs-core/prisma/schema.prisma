@@ -138,6 +138,7 @@ model AssignedChore {
   status         ChoreStatus @default(PENDING) // Trạng thái công việc
   timeOfDay      TimeOfDay   @default(ANYTIME) // Buổi trong ngày cần hoàn thành
   alarmTime      String? // Thời gian báo thức (VD: "07:00")
+  reminderOffset Int         @default(10) // Số phút báo trước giờ làm nhiệm vụ (VD: 10 phút)
   streakTarget   Int         @default(7) // Mục tiêu làm liên tục (VD: 7 ngày)
   parentFeedback String? // Nhận xét của phụ huynh khi từ chối (Reject)
   description    String? // Ghi chú thêm cho nhiệm vụ
