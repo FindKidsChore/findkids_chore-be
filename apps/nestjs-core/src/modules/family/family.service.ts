@@ -29,6 +29,8 @@ export class FamilyService {
             id: true,
             name: true,
             role: true,
+            status: true,
+            isVoiceOver: true,
             avatarUrl: true,
             level: true,
             starBalance: true,
@@ -116,6 +118,7 @@ export class FamilyService {
       data: {
         name: dto.fullName !== undefined ? dto.fullName : undefined,
         avatarUrl: dto.avatarUrl !== undefined ? dto.avatarUrl : undefined,
+        isVoiceOver: (dto as any).isVoiceOver !== undefined ? (dto as any).isVoiceOver : undefined,
       },
     });
   }

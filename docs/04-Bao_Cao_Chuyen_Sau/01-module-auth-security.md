@@ -73,7 +73,9 @@ Em xin trình bày về tính năng Cốt lõi đầu tiên của hệ thống: 
 **3. Điểm nhấn Công nghệ (Technical Highlights):**
 
 > - **Tuân thủ Chuẩn quốc tế JWT (RFC 7519) & Quản lý Đa phiên:** Payload của Token tuyệt đối không lưu `role` (để bảo mật), mà chỉ sử dụng các chuẩn quốc tế: `sub` (Subject - đóng vai trò là `userId`), `familyId` (để chặn Hacker giả mạo ID, đồng thời tăng tốc độ truy vấn trong kiến trúc Multi-tenant / Đa khách thuê). Đặc biệt, hệ thống sử dụng `sid` (Session ID) để lưu trữ phiên. Mã `sid` này giúp hệ thống kiểm soát Public Key trên Redis, cho phép Đăng xuất độc lập từng thiết bị (Single Sign-Out) và Gia hạn phiên cực kỳ mượt mà.
-> - **Bảo mật không lưu trữ State (Stateless Security) & Sliding Session:** Sử dụng JWT kết hợp Sliding Session. Khi token sắp hết hạn, hệ thống tự động gia hạn ngầm qua Header `x-token`, giảm tải Database mà vẫn giữ trải nghiệm liền mạch.
+> - **Bảo mật không lưu trữ State (Stateless Security) & Sliding Session:** Sử dụng JWT với thời gian sống (TTL) là **30 ngày** kết hợp Sliding Session. Khi token sắp hết hạn (Threshold **dưới 20 ngày**), hệ thống tự động gia hạn ngầm qua Header `x-token`, giảm tải Database mà vẫn giữ trải nghiệm liền mạch.
+>   - *Bảo mật Header x-token:* Header này được bảo vệ an toàn tuyệt đối trên đường truyền khỏi các cuộc tấn công Man-in-the-Middle nhờ mã hóa HTTPS/TLS. Phía Frontend được thiết kế để tự động "hứng" và lưu đè trực tiếp lên Token cũ trong bộ nhớ cục bộ.
+>   - *Chống lộ lọt Token:* Nếu thiết bị bị mã độc đánh cắp Token, nhờ kiến trúc kiểm soát Session ID (`sid`) trên Redis, người dùng chỉ cần "Đăng xuất" ở thiết bị khác, Backend sẽ lập tức xóa Public Key, biến Token bị đánh cắp thành "vé hết hạn" ngay lập tức.
 > - **Zod Validation xuyên suốt:** Validate từ DTO Backend đến Interface Frontend qua package `ts-types` dùng chung.
 > - **Chống Replay Attack OTP:** Ngay khi OTP xác thực thành công, DB lập tức set giá trị đó thành NULL, đảm bảo mã OTP chỉ dùng 1 lần duy nhất.
 > - **Custom Decorator (@Roles):** Việc gán quyền API giờ đây chỉ đơn giản là đặt một Annotation lên hàm, giúp kiến trúc module hóa và dễ bảo trì.

@@ -11,7 +11,7 @@ Thư mục này chứa cấu trúc cơ sở dữ liệu (Database Schema) cốt 
 
 ### A. Core & Authentication
 - `Family`: Lưu thông tin hộ gia đình, chứa cấu hình và `inviteCode` để kết nạp thành viên.
-- `User`: Chứa cả Phụ huynh (`PARENT`) và Trẻ em (`KID`). Trẻ em không cần tài khoản riêng (không email/password), đăng nhập thông qua mã invite của gia đình hoặc Profile Selector.
+- `User`: Chứa cả Phụ huynh (`PARENT`) và Trẻ em (`KID`). Trẻ em không cần tài khoản riêng (không email/password), đăng nhập thông qua mã invite của gia đình hoặc Profile Selector. Bổ sung trường `isVoiceOver` (Boolean) để lưu cài đặt đọc lồng tiếng bằng giọng nói khi bé làm việc nhà.
 
 ### B. Chore (Quản lý việc nhà)
 - `AssignedChore`: Ghi nhận việc nhà mà `PARENT` giao cho `KID`. Lưu cấu hình liên quan đến Proof (Minh chứng) và AI Review (Duyệt tự động).
