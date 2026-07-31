@@ -1,4 +1,4 @@
-﻿# FINDKIDS CHORE - Family Module Context (Backend)
+# FINDKIDS CHORE - Family Module Context (Backend)
 
 ## 🎯 Mô tả Module (Module Description)
 
@@ -21,3 +21,10 @@ Module Family chịu trách nhiệm quản lý thông tin Gia đình và các th
 - Thêm cột isOwner vào Model User: Bổ sung isOwner Boolean @default(false) trong schema.prisma và đã thực thi npx prisma db push.
 - Tự động cấp quyền Owner khi Đăng ký: Khi Phụ huynh khởi tạo gia đình mới, tài khoản sẽ tự động được gán isOwner: true.
 - Trả về isOwner chuẩn từ Database: Hàm getFamilyDetails lấy trực tiếp cờ isOwner từ database kết hợp orderBy: { createdAt: asc }, sẵn sàng cho tính năng chuyển quyền chủ sở hữu.
+
+### 3. Hỗ trợ Tùy chọn Giọng nói (VoiceOver TTS) cho Trẻ em
+- **Bổ sung cột `isVoiceOver` vào Model User**: Bổ sung `isVoiceOver Boolean @default(false)` trong `schema.prisma` cho phép phụ huynh bật/tắt đọc nhiệm vụ bằng giọng nói cho tài khoản bé.
+- **Cập nhật DTO & Zod Schema**: Bổ sung `isVoiceOver` vào `UpdateKidProfileSchema` (gói `@findkids/ts-types`) và `FamilyMemberDto` trong `family.dto.ts`.
+- **Cập nhật FamilyService**:
+  - `getFamilyDetails`: Trả về thuộc tính `isVoiceOver` cho từng thành viên trong mảng `members`.
+  - `updateKidProfile`: Cho phép Phụ huynh cập nhật trạng thái `isVoiceOver` khi chỉnh sửa hồ sơ của bé.

@@ -525,10 +525,18 @@ export class AuthService {
       throw new NotFoundException('No profile found for this invite code');
     }
 
+    const updateData: any = {};
     if (dto.deviceToken && !targetUser.deviceTokens.includes(dto.deviceToken)) {
+      updateData.deviceTokens = { push: dto.deviceToken };
+    }
+    if ((targetUser as any).status === 'PENDING') {
+      updateData.status = 'ACTIVE';
+    }
+
+    if (Object.keys(updateData).length > 0) {
       await this.prisma.user.update({
         where: { id: targetUser.id },
-        data: { deviceTokens: { push: dto.deviceToken } },
+        data: updateData,
       });
     }
 

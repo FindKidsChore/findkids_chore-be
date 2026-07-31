@@ -27,6 +27,12 @@ export class FamilyMemberDto {
 
   @ApiPropertyOptional({ example: 50 })
   stars?: number;
+
+  @ApiPropertyOptional({ example: 'PENDING' })
+  status?: string;
+
+  @ApiPropertyOptional({ example: false })
+  isVoiceOver?: boolean;
 }
 
 export class FamilyDetailsResponseDto {

@@ -12,6 +12,11 @@ enum Role {
   KID
 }
 
+enum AccountStatus {
+  PENDING
+  ACTIVE
+}
+
 enum RewardStatus {
   PENDING
   DELIVERED
@@ -37,6 +42,7 @@ model User {
   family   Family? @relation(fields: [familyId], references: [id], onDelete: Cascade)
 
   role         Role // Vai trò (PARENT hoặc KID)
+  status       AccountStatus @default(PENDING) // Trạng thái tài khoản (PENDING: chưa join, ACTIVE: đã join)
   name         String // Tên hiển thị
   birthday     DateTime? // Ngày sinh
   email        String?   @unique // Email (Dành cho Phụ huynh đăng nhập)
@@ -47,6 +53,7 @@ model User {
   otpExpiresAt DateTime? // Hạn sử dụng của mã OTP
   isVerified   Boolean   @default(false) // Trạng thái xác thực email/tài khoản
   isOwner      Boolean   @default(false) // Xác định có phải Chủ sở hữu gia đình hay không
+  isVoiceOver  Boolean   @default(false) // Bật/Tắt lồng tiếng bằng giọng nói cho bé
 
   // Gamification for KID (Hệ thống điểm thưởng cho Bé)
   starBalance      Int @default(0) // Số dư Sao hiện tại bé đang có (dùng để tiêu xài)
