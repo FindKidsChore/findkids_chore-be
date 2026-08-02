@@ -14,11 +14,11 @@ Hệ thống FINDKIDS CHORE áp dụng triết lý thiết kế tối giản, lo
 
 **Thuật toán Sliding Session:**
 
-1. Cấp 1 JWT Access Token duy nhất có hạn dài (VD: 7 ngày).
-2. Khi người dùng mở App (hoặc gọi API), Backend sẽ âm thầm kiểm tra thời gian hết hạn (expiration) của Token hiện tại thông qua Middleware/Controller.
-3. Đặt ra một ngưỡng giới hạn (Threshold), ví dụ: 24 giờ.
-4. **TH1 (Tái sử dụng):** Nếu `thời gian sống còn lại > Threshold` -> Backend chỉ xử lý API bình thường, không làm gì thêm. Giúp tiết kiệm CPU (không phải ký mã JWT mới) và băng thông.
-5. **TH2 (Gia hạn ngầm):** Nếu `thời gian sống còn lại < Threshold` -> Backend tự động sinh ra một Token mới tinh (hạn 7 ngày) và nhét vào header `x-token` của chính Response đang trả về.
+1. Cấp 1 JWT Access Token duy nhất có thời gian sống (TTL) là **30 ngày**.
+2. Khi người dùng gọi API (VD: `GET /auth/me`), Backend sẽ âm thầm kiểm tra thời gian hết hạn (expiration) của Token hiện tại.
+3. Đặt ra một ngưỡng giới hạn (Threshold) là **20 ngày**.
+4. **TH1 (Tái sử dụng):** Nếu `thời gian sống còn lại > 20 ngày` -> Backend chỉ xử lý API bình thường, không làm gì thêm. Giúp tiết kiệm CPU (không phải ký mã JWT mới) và băng thông.
+5. **TH2 (Gia hạn ngầm):** Nếu `thời gian sống còn lại < 20 ngày` (đã chạm ngưỡng) -> Backend tự động sinh ra một Token mới tinh (hạn đủ 30 ngày) và nhét vào header `x-token` của chính Response đang trả về.
 6. **Tại Frontend:** Một Axios Interceptor chặn toàn bộ Response. Hễ thấy có header `x-token`, nó sẽ lặng lẽ lưu đè Token cũ trong bộ nhớ (Zustand/AsyncStorage) mà không làm gián đoạn UX.
 
 ## 3. Tối ưu Payload của JWT và RBAC Real-time
@@ -28,6 +28,6 @@ Tuy nhiên, điều này sinh ra lỗ hổng: Nếu Admin vừa giáng cấp Use
 
 **Cơ chế cải tiến tại FINDKIDS CHORE:**
 
-- **Payload "Sạch":** JWT chỉ lưu duy nhất định danh `sub` (userId) và `familyId`. Loại bỏ hoàn toàn Role.
-- **Xác minh chủ động (Active Verification):** Trong `JwtStrategy`, sau khi giải mã Token thành công, hệ thống lấy `userId` để query thẳng vào Database, lôi ra bản ghi User gốc cùng với Role mới nhất hiện tại.
-- **Lợi ích kép:** Token cực kỳ nhỏ gọn (giảm băng thông HTTP), đồng thời tính năng Phân quyền (RBAC) hoạt động chính xác đến từng giây (Real-time validity). Khắc phục triệt để nhược điểm "State bị mốc" của JWT.
+- **Payload "Sạch" & Quản lý Phiên (Session ID):** JWT chỉ lưu duy nhất định danh `sub` (userId), `familyId` và đặc biệt là `sid` (Session ID). Loại bỏ hoàn toàn Role ra khỏi payload.
+- **Xác minh chủ động & Đăng xuất từ xa (Remote Revocation):** Trong `JwtStrategy`, sau khi giải mã Token, hệ thống kiểm tra Public Key trên Redis theo `sid` để đảm bảo thiết bị chưa bị đăng xuất từ xa (Single Sign-Out). Sau đó lấy `userId` query thẳng vào Database, lôi ra bản ghi User gốc cùng với Role mới nhất.
+- **Lợi ích kép:** Token cực kỳ nhỏ gọn (giảm băng thông HTTP), tính năng Phân quyền (RBAC) hoạt động chính xác đến từng giây (Real-time validity), và đảm bảo vô hiệu hóa ngay lập tức Token nếu thiết bị bị lộ lọt. Khắc phục triệt để nhược điểm "State bị mốc" của JWT thông thường.
