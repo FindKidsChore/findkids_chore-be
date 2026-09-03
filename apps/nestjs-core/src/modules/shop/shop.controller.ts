@@ -125,8 +125,7 @@ export class ShopController {
   @ApiOperation({ summary: 'Kid buys an item from the shop (Kid only)' })
   @ApiResponse({
     status: 201,
-    type: InventoryDto,
-    description: 'Item bought successfully, added to inventory',
+    description: 'Item bought successfully. Returns transaction and optional inventory.',
   })
   @ApiResponse({
     status: 400,

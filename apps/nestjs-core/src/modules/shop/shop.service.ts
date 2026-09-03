@@ -16,7 +16,7 @@ export class ShopService {
     private prisma: PrismaService,
     private notificationService: NotificationService,
     private eventsGateway: EventsGateway,
-  ) {}
+  ) { }
 
   /**
    * Lấy danh sách các vật phẩm trong Shop.
@@ -77,9 +77,9 @@ export class ShopService {
     const targetKids = dto.targetKidId
       ? [{ id: dto.targetKidId }]
       : await this.prisma.user.findMany({
-          where: { familyId, role: Role.KID },
-          select: { id: true },
-        });
+        where: { familyId, role: Role.KID },
+        select: { id: true },
+      });
 
     for (const k of targetKids) {
       this.notificationService.queuePush({
@@ -163,7 +163,7 @@ export class ShopService {
 
   /**
    * Bé mua vật phẩm bằng Sao (Stars).
-   * Yêu cầu Transaction ACID để: Trừ sao -> Ghi log (Spend).
+   * Yêu cầu Transaction ACID để: Trừ sao -> Thêm vào túi đồ (Inventory) -> Ghi log (Spend).
    * Ngăn chặn tình trạng số dư âm hoặc race condition (mua 2 lần).
    * @param kidId ID của trẻ.
    * @param familyId ID của gia đình.
@@ -191,8 +191,6 @@ export class ShopService {
       throw new BadRequestException('BAD_REQUEST_NOT_ENOUGH_STARS');
     }
 
-
-
     const result = await this.prisma.$transaction(async (tx) => {
       // 0. Pessimistic Lock: Khóa dòng dữ liệu của User này lại
       const lockedUsers = await tx.$queryRaw<{ starBalance: number }[]>`
@@ -213,7 +211,7 @@ export class ShopService {
       if (item.renewalType && item.renewalType !== 'ANYTIME') {
         let limitStartDate: Date | null = null;
         const now = new Date();
-        
+
         switch (item.renewalType) {
           case 'DAILY':
             limitStartDate = new Date(now);
@@ -235,21 +233,20 @@ export class ShopService {
           case 'NONE':
             break;
         }
-        
+
         const whereClause: any = {
           userId: kid.id,
-          referenceId: item.id,
-          type: TransactionType.SPEND,
+          itemId: item.id,
         };
-        
+
         if (limitStartDate) {
           whereClause.createdAt = { gte: limitStartDate };
         }
-        
-        const purchaseCount = await tx.transaction.count({
+
+        const purchaseCount = await tx.inventory.count({
           where: whereClause,
         });
-        
+
         if (purchaseCount > 0) {
           throw new BadRequestException('BAD_REQUEST_REWARD_LIMIT_REACHED');
         }
@@ -272,7 +269,18 @@ export class ShopService {
         );
       }
 
-      // 2. Log transaction
+      // 2. Add to inventory IF System Reward
+      let inventory = null;
+      if (item.familyId === null) {
+        inventory = await tx.inventory.create({
+          data: {
+            userId: kid.id,
+            itemId: item.id,
+          },
+        });
+      }
+
+      // 3. Log transaction
       const transaction = await tx.transaction.create({
         data: {
           familyId,
@@ -284,14 +292,14 @@ export class ShopService {
         },
       });
 
-      return transaction;
+      return { transaction, inventory };
     });
 
     // Notify parents that the kid has redeemed a reward
     const parents = await this.prisma.user.findMany({
       where: { familyId, role: Role.PARENT },
     });
-    
+
     for (const parent of parents) {
       this.notificationService.queuePush({
         userId: parent.id,
