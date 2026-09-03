@@ -191,51 +191,7 @@ export class ShopService {
       throw new BadRequestException('BAD_REQUEST_NOT_ENOUGH_STARS');
     }
 
-    // Kiểm tra giới hạn đổi thưởng (Renewal Limits)
-    if (item.renewalType && item.renewalType !== 'ANYTIME') {
-      let limitStartDate: Date | null = null;
-      const now = new Date();
-      
-      switch (item.renewalType) {
-        case 'DAILY':
-          limitStartDate = new Date(now);
-          limitStartDate.setHours(0, 0, 0, 0);
-          break;
-        case 'WEEKLY':
-          limitStartDate = new Date(now);
-          const day = limitStartDate.getDay();
-          const diff = limitStartDate.getDate() - day + (day === 0 ? -6 : 1); // Adjust for Monday start
-          limitStartDate.setDate(diff);
-          limitStartDate.setHours(0, 0, 0, 0);
-          break;
-        case 'CUSTOM':
-          const customDays = item.customRenewalDays || 1;
-          limitStartDate = new Date(now);
-          limitStartDate.setDate(limitStartDate.getDate() - customDays);
-          limitStartDate.setHours(0, 0, 0, 0);
-          break;
-        case 'NONE':
-          // NONE: Mua 1 lần duy nhất trong đời (limitStartDate = null)
-          break;
-      }
-      
-      const whereClause: any = {
-        userId: kid.id,
-        itemId: item.id,
-      };
-      
-      if (limitStartDate) {
-        whereClause.createdAt = { gte: limitStartDate };
-      }
-      
-      const purchaseCount = await this.prisma.inventory.count({
-        where: whereClause,
-      });
-      
-      if (purchaseCount > 0) {
-        throw new BadRequestException('BAD_REQUEST_REWARD_LIMIT_REACHED');
-      }
-    }
+
 
     const result = await this.prisma.$transaction(async (tx) => {
       // 0. Pessimistic Lock: Khóa dòng dữ liệu của User này lại
@@ -251,6 +207,51 @@ export class ShopService {
         throw new BadRequestException(
           'BAD_REQUEST_NOT_ENOUGH_STARS_CONCURRENCY',
         );
+      }
+
+      // 0.5 Kiểm tra giới hạn đổi thưởng (Renewal Limits) với ACID
+      if (item.renewalType && item.renewalType !== 'ANYTIME') {
+        let limitStartDate: Date | null = null;
+        const now = new Date();
+        
+        switch (item.renewalType) {
+          case 'DAILY':
+            limitStartDate = new Date(now);
+            limitStartDate.setHours(0, 0, 0, 0);
+            break;
+          case 'WEEKLY':
+            limitStartDate = new Date(now);
+            const day = limitStartDate.getDay();
+            const diff = limitStartDate.getDate() - day + (day === 0 ? -6 : 1);
+            limitStartDate.setDate(diff);
+            limitStartDate.setHours(0, 0, 0, 0);
+            break;
+          case 'CUSTOM':
+            const customDays = item.customRenewalDays || 1;
+            limitStartDate = new Date(now);
+            limitStartDate.setDate(limitStartDate.getDate() - customDays);
+            limitStartDate.setHours(0, 0, 0, 0);
+            break;
+          case 'NONE':
+            break;
+        }
+        
+        const whereClause: any = {
+          userId: kid.id,
+          itemId: item.id,
+        };
+        
+        if (limitStartDate) {
+          whereClause.createdAt = { gte: limitStartDate };
+        }
+        
+        const purchaseCount = await tx.inventory.count({
+          where: whereClause,
+        });
+        
+        if (purchaseCount > 0) {
+          throw new BadRequestException('BAD_REQUEST_REWARD_LIMIT_REACHED');
+        }
       }
 
       // 1. Deduct stars
