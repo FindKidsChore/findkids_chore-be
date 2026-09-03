@@ -1,0 +1,47 @@
+@startuml uc_ledger_management_activity
+title Sơ đồ Hoạt động (Activity Diagram)
+header Tham chiếu Usecase: Quản lý Sổ cái & Lịch sử sao (UC_Ledger_Management)
+
+|User (Parent/Kid)|
+start
+:Mở Lịch sử Sao (StarBalanceModal);
+|Frontend Mobile|
+:Gọi API GET /ledger/history/:childId;
+|Backend (LedgerController)|
+:Kiểm tra Token & Phân quyền;
+|Backend (LedgerService)|
+:Truy vấn Prisma Transaction (findMany & count);
+:Tính toán tổng số trang (totalPages);
+|Frontend Mobile|
+:Hiển thị danh sách lịch sử phân trang theo ngày;
+|User (Parent)|
+:Chọn [Xóa lịch sử] hoặc [Đặt lại số dư] hoặc [Điều chỉnh];
+|Frontend Mobile|
+if (Chức năng?) then (Điều chỉnh)
+  :Nhập số lượng & Ghi chú;
+  :Gọi POST /ledger/manual-transaction;
+  |Backend (LedgerService)|
+  :Prisma Transaction: Cập nhật User.starBalance;
+  :Prisma Transaction: Thêm vào bảng Transaction;
+else if (Đặt lại) then (Reset)
+  |Frontend Mobile|
+  :Xác nhận Đặt lại về 0;
+  :Gọi POST /ledger/reset/:childId;
+  |Backend (LedgerService)|
+  :Lấy số dư hiện tại của bé;
+  :Thêm bản ghi PENALTY trừ số dư;
+  :Gán User.starBalance = 0;
+else (Xóa lịch sử)
+  |Frontend Mobile|
+  :Xác nhận Xóa toàn bộ;
+  :Gọi DELETE /ledger/history/:childId;
+  |Backend (LedgerService)|
+  :Xóa toàn bộ Transaction của bé;
+endif
+
+|Backend (LedgerService)|
+:Trả kết quả thành công;
+|Frontend Mobile|
+:Làm mới giao diện (Invalidate Query);
+stop
+@enduml

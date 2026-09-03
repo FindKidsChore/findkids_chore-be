@@ -308,7 +308,7 @@ export class ShopService {
           familyId,
           userId: kid.id,
           type: TransactionType.SPEND, // Loại: Tiêu sao
-          amount: item.priceStars,
+          amount: -item.priceStars, // Lưu số âm cho nhất quán với ledger
           description: `Bought item: ${item.name}`,
           referenceId: item.id,
         },

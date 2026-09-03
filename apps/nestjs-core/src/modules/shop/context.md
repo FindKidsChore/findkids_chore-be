@@ -22,7 +22,7 @@ Quản lý các nghiệp vụ liên quan đến Cửa hàng Đổi thưởng (Sh
   - Hệ thống sử dụng **Prisma Transaction** để:
     1. Trừ `starBalance` của bé trong bảng `User`.
     2. Tạo một dòng trong `Inventory` gán cho bé.
-    3. Ghi một bản ghi vào `Transaction` với type là `SPEND`.
+    3. Ghi một bản ghi vào `Transaction` với type là `SPEND` và `amount` là số âm (`-priceStars`) để nhất quán với Sổ cái (Ledger).
   - **MỚI**: Sau khi đổi thưởng thành công, hệ thống phát sự kiện `reward_redeemed` và Push Notification báo cho tất cả Phụ huynh trong nhà biết để chuẩn bị trao quà.
 - Phụ huynh đánh dấu đã sử dụng phần thưởng thực tế qua `PUT /api/v1/shop/inventory/:inventoryId/deliver`. Trạng thái `rewardStatus` trong `Inventory` sẽ chuyển thành `DELIVERED`. Hệ thống phát sự kiện `reward_delivered` và Push Notification về cho bé.
 - **Luật Mutually Exclusive (Độc quyền khe cắm):** Khi bé trang bị (`equipItem`) một vật phẩm kỹ thuật số (như `AVATAR_HEAD`), hệ thống sẽ tự động tìm kiếm các vật phẩm cùng loại (`ItemType`) đang được trang bị và tháo chúng ra (`isEquipped = false`), đảm bảo bé chỉ đội 1 chiếc mũ tại 1 thời điểm.

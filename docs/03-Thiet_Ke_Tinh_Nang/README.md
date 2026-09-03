@@ -55,3 +55,4 @@ Mỗi thư mục `UC_<Tên_Usecase>/` bao gồm đủ 4 file:
 18. **[UC_RewardDelete](./UC_RewardDelete/)**: Phụ huynh xóa phần thưởng khỏi hệ thống.
 19. **[UC_Badge](./UC_Badge/)**: Hệ thống danh hiệu, huy hiệu & chuỗi ngày chăm chỉ (Streaks).
 20. **[UC_Analytics](./UC_Analytics/)**: Thống kê báo cáo tiến độ và hiệu suất làm việc nhà hàng tuần/tháng.
+21. **[UC_Ledger_Management](./UC_Ledger_Management/)**: Quản lý Sổ cái (Ledger): Phụ huynh cộng trừ thủ công, đặt lại số dư, xóa lịch sử và xem biến động sao.
