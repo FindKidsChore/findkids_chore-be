@@ -163,7 +163,7 @@ export class ShopService {
 
   /**
    * Bé mua vật phẩm bằng Sao (Stars).
-   * Yêu cầu Transaction ACID để: Trừ sao -> Thêm vào túi đồ (Inventory) -> Ghi log (Spend).
+   * Yêu cầu Transaction ACID để: Trừ sao -> Ghi log (Spend).
    * Ngăn chặn tình trạng số dư âm hoặc race condition (mua 2 lần).
    * @param kidId ID của trẻ.
    * @param familyId ID của gia đình.
@@ -238,14 +238,15 @@ export class ShopService {
         
         const whereClause: any = {
           userId: kid.id,
-          itemId: item.id,
+          referenceId: item.id,
+          type: TransactionType.SPEND,
         };
         
         if (limitStartDate) {
           whereClause.createdAt = { gte: limitStartDate };
         }
         
-        const purchaseCount = await tx.inventory.count({
+        const purchaseCount = await tx.transaction.count({
           where: whereClause,
         });
         
@@ -271,16 +272,8 @@ export class ShopService {
         );
       }
 
-      // 2. Add to inventory
-      const inventory = await tx.inventory.create({
-        data: {
-          userId: kid.id,
-          itemId: item.id,
-        },
-      });
-
-      // 3. Log transaction
-      await tx.transaction.create({
+      // 2. Log transaction
+      const transaction = await tx.transaction.create({
         data: {
           familyId,
           userId: kid.id,
@@ -291,7 +284,7 @@ export class ShopService {
         },
       });
 
-      return inventory;
+      return transaction;
     });
 
     // Notify parents that the kid has redeemed a reward
