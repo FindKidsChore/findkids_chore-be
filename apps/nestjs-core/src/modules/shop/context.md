@@ -7,6 +7,7 @@ Quản lý các nghiệp vụ liên quan đến Cửa hàng Đổi thưởng (Sh
 ## 2. Luồng Dữ liệu (Data Flow)
 
 ### 2.1. Cấu trúc Prisma Schema (Model `ShopItem` & `Inventory`)
+
 - Bảng `ShopItem`: Lưu danh mục vật phẩm.
   - `type`: `ItemType` (`REAL_REWARD`, `AVATAR_HEAD`, v.v.).
   - `priceStars`: Giá bán tính bằng sao.
@@ -16,7 +17,7 @@ Quản lý các nghiệp vụ liên quan đến Cửa hàng Đổi thưởng (Sh
 
 - Phụ huynh tạo phần thưởng `REAL_REWARD` (Đi xem phim, mua đồ chơi) thông qua `POST /api/v1/shop`. Dữ liệu ghi vào bảng `ShopItem` với `familyId` tương ứng.
   - **MỚI**: Hỗ trợ truyền `targetKidId` để gán phần thưởng cho 1 bé cụ thể thay vì chung cả nhà. Phát sự kiện `reward_created` và Push Notification cho bé (hoặc tất cả các bé nếu null).
-- Phụ huynh cập nhật/xóa phần thưởng thông qua `PUT /api/v1/shop/:id` và `DELETE /api/v1/shop/:id`.
+- Phụ huynh cập nhật/xóa phần thưởng thông qua `PUT /api/v1/shop/:id` và `DELETE /api/v1/shop/:id`. MỚI: Hệ thống sẽ phát sự kiện `reward_updated` và `reward_deleted` qua Socket để đồng bộ UI theo thời gian thực.
 - Bé mua vật phẩm qua `POST /api/v1/shop/:itemId/buy`.
   - Hệ thống sử dụng **Prisma Transaction** để:
     1. Trừ `starBalance` của bé trong bảng `User`.

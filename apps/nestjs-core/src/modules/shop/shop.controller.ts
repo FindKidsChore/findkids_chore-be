@@ -14,6 +14,7 @@ import {
   ApiOperation,
   ApiBearerAuth,
   ApiResponse,
+  ApiQuery,
 } from '@nestjs/swagger';
 import { ShopService } from './shop.service';
 import {
@@ -47,10 +48,7 @@ export class ShopController {
     description: 'Returns an array of shop items',
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  async getShopItems(
-    @CurrentUser() user: any,
-    @Query('kidId') kidId?: string,
-  ) {
+  async getShopItems(@CurrentUser() user: any, @Query('kidId') kidId?: string) {
     return this.shopService.getShopItems(user.familyId, kidId);
   }
 
@@ -108,10 +106,7 @@ export class ShopController {
     description: 'Reward deleted successfully',
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  async deleteCustomReward(
-    @CurrentUser() user: any,
-    @Param('id') id: string,
-  ) {
+  async deleteCustomReward(@CurrentUser() user: any, @Param('id') id: string) {
     return this.shopService.deleteCustomReward(user.id, user.familyId, id);
   }
 
@@ -125,15 +120,26 @@ export class ShopController {
   @ApiOperation({ summary: 'Kid buys an item from the shop (Kid only)' })
   @ApiResponse({
     status: 201,
-    description: 'Item bought successfully. Returns transaction and optional inventory.',
+    description:
+      'Item bought successfully. Returns transaction and optional inventory.',
   })
   @ApiResponse({
     status: 400,
     description: 'Bad Request (Not enough stars or low level)',
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  async buyItem(@CurrentUser() user: any, @Param('itemId') itemId: string) {
-    return this.shopService.buyItem(user.id, user.familyId, itemId);
+  @ApiQuery({
+    name: 'kidId',
+    required: false,
+    description: 'ID of the kid (if called by parent)',
+  })
+  async buyItem(
+    @CurrentUser() user: any,
+    @Param('itemId') itemId: string,
+    @Query('kidId') kidId?: string,
+  ) {
+    const targetKidId = kidId || user.id;
+    return this.shopService.buyItem(targetKidId, user.familyId, itemId);
   }
 
   /**
@@ -150,12 +156,16 @@ export class ShopController {
     description: 'Returns an array of inventory items',
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  async getInventory(@CurrentUser() user: any) {
-    // Cả Phụ huynh (Parent) và Trẻ em (Kid) đều có thể xem túi đồ (inventory) của Kid?
-    // Khoan đã, nếu Parent gọi API này, hệ thống sẽ lấy túi đồ của Parent (vốn dĩ rỗng).
-    // Có lẽ sau này chúng ta nên cho phép Parent xem túi đồ của Kid bằng cách truyền lên kidId,
-    // nhưng tạm thời bây giờ cứ dùng user.id (Kid tự xem túi đồ của chính mình).
-    return this.shopService.getInventory(user.id);
+  @ApiQuery({
+    name: 'kidId',
+    required: false,
+    description: 'ID of the kid (if called by parent)',
+  })
+  async getInventory(@CurrentUser() user: any, @Query('kidId') kidId?: string) {
+    // Nếu Parent truyền kidId, hệ thống sẽ lấy túi đồ của bé tương ứng.
+    // Nếu không (Kid gọi), sẽ lấy mặc định túi đồ của chính user.id đó.
+    const targetKidId = kidId || user.id;
+    return this.shopService.getInventory(targetKidId);
   }
 
   /**

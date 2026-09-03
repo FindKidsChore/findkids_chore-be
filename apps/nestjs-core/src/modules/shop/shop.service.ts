@@ -16,7 +16,7 @@ export class ShopService {
     private prisma: PrismaService,
     private notificationService: NotificationService,
     private eventsGateway: EventsGateway,
-  ) { }
+  ) {}
 
   /**
    * Lấy danh sách các vật phẩm trong Shop.
@@ -30,10 +30,7 @@ export class ShopService {
 
     return this.prisma.shopItem.findMany({
       where: {
-        AND: [
-          { OR: [{ familyId: null }, { familyId }] },
-          { OR: kidFilter },
-        ],
+        AND: [{ OR: [{ familyId: null }, { familyId }] }, { OR: kidFilter }],
       },
       orderBy: { priceStars: 'asc' },
     });
@@ -77,9 +74,9 @@ export class ShopService {
     const targetKids = dto.targetKidId
       ? [{ id: dto.targetKidId }]
       : await this.prisma.user.findMany({
-        where: { familyId, role: Role.KID },
-        select: { id: true },
-      });
+          where: { familyId, role: Role.KID },
+          select: { id: true },
+        });
 
     for (const k of targetKids) {
       this.notificationService.queuePush({
@@ -121,7 +118,7 @@ export class ShopService {
     });
     if (!item) throw new NotFoundException('NOT_FOUND_ITEM');
 
-    return this.prisma.shopItem.update({
+    const updatedItem = await this.prisma.shopItem.update({
       where: { id },
       data: {
         name: dto.name,
@@ -135,6 +132,12 @@ export class ShopService {
         customRenewalDays: dto.customRenewalDays,
       },
     });
+
+    this.eventsGateway.emitToFamily(familyId, 'reward_updated', {
+      rewardId: updatedItem.id,
+    });
+
+    return updatedItem;
   }
 
   /**
@@ -158,6 +161,10 @@ export class ShopService {
       where: { id },
     });
 
+    this.eventsGateway.emitToFamily(familyId, 'reward_deleted', {
+      rewardId: id,
+    });
+
     return { success: true };
   }
 
@@ -170,11 +177,13 @@ export class ShopService {
    * @param itemId ID vật phẩm.
    */
   async buyItem(kidId: string, familyId: string, itemId: string) {
+    // 1. Lấy thông tin bé từ DB, đảm bảo bé này thuộc đúng familyId đang request
     const kid = await this.prisma.user.findFirst({
       where: { id: kidId, familyId, role: Role.KID },
     });
     if (!kid) throw new NotFoundException('NOT_FOUND_KID_IN_FAMILY');
 
+    // 2. Tìm vật phẩm muốn mua. Nó có thể là đồ hệ thống (familyId = null) hoặc đồ custom của gia đình
     const item = await this.prisma.shopItem.findFirst({
       where: {
         id: itemId,
@@ -183,16 +192,20 @@ export class ShopService {
     });
     if (!item) throw new NotFoundException('NOT_FOUND_ITEM');
 
+    // 3. Kiểm tra xem bé có đủ cấp độ (level) để mở khoá vật phẩm này chưa
     if (kid.level < item.unlockLevel) {
       throw new BadRequestException('BAD_REQUEST_LEVEL_REQUIREMENT');
     }
 
+    // 4. Kiểm tra sơ bộ xem bé có đủ sao không (chưa lock, sẽ check kỹ lại trong transaction)
     if (kid.starBalance < item.priceStars) {
       throw new BadRequestException('BAD_REQUEST_NOT_ENOUGH_STARS');
     }
 
+    // 5. Bắt đầu phiên giao dịch (Transaction). Mọi thứ trong này đều phải thành công hoặc thất bại cùng nhau (ACID)
     const result = await this.prisma.$transaction(async (tx) => {
-      // 0. Pessimistic Lock: Khóa dòng dữ liệu của User này lại
+      // 5.1 Pessimistic Lock: Khóa dòng dữ liệu của User (bé) này lại.
+      // Điều này ngăn chặn lỗi "Race Condition" (ví dụ: bé ấn "Mua" 2 lần thật nhanh cùng lúc) dẫn tới âm sao.
       const lockedUsers = await tx.$queryRaw<{ starBalance: number }[]>`
         SELECT "starBalance" FROM "User" WHERE id = ${kidId} FOR UPDATE
       `;
@@ -201,37 +214,44 @@ export class ShopService {
         throw new NotFoundException('Kid not found during transaction');
       }
 
+      // 5.2 Kiểm tra lại số dư sao 1 lần nữa sau khi đã khóa dòng dữ liệu, đảm bảo tuyệt đối an toàn
       if (lockedUsers[0].starBalance < item.priceStars) {
         throw new BadRequestException(
           'BAD_REQUEST_NOT_ENOUGH_STARS_CONCURRENCY',
         );
       }
 
-      // 0.5 Kiểm tra giới hạn đổi thưởng (Renewal Limits) với ACID
+      // 5.3 Kiểm tra giới hạn đổi thưởng (Renewal Limits)
+      // Ví dụ: Vật phẩm này chỉ được đổi 1 lần/ngày hoặc 1 lần/tuần
       if (item.renewalType && item.renewalType !== 'ANYTIME') {
         let limitStartDate: Date | null = null;
         const now = new Date();
 
+        // Xác định khoảng thời gian cần kiểm tra dựa trên loại giới hạn
         switch (item.renewalType) {
           case 'DAILY':
             limitStartDate = new Date(now);
-            limitStartDate.setHours(0, 0, 0, 0);
+            limitStartDate.setHours(0, 0, 0, 0); // Đầu ngày hôm nay
             break;
-          case 'WEEKLY':
+          case 'WEEKLY': {
             limitStartDate = new Date(now);
             const day = limitStartDate.getDay();
             const diff = limitStartDate.getDate() - day + (day === 0 ? -6 : 1);
-            limitStartDate.setDate(diff);
+            limitStartDate.setDate(diff); // Thứ 2 đầu tuần hiện tại
             limitStartDate.setHours(0, 0, 0, 0);
             break;
-          case 'CUSTOM':
+          }
+          case 'CUSTOM': {
             const customDays = item.customRenewalDays || 1;
             limitStartDate = new Date(now);
-            limitStartDate.setDate(limitStartDate.getDate() - customDays);
+            // Nếu customDays = 1 (1 ngày 1 lần), limitStartDate là đầu ngày hôm nay (trừ 0)
+            // Nếu customDays = 2, limitStartDate là đầu ngày hôm qua (trừ 1)
+            limitStartDate.setDate(limitStartDate.getDate() - (customDays - 1));
             limitStartDate.setHours(0, 0, 0, 0);
             break;
+          }
           case 'NONE':
-            break;
+            break; // NONE có thể hiểu là không giới hạn hoặc không thể mua lại
         }
 
         const whereClause: any = {
@@ -240,58 +260,61 @@ export class ShopService {
         };
 
         if (limitStartDate) {
-          whereClause.createdAt = { gte: limitStartDate };
+          whereClause.createdAt = { gte: limitStartDate }; // Lọc các lượt mua tính từ limitStartDate trở lại đây
         }
 
+        // Đếm xem bé đã mua vật phẩm này bao nhiêu lần trong khoảng thời gian trên
         const purchaseCount = await tx.inventory.count({
           where: whereClause,
         });
 
+        // Nếu số lần mua > 0 tức là đã mua rồi, báo lỗi vượt quá giới hạn
         if (purchaseCount > 0) {
           throw new BadRequestException('BAD_REQUEST_REWARD_LIMIT_REACHED');
         }
       }
 
-      // 1. Deduct stars
+      // 5.4 Tiến hành trừ sao của bé
       const updatedKid = await tx.user.update({
         where: { id: kid.id },
         data: {
           starBalance: {
-            decrement: item.priceStars,
+            decrement: item.priceStars, // Lệnh decrement an toàn của Prisma
           },
         },
       });
 
-      // Prevent overdraft natively via Prisma check if we want, but logic check is sufficient if isolated
+      // 5.5 (Phòng hờ) Nếu vì lý do nào đó mà sao bị âm sau khi trừ thì throw lỗi, Transaction sẽ tự động Rollback (hoàn tác)
       if (updatedKid.starBalance < 0) {
         throw new BadRequestException(
           'BAD_REQUEST_NOT_ENOUGH_STARS_CONCURRENCY',
         );
       }
 
-      // 2. Add to inventory IF System Reward
-      let inventory = null;
-      if (item.familyId === null) {
-        inventory = await tx.inventory.create({
-          data: {
-            userId: kid.id,
-            itemId: item.id,
-          },
-        });
-      }
+      // 5.6 Thêm vào túi đồ (Inventory)
+      // Tất cả vật phẩm (Avatar hay phần thưởng thực tế) đều được thêm vào túi đồ để quản lý trạng thái
+      // Ví dụ: REAL_REWARD sẽ có trạng thái mặc định là PENDING và chờ Phụ huynh cập nhật thành DELIVERED.
+      const inventory = await tx.inventory.create({
+        data: {
+          userId: kid.id,
+          itemId: item.id,
+        },
+      });
 
-      // 3. Log transaction
+      // 5.7 Ghi lại lịch sử giao dịch (Transaction Log)
+      // Phụ huynh sẽ thấy được lịch sử này trên app (Ai đã mua gì, tốn bao nhiêu sao)
       const transaction = await tx.transaction.create({
         data: {
           familyId,
           userId: kid.id,
-          type: TransactionType.SPEND,
+          type: TransactionType.SPEND, // Loại: Tiêu sao
           amount: item.priceStars,
           description: `Bought item: ${item.name}`,
           referenceId: item.id,
         },
       });
 
+      // Trả về dữ liệu để ngoài block transaction có thể sử dụng (ví dụ: thông báo qua socket)
       return { transaction, inventory };
     });
 

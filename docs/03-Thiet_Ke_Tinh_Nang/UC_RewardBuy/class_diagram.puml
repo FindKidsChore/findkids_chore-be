@@ -39,7 +39,7 @@ class LedgerService {
 }
 
 class ShopService {
-  + buyItem(kidId: String, itemId: String): void
+  + buyItem(kidId: String, familyId: String, itemId: String): Object
 }
 
 User "1" *-- "0..n" Transaction

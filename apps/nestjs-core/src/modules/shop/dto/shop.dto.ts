@@ -15,7 +15,7 @@ export class ShopItemDto {
   @ApiProperty({ example: 'REAL_REWARD' })
   itemType: string;
   @ApiProperty({ example: 100 })
-  price: number;
+  priceStars: number;
   @ApiPropertyOptional({ example: 'https://...' })
   imageUrl?: string;
   @ApiPropertyOptional({ example: 'uuid' })
