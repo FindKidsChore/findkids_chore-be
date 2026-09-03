@@ -1,0 +1,31 @@
+@startuml activity_diagram_video_call
+skinparam style strictuml
+skinparam NoteBackgroundColor #FEFECE
+
+start
+:Người dùng bấm nút "Bắt đầu cuộc gọi";
+:Ứng dụng Mobile gọi API GET /chat/call/token;
+:NestJS Controller tiếp nhận request;
+
+if (Kiểm tra quyền truy cập?) then (Hợp lệ)
+  :Gọi thư viện livekit-server-sdk;
+  :Sử dụng API Key & Secret để ký JWT Token;
+  :Trả JWT Token về cho Client;
+else (Không hợp lệ)
+  :Trả về lỗi 403 Forbidden;
+  stop
+endif
+
+:Client nạp JWT Token vào LiveKit Client SDK;
+:SDK kết nối thẳng tới LiveKit SFU Server;
+
+if (Kết nối thành công?) then (Có)
+  :Bật Camera và Microphone;
+  :Publish luồng Video/Audio lên SFU Server;
+  :Các thành viên khác nhận được luồng Video qua SFU;
+else (Không)
+  :Hiển thị lỗi mạng;
+endif
+
+stop
+@enduml

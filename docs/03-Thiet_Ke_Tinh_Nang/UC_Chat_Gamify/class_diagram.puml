@@ -1,0 +1,24 @@
+@startuml class_diagram_gamify
+skinparam classAttributeIconSize 0
+
+class ChoreService {
+  + approveChore()
+  - triggerSocialLoop()
+}
+
+class ChatService {
+  + createSystemMessage(familyId, content)
+}
+
+class SystemMessage_Table <<DynamoDB>> {
+  + String PK "THREAD#123"
+  + String SK "MSG#timestamp"
+  + String type "SYSTEM"
+  + String content
+  + String actionUrl
+}
+
+ChoreService ..> ChatService : invokes
+ChatService ..> SystemMessage_Table : saves
+
+@enduml

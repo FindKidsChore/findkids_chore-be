@@ -1,0 +1,79 @@
+@startuml
+skinparam style strictuml
+actor "Mobile Client" as Client
+participant "EventsGateway\n(NestJS Socket.io)" as Gateway
+participant "ChatService\n(NestJS)" as Service
+participant "FastAPI AI\n(gRPC)" as AI
+participant "FindKids_Chat\n(DynamoDB)" as DB
+participant "LiveKit Server" as LiveKit
+
+title Luồng Nhắn tin & AI Moderation (Sequence Diagram)
+
+== 1. Kết nối & Tham gia Phòng ==
+Client -> Gateway: connect(token)
+activate Gateway
+Gateway -> Gateway: Validate JWT Token
+Gateway -> DB: Get User's Threads
+Gateway -> Gateway: joinRoom(threadId)
+Gateway --> Client: connected & joined
+deactivate Gateway
+
+== 2. Nhắn tin & Kiểm duyệt AI ==
+Client -> Gateway: emit("send_message", payload)
+activate Gateway
+Gateway -> Service: createMessage(payload)
+activate Service
+
+' Check Bedtime Mode
+Service -> Service: checkBedtimeMode(userId)
+alt Is Bedtime Mode (Giờ giới nghiêm)
+    Service --> Gateway: return Exception("Đến giờ đi ngủ!")
+    Gateway --> Client: emit("error", "Đã đến giờ đi ngủ, mai nói chuyện tiếp nhé!")
+else Normal Hours
+    ' AI Moderation
+    Service -> AI: gRPC: moderateText(payload.content)
+    activate AI
+    AI --> Service: return (isSafe: true/false, blurredContent)
+    deactivate AI
+    
+    alt isSafe == false
+        Service -> Service: content = "*** (Nội dung không phù hợp)"
+    end
+    
+    ' Save to DynamoDB
+    Service -> DB: putItem(PK: THREAD#id, SK: MSG#timestamp)
+    Service -> DB: updateItem(PK: THREAD#id, SK: META#, lastMessage)
+    
+    Service --> Gateway: return savedMessage
+    deactivate Service
+    
+    Gateway -> Gateway: broadcastToRoom("new_message", savedMessage)
+    Gateway --> Client: emit("new_message", savedMessage)
+end
+deactivate Gateway
+
+== 3. AI Task Extraction (Nhận diện Công việc) ==
+Gateway -> AI: gRPC: extractTaskIntent(content)
+activate AI
+AI --> Gateway: return Intent(taskName="Dọn phòng", suggestedStars=5)
+deactivate AI
+
+alt Has Task Intent
+    Gateway --> Client: emit("suggest_task", Intent)
+    note right of Client: Hiển thị bong bóng:\n"Tạo Nhiệm vụ: Dọn phòng?"
+end
+
+== 4. Yêu cầu Gọi điện Video (LiveKit) ==
+Client -> Service: GET /chat/call/token?room=FAMILY#123
+activate Service
+Service -> Service: Validate Membership
+Service -> Service: Generate JWT for LiveKit
+Service --> Client: return { token }
+deactivate Service
+
+Client -> LiveKit: connect(token)
+activate LiveKit
+LiveKit --> Client: WebRTC Stream Connected
+deactivate LiveKit
+
+@enduml

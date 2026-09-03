@@ -1,0 +1,41 @@
+@startuml sequence_diagram_send_message
+skinparam maxMessageSize 150
+actor UserA as A
+actor UserB as B
+participant "Mobile App" as Mobile
+participant "EventsGateway\n(NestJS)" as Gateway
+participant "ChatService\n(NestJS)" as Chat
+participant "FastAPI (AI)\n(gRPC)" as AI
+database "DynamoDB" as DB
+queue "Redis\nPub/Sub" as Redis
+
+A -> Mobile: Gõ tin nhắn & Bấm Gửi
+Mobile -> Gateway: emit("send_message", dto)
+activate Gateway
+
+Gateway -> Chat: processMessage(dto)
+activate Chat
+
+Chat -> AI: checkModeration(text)
+activate AI
+AI --> Chat: { isSafe: true }
+deactivate AI
+
+Chat -> DB: PutItem(PK=THREAD#1, SK=MSG#...)
+activate DB
+DB --> Chat: Success
+deactivate DB
+
+Chat --> Gateway: Success
+deactivate Chat
+
+Gateway -> Redis: publish("family_room_1", message)
+activate Redis
+Redis -> Gateway: notify Other Instances
+deactivate Redis
+
+Gateway -> Mobile: emit("new_message", message) (Cho B)
+deactivate Gateway
+
+Mobile -> B: Hiển thị tin nhắn mới
+@enduml
