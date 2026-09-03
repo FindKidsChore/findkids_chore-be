@@ -14,6 +14,9 @@ export const CreateShopItemSchema = z.object({
   unlockLevel: z.number().int().min(1).default(1),
   buffEffect: z.record(z.any()).optional(),
   imageUrl: z.string().url().optional().or(z.literal('')),
+  targetKidId: z.string().uuid().optional(),
+  renewalType: z.enum(['NONE', 'ANYTIME', 'DAILY', 'WEEKLY', 'CUSTOM']).optional(),
+  customRenewalDays: z.number().int().min(1).optional(),
 });
 
 export const EquipItemSchema = z.object({

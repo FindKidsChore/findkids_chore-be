@@ -23,10 +23,17 @@ export class ShopService {
    * Bao gồm các vật phẩm hệ thống mặc định (familyId = null) và các vật phẩm custom do phụ huynh tạo.
    * @param familyId ID của gia đình.
    */
-  async getShopItems(familyId: string) {
+  async getShopItems(familyId: string, kidId?: string) {
+    const kidFilter = kidId
+      ? [{ targetKidId: null }, { targetKidId: kidId }]
+      : [{ targetKidId: null }];
+
     return this.prisma.shopItem.findMany({
       where: {
-        OR: [{ familyId: null }, { familyId }],
+        AND: [
+          { OR: [{ familyId: null }, { familyId }] },
+          { OR: kidFilter },
+        ],
       },
       orderBy: { priceStars: 'asc' },
     });
@@ -51,7 +58,7 @@ export class ShopService {
         'UNAUTHORIZED_ONLY_PARENTS_CREATE_REWARD',
       );
 
-    return this.prisma.shopItem.create({
+    const reward = await this.prisma.shopItem.create({
       data: {
         familyId,
         name: dto.name,
@@ -60,8 +67,98 @@ export class ShopService {
         unlockLevel: dto.unlockLevel,
         buffEffect: dto.buffEffect,
         imageUrl: dto.imageUrl,
+        targetKidId: dto.targetKidId,
+        renewalType: dto.renewalType,
+        customRenewalDays: dto.customRenewalDays,
       },
     });
+
+    // Phát sự kiện Socket và Push Notification báo cho bé có phần thưởng mới
+    const targetKids = dto.targetKidId
+      ? [{ id: dto.targetKidId }]
+      : await this.prisma.user.findMany({
+          where: { familyId, role: Role.KID },
+          select: { id: true },
+        });
+
+    for (const k of targetKids) {
+      this.notificationService.queuePush({
+        userId: k.id,
+        title: 'Phần thưởng mới! 🎁',
+        body: `Bố/mẹ vừa tạo phần thưởng mới: ${reward.name}. Hãy vào xem ngay!`,
+        data: { type: 'REWARD_CREATED' },
+      });
+    }
+
+    this.eventsGateway.emitToFamily(familyId, 'reward_created', {
+      rewardId: reward.id,
+      name: reward.name,
+      targetKidId: dto.targetKidId,
+    });
+
+    return reward;
+  }
+
+  /**
+   * Cập nhật phần thưởng
+   */
+  async updateCustomReward(
+    parentId: string,
+    familyId: string,
+    id: string,
+    dto: CreateShopItemDto,
+  ) {
+    const parent = await this.prisma.user.findFirst({
+      where: { id: parentId, familyId, role: Role.PARENT },
+    });
+    if (!parent)
+      throw new UnauthorizedException(
+        'UNAUTHORIZED_ONLY_PARENTS_UPDATE_REWARD',
+      );
+
+    const item = await this.prisma.shopItem.findFirst({
+      where: { id, familyId },
+    });
+    if (!item) throw new NotFoundException('NOT_FOUND_ITEM');
+
+    return this.prisma.shopItem.update({
+      where: { id },
+      data: {
+        name: dto.name,
+        type: dto.type,
+        priceStars: dto.priceStars,
+        unlockLevel: dto.unlockLevel,
+        buffEffect: dto.buffEffect,
+        imageUrl: dto.imageUrl,
+        targetKidId: dto.targetKidId,
+        renewalType: dto.renewalType,
+        customRenewalDays: dto.customRenewalDays,
+      },
+    });
+  }
+
+  /**
+   * Xóa phần thưởng
+   */
+  async deleteCustomReward(parentId: string, familyId: string, id: string) {
+    const parent = await this.prisma.user.findFirst({
+      where: { id: parentId, familyId, role: Role.PARENT },
+    });
+    if (!parent)
+      throw new UnauthorizedException(
+        'UNAUTHORIZED_ONLY_PARENTS_DELETE_REWARD',
+      );
+
+    const item = await this.prisma.shopItem.findFirst({
+      where: { id, familyId },
+    });
+    if (!item) throw new NotFoundException('NOT_FOUND_ITEM');
+
+    await this.prisma.shopItem.delete({
+      where: { id },
+    });
+
+    return { success: true };
   }
 
   /**
@@ -94,7 +191,7 @@ export class ShopService {
       throw new BadRequestException('BAD_REQUEST_NOT_ENOUGH_STARS');
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       // 0. Pessimistic Lock: Khóa dòng dữ liệu của User này lại
       const lockedUsers = await tx.$queryRaw<{ starBalance: number }[]>`
         SELECT "starBalance" FROM "User" WHERE id = ${kidId} FOR UPDATE
@@ -149,6 +246,29 @@ export class ShopService {
 
       return inventory;
     });
+
+    // Notify parents that the kid has redeemed a reward
+    const parents = await this.prisma.user.findMany({
+      where: { familyId, role: Role.PARENT },
+    });
+    
+    for (const parent of parents) {
+      this.notificationService.queuePush({
+        userId: parent.id,
+        title: 'Bé vừa đổi thưởng! 🎉',
+        body: `${kid.name} vừa dùng ${item.priceStars} sao để đổi phần thưởng: ${item.name}.`,
+        data: { type: 'REWARD_REDEEMED' },
+      });
+    }
+
+    this.eventsGateway.emitToFamily(familyId, 'reward_redeemed', {
+      kidId: kid.id,
+      kidName: kid.name,
+      itemName: item.name,
+      itemId: item.id,
+    });
+
+    return result;
   }
 
   /**

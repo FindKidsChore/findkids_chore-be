@@ -77,6 +77,7 @@ model User {
   transactions   Transaction[] // Lịch sử giao dịch (cộng/trừ sao)
   insights       Insight[] // Nhận xét của AI về bé
   inviteCode     InviteCode?     @relation("UserInviteCode") // Mã mời riêng của user này
+  targetedRewards ShopItem[]     @relation("TargetKidRewards") // Phần thưởng được thiết kế riêng cho bé này
 
   @@index([familyId]) // Đánh index để tăng tốc độ truy vấn theo gia đình
 }
@@ -178,6 +179,9 @@ model ShopItem {
   familyId String? // Thuộc về gia đình nào (Nếu null thì là vật phẩm Global của hệ thống)
   family   Family? @relation(fields: [familyId], references: [id], onDelete: Cascade)
 
+  targetKidId String? // Thuộc về riêng một bé nào (Nếu null thì áp dụng cho cả gia đình)
+  targetKid   User?   @relation("TargetKidRewards", fields: [targetKidId], references: [id], onDelete: Cascade)
+
   name        String // Tên vật phẩm
   type        ItemType // Loại vật phẩm
   priceStars  Int // Giá mua (bằng sao)
@@ -185,6 +189,9 @@ model ShopItem {
   buffEffect  Json? // Hiệu ứng tăng cường (VD: +10% sao khi làm việc nhà)
   metadata    Json? // Siêu dữ liệu mở rộng (VD: AssetID cho 3D Engine của Unity)
   imageUrl    String? // Hình ảnh vật phẩm
+  
+  renewalType       String? @default("ANYTIME") // NONE, ANYTIME, DAILY, WEEKLY, CUSTOM
+  customRenewalDays Int? // Số ngày nếu loại là CUSTOM
 
   inventory Inventory[]
 

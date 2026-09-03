@@ -1,0 +1,27 @@
+@startuml uc_reward_update_sequence
+title Sơ đồ Tuần tự (Sequence Diagram) - Cập nhật phần thưởng
+header Tham chiếu Usecase: UC_RewardUpdate
+
+actor Parent
+participant "ShopController" as Ctrl
+participant "ShopService" as Svc
+participant "Prisma DB" as DB
+
+Parent -> Ctrl : PUT /api/v1/shop/:id (UpdateShopItemDto)
+Ctrl -> Svc : updateShopItem(parentId, familyId, id, dto)
+Svc -> DB : findFirst(User where Role=PARENT)
+DB --> Svc : Parent record
+Svc -> DB : findFirst(ShopItem where id, familyId)
+DB --> Svc : Existing ShopItem
+
+alt ShopItem exists
+    Svc -> DB : update(ShopItem)
+    DB --> Svc : Updated ShopItem
+    Svc --> Ctrl : Return ShopItem
+    Ctrl --> Parent : 200 OK
+else ShopItem not found
+    Svc --> Ctrl : Throw NotFoundException
+    Ctrl --> Parent : 404 Not Found
+end
+
+@enduml

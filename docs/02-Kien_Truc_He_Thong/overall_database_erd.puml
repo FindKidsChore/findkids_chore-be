@@ -71,7 +71,10 @@ TABLE(ShopItem, "ShopItem") {
   buffEffect : JSONB
   metadata : JSONB
   imageUrl : VARCHAR
+  renewalType : VARCHAR
+  customRenewalDays : INT
   FK(familyId) : UUID
+  FK(targetKidId) : UUID
 }
 
 TABLE(Inventory, "Inventory") {

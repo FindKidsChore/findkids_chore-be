@@ -3,8 +3,10 @@ import {
   Get,
   Post,
   Put,
+  Delete,
   Body,
   Param,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -45,8 +47,11 @@ export class ShopController {
     description: 'Returns an array of shop items',
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  async getShopItems(@CurrentUser() user: any) {
-    return this.shopService.getShopItems(user.familyId);
+  async getShopItems(
+    @CurrentUser() user: any,
+    @Query('kidId') kidId?: string,
+  ) {
+    return this.shopService.getShopItems(user.familyId, kidId);
   }
 
   /**
@@ -70,6 +75,44 @@ export class ShopController {
     @Body() dto: CreateShopItemDto,
   ) {
     return this.shopService.createCustomReward(user.id, user.familyId, dto);
+  }
+
+  /**
+   * Phụ huynh cập nhật phần thưởng thực tế.
+   */
+  @Put(':id')
+  @ApiOperation({ summary: 'Update a custom real reward (Parent only)' })
+  @ApiResponse({
+    status: 200,
+    type: ShopItemDto,
+    description: 'Reward updated successfully',
+  })
+  @ApiResponse({ status: 400, description: 'Bad Request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async updateCustomReward(
+    @CurrentUser() user: any,
+    @Param('id') id: string,
+    @Body() dto: CreateShopItemDto,
+  ) {
+    return this.shopService.updateCustomReward(user.id, user.familyId, id, dto);
+  }
+
+  /**
+   * Phụ huynh xóa phần thưởng thực tế.
+   */
+  @Delete(':id')
+  @ApiOperation({ summary: 'Delete a custom real reward (Parent only)' })
+  @ApiResponse({
+    status: 200,
+    type: SuccessResponseDto,
+    description: 'Reward deleted successfully',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async deleteCustomReward(
+    @CurrentUser() user: any,
+    @Param('id') id: string,
+  ) {
+    return this.shopService.deleteCustomReward(user.id, user.familyId, id);
   }
 
   /**

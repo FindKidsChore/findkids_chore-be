@@ -50,5 +50,8 @@ Mỗi thư mục `UC_<Tên_Usecase>/` bao gồm đủ 4 file:
 
 14. **[UC_Ledger_Transfer](./UC_Ledger_Transfer/)**: Giao dịch điểm/sao (Ledger) đảm bảo tính toàn vẹn ACID chống Double-Spending.
 15. **[UC_BuyReward](./UC_BuyReward/)**: Trẻ đổi sao lấy phần thưởng & Phụ huynh duyệt đổi quà.
-16. **[UC_Badge](./UC_Badge/)**: Hệ thống danh hiệu, huy hiệu & chuỗi ngày chăm chỉ (Streaks).
-17. **[UC_Analytics](./UC_Analytics/)**: Thống kê báo cáo tiến độ và hiệu suất làm việc nhà hàng tuần/tháng.
+16. **[UC_RewardAdd](./UC_RewardAdd/)**: Phụ huynh tạo phần thưởng mới, chỉ định cho gia đình hoặc bé cụ thể.
+17. **[UC_RewardUpdate](./UC_RewardUpdate/)**: Phụ huynh cập nhật thông tin phần thưởng.
+18. **[UC_RewardDelete](./UC_RewardDelete/)**: Phụ huynh xóa phần thưởng khỏi hệ thống.
+19. **[UC_Badge](./UC_Badge/)**: Hệ thống danh hiệu, huy hiệu & chuỗi ngày chăm chỉ (Streaks).
+20. **[UC_Analytics](./UC_Analytics/)**: Thống kê báo cáo tiến độ và hiệu suất làm việc nhà hàng tuần/tháng.

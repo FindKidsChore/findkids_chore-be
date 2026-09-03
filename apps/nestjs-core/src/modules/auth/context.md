@@ -13,7 +13,7 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
 
 ## ⚠️ Những lưu ý kỹ thuật (Gotchas/Security)
 
-- Hệ thống hỗ trợ Sliding Session: API `GET /auth/me` sẽ kiểm tra nếu Token hiện tại còn dưới 20 ngày thì sẽ cấp Token mới (hạn 30 ngày) ở Header `x-token`.
+  - Hệ thống hỗ trợ Sliding Session: API `GET /auth/me` sẽ kiểm tra nếu Token hiện tại còn dưới 20 ngày thì sẽ cấp Token mới (hạn 30 ngày) ở Header `x-token`.
 - Kiến trúc Stateless Single Sign-Out: Payload JWT có chứa `sid` (Session ID). Hệ thống dùng khóa RSA động lưu trên Redis (`jwt:public_key:{sid}`) để ký/giải mã, cho phép vô hiệu hóa Token từ xa ngay lập tức.
 - Các API nội bộ đều được bảo vệ bằng `@UseGuards(JwtAuthGuard)` nhằm chống rò rỉ dữ liệu.
 - Phân quyền nghiêm ngặt với `@Roles(Role.PARENT)` hoặc `@Roles(Role.KID)` thông qua `RolesGuard`. Trẻ em tuyệt đối không thể gọi các API quản lý của Phụ huynh.
