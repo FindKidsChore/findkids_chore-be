@@ -62,9 +62,16 @@ graph TD
   - Áp dụng kiến trúc Microservice tách rời (`nestjs-worker`) cùng cơ chế Asynchronous Queue bằng **BullMQ + Redis** để đảm bảo API Server không bị "đứng hình" (Non-blocking) khi gọi các API mạng chậm chạp.
   - Tích hợp **Firebase Admin SDK** (Modular) để gửi Push Notification theo thời gian thực (Real-time).
   - Tích hợp cơ chế **Exponential Backoff** tự động thử lại (Retry) khi Google hoặc Resend bị lỗi mạng, đảm bảo không rớt tin nhắn (Zero Data Loss).
-- **Lưu trữ & Phân phối File Tốc độ cao (AWS S3 + CloudFront)**:
+- **Hệ thống Lưu trữ & Phân phối File Tốc độ cao (AWS S3 + CloudFront)**:
   - Áp dụng kiến trúc Direct Upload qua **Presigned URLs**, giúp Client đẩy thẳng file binary lên AWS S3 mà không đi qua Server NestJS, giúp tiết kiệm triệt để băng thông và CPU.
   - Phân phối hình ảnh, video với tốc độ siêu tốc thông qua mạng lưới CDN toàn cầu của **AWS CloudFront**.
+- **Hệ thống Cửa Hàng & Sổ cái Đổi thưởng (Shop & Ledger System)**:
+  - Module `Shop`: API quản lý kho phần thưởng (Reward) với các mẫu Blueprint và quy trình kiểm duyệt chặt chẽ (State Machine).
+  - Module `Ledger`: Áp dụng cơ chế **Pessimistic Locking** (`SELECT ... FOR UPDATE`) và DB Transactions xử lý luồng cộng/trừ điểm (Sao) an toàn tuyệt đối theo chuẩn kế toán (ACID).
+- **Hệ thống Nhắn tin Gia đình & Gọi điện (Chat/Call Module - Đang triển khai)**:
+  - Xây dựng luồng nhắn tin Real-time tốc độ cao bằng **DynamoDB (Single-Table Design)** kết hợp Socket.io và Redis.
+  - Tích hợp SFU mã nguồn mở **LiveKit** để gọi điện Audio/Video P2P giữa các thành viên.
+  - Đưa hàng loạt Trí tuệ Nhân tạo (AI) vào ứng dụng: Lọc ảnh/từ ngữ nhạy cảm (NSFW), AI Chatbot (Trợ lý Cú mèo), Tính năng Auto-Extract nhiệm vụ từ tin nhắn và Nút SOS Khẩn cấp.
 - **Kiến trúc Microservices Vận hành (Core Architecture)**:
   - Tích hợp **BullMQ + Redis** để xử lý hàng đợi (Background Jobs).
   - Giám sát tiến trình trực quan với **Bull-Board** UI tại `http://localhost:3000/api/queues`.
