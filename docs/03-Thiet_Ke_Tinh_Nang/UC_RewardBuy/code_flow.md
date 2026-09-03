@@ -5,7 +5,7 @@ Tài liệu này giúp bạn ôn tập để trả lời Hội đồng Bảo v�
 ## 1. Tính năng Đổi quà (Shop)
 
 - **Tên tính năng / Tên hàm xử lý chính**: Tính năng mua vật phẩm trong Shop. Hàm xử lý chính là `buyItem`.
-- **Vị trí file**: [shop.service.ts: L73-L148](../../../apps/nestjs-core/src/modules/shop/shop.service.ts#L73-L148)
+- **Vị trí file**: [shop.service.ts: L172-L310](../../../apps/nestjs-core/src/modules/shop/shop.service.ts#L172-L310)
 - **Giải thích thuật toán / Kỹ thuật khó**:
   - **Khóa bi quan (Pessimistic Lock)**: Lệnh `FOR UPDATE` ép PostgreSQL khóa cứng (lock) dòng dữ liệu của User này. Nếu lúc đó bé dùng điện thoại khác bấm mua liên tục, các luồng sau phải **chờ** luồng đầu tiên chạy xong. Nhờ vậy, không bao giờ bị âm sao (Overdraft).
 - **Luồng gọi (Call Flow)**:
@@ -14,8 +14,8 @@ Tài liệu này giúp bạn ôn tập để trả lời Hội đồng Bảo v�
   3. Nếu bé chưa đủ sao (`kid.starBalance < item.priceStars`), ném lỗi `BadRequestException`.
   4. Mở Transaction: `this.prisma.$transaction(...)`.
   5. Thực thi lệnh Khóa bi quan.
-  6. Trừ sao của bé (Decrement), thêm vật phẩm vào kho đồ (Inventory).
-  7. Ghi lại lịch sử giao dịch (Transaction).
+  6. Trừ sao của bé (Decrement), thêm vật phẩm vào kho đồ (Inventory). Tất cả phần thưởng (bao gồm cả phần thưởng thực tế) đều được lưu vào kho đồ, với phần thưởng thực tế sẽ ở trạng thái chờ duyệt (PENDING).
+  7. Ghi lại lịch sử giao dịch (Transaction) với `type: SPEND` và `amount` lưu dưới dạng số âm (ví dụ: `-50`) để nhất quán dữ liệu cho Sổ cái (Ledger).
   8. Hoàn tất (Commit).
 
 ## Thư viện sử dụng (NPM Packages)

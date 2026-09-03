@@ -13,13 +13,14 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
 
 ## ⚠️ Những lưu ý kỹ thuật (Gotchas/Security)
 
-- Hệ thống hỗ trợ Sliding Session: API `GET /auth/me` sẽ kiểm tra nếu Token hiện tại còn dưới 24h thì sẽ cấp Token mới ở Header `x-token`.
+  - Hệ thống hỗ trợ Sliding Session: API `GET /auth/me` sẽ kiểm tra nếu Token hiện tại còn dưới 20 ngày thì sẽ cấp Token mới (hạn 30 ngày) ở Header `x-token`.
+- Kiến trúc Stateless Single Sign-Out: Payload JWT có chứa `sid` (Session ID). Hệ thống dùng khóa RSA động lưu trên Redis (`jwt:public_key:{sid}`) để ký/giải mã, cho phép vô hiệu hóa Token từ xa ngay lập tức.
 - Các API nội bộ đều được bảo vệ bằng `@UseGuards(JwtAuthGuard)` nhằm chống rò rỉ dữ liệu.
 - Phân quyền nghiêm ngặt với `@Roles(Role.PARENT)` hoặc `@Roles(Role.KID)` thông qua `RolesGuard`. Trẻ em tuyệt đối không thể gọi các API quản lý của Phụ huynh.
 
 ## 📝 Tình trạng (TODOs)
 
-- **SẮP TỚI**: Phát triển API "Đăng xuất khỏi mọi thiết bị" (Revoke All Sessions / Manual Kill-switch). Bằng cách xóa trực tiếp khóa `jwt:public_key:{userId}` trên Redis, toàn bộ token trên mọi thiết bị sẽ lập tức mất hiệu lực. Tính năng này sẽ được tích hợp vào màn hình Cài đặt của Phụ huynh.
+- **ĐÃ XONG**: Phát triển luồng "Đăng xuất từ xa" (Revoke Sessions / Single Sign-Out). Bằng cách xóa trực tiếp khóa `jwt:public_key:{sid}` trên Redis, token bị đánh cắp sẽ lập tức mất hiệu lực (Kill-switch).
 - **ĐÃ XONG**: Unit Tests cho luồng tạo và xác minh mã OTP (Đã có trong `auth.service.spec.ts`).
 - **ĐÃ XONG**: Tối ưu hóa lại cấu hình `tsconfig.json` và Jest để khắc phục triệt để lỗi đường dẫn `baseUrl` bị deprecate (Đã giải quyết ở cấp độ project).
 
@@ -29,10 +30,10 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
 
 ### 1. Triển khai Authentication, Sliding Session & OTP/RBAC
 
-- **JWT & Passport**: Đã cấu hình `AuthModule` thành công với chiến lược JWT. Payload được tối ưu hóa chỉ chứa `sub` và `familyId` (Đã loại bỏ `role` và `refreshToken` ra khỏi cấu trúc JWT/Response để tăng tính bảo mật).
+- **JWT & Passport**: Đã cấu hình `AuthModule` thành công với chiến lược JWT kết hợp **Dynamic RSA Key Pairs** lưu trên Redis. Payload được tối ưu hóa chỉ chứa `sub`, `familyId` và `sid` (Đã loại bỏ `role` và `refreshToken` ra khỏi cấu trúc JWT/Response để tăng tính bảo mật).
 - **Sliding Session (Kiểu Facebook)**:
-  - Cấu hình vòng đời Token là **7 ngày**, ngưỡng cấp mới (Threshold) là **1 ngày (24h)**.
-  - API `GET /auth/me` sẽ kiểm tra (qua hàm `renewTokenIfNeeded` trong service) nếu Token hiện tại còn dưới 24h thì sẽ tự động sinh Token mới và gắn vào header `x-token`.
+  - Cấu hình vòng đời Token là **30 ngày**, ngưỡng cấp mới (Threshold) là **20 ngày**.
+  - API `GET /auth/me` sẽ kiểm tra (qua hàm `renewTokenIfNeeded` trong service) nếu Token hiện tại còn dưới 20 ngày thì sẽ tự động sinh Token mới và gắn vào header `x-token`.
   - Frontend sẽ có nhiệm vụ bắt lấy `x-token` này và lưu đè lên Token cũ. Không cần sử dụng `refreshToken` lưu ở database.
 - **Tính năng Đăng nhập Code cho trẻ em**:
   - `POST /auth/invite-code`: Phụ huynh có thể tạo mã login 24h cho các bé.
@@ -210,3 +211,9 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
 - **Vô hiệu hóa Mã mời sử dụng 1 lần (`AuthService.loginWithCode` / `kidJoin`)**:
   - Bổ sung bước xóa bản ghi mã mời khỏi cơ sở dữ liệu (`this.prisma.inviteCode.delete({ where: { id: inviteRecord.id } })`) ngay khi bé sử dụng mã gia nhập gia đình thành công.
   - Đảm bảo tính bảo mật và tuân thủ quy tắc mỗi mã mời chỉ có hiệu lực dùng 1 lần duy nhất.
+
+## 20. Cập nhật Thông tin Trạng thái (AccountStatus) & Lồng tiếng (isVoiceOver)
+
+- **Bổ sung vào `AuthUserDto` & API `GET /api/v1/auth/me`**:
+  - Đã thêm trường `status` (chuẩn `AccountStatus`: `PENDING`/`ACTIVE`) và `isVoiceOver` (boolean) vào DTO `AuthUserDto` để Swagger và Orval sinh type chính xác cho Frontend.
+  - Bổ sung vào câu truy vấn `select` của Prisma trong hàm `AuthService.getMe()`. Giúp Frontend có thể lấy được cấu hình đọc giọng nói (Text-to-Speech) và trạng thái chờ duyệt (PENDING) ngay khi load ứng dụng.

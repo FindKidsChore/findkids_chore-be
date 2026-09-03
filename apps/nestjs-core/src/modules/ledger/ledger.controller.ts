@@ -7,6 +7,7 @@ import {
   Query,
   UseGuards,
   Req,
+  Delete,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -106,6 +107,7 @@ export class LedgerController {
       childId,
       query.page,
       query.limit,
+      query.type,
     );
   }
 
@@ -141,5 +143,42 @@ export class LedgerController {
       dto.receiverId,
       dto.amount,
     );
+  }
+
+  /**
+   * Phụ huynh đặt lại số dư sao của một bé về 0.
+   */
+  @Post('reset/:childId')
+  @Roles(Role.PARENT)
+  @ApiOperation({
+    summary: 'Parent resets kid star balance to zero',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Balance reset successfully',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Child not found' })
+  async resetBalance(@Req() req: any, @Param('childId') childId: string) {
+    const familyId = req.user.familyId;
+    return this.ledgerService.resetBalance(familyId, childId);
+  }
+
+  /**
+   * Phụ huynh xóa toàn bộ lịch sử sao của một bé.
+   */
+  @Delete('history/:childId')
+  @Roles(Role.PARENT)
+  @ApiOperation({
+    summary: 'Parent clears kid transaction history',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'History cleared successfully',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async clearHistory(@Req() req: any, @Param('childId') childId: string) {
+    const familyId = req.user.familyId;
+    return this.ledgerService.clearHistory(familyId, childId);
   }
 }

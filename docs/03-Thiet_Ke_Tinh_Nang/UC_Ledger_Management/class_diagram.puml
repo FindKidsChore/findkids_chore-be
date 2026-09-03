@@ -1,0 +1,59 @@
+@startuml uc_ledger_management_class
+title Sơ đồ Lớp (Class Diagram)
+header Tham chiếu Usecase: Quản lý Sổ cái & Lịch sử sao (UC_Ledger_Management)
+
+package "nestjs-zod DTOs" {
+  class TransactionHistoryQueryDto {
+    +page: number
+    +limit: number
+    +type: string (optional)
+  }
+  
+  class ManualTransactionDto {
+    +childId: string
+    +type: "EARN" | "PENALTY"
+    +amount: number
+    +description: string
+  }
+}
+
+package "NestJS Core" {
+  class LedgerController {
+    +getHistory(req, childId, query: TransactionHistoryQueryDto)
+    +createManualTransaction(req, dto: ManualTransactionDto)
+    +resetBalance(req, childId)
+    +clearHistory(req, childId)
+  }
+
+  class LedgerService {
+    +getHistory(familyId, childId, page, limit, type)
+    +createManualTransaction(familyId, childId, type, amount, description)
+    +resetBalance(familyId, childId)
+    +clearHistory(familyId, childId)
+  }
+}
+
+package "Prisma Client (PostgreSQL)" {
+  class User {
+    +id: String
+    +starBalance: Int
+    +totalStarsEarned: Int
+  }
+
+  class Transaction {
+    +id: String
+    +userId: String
+    +type: TransactionType
+    +amount: Int
+    +description: String
+    +referenceId: String
+    +createdAt: DateTime
+  }
+}
+
+LedgerController ..> TransactionHistoryQueryDto : "Nhận input"
+LedgerController ..> ManualTransactionDto : "Nhận input"
+LedgerController --> LedgerService : "Gọi xử lý nghiệp vụ"
+LedgerService --> User : "Khóa bi quan & Cập nhật điểm"
+LedgerService --> Transaction : "Lưu/Xóa lịch sử giao dịch"
+@enduml

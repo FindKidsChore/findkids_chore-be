@@ -43,6 +43,12 @@ export class AuthUserDto {
 
   @ApiPropertyOptional({ example: true })
   isNewUser?: boolean;
+
+  @ApiPropertyOptional({ example: false })
+  isVoiceOver?: boolean;
+
+  @ApiPropertyOptional({ example: 'ACTIVE' })
+  status?: string;
 }
 
 export class LoginResponseDto {

@@ -1,0 +1,24 @@
+@startuml uc_reward_update_activity
+title Sơ đồ Hoạt động (Activity Diagram) - Cập nhật phần thưởng
+header Tham chiếu Usecase: UC_RewardUpdate
+
+|Parent|
+start
+:Nhập thông tin phần thưởng cần thay đổi;
+:Gửi yêu cầu cập nhật phần thưởng (kèm ID);
+
+|System|
+:Xác thực quyền Phụ huynh;
+:Kiểm tra phần thưởng có tồn tại và thuộc gia đình không;
+if (Hợp lệ?) then (yes)
+  :Cập nhật dữ liệu vào Database;
+  :Trả về kết quả thành công;
+else (no)
+  :Trả về lỗi Not Found / Unauthorized;
+  stop
+endif
+
+|Parent|
+:Hiển thị thông báo cập nhật thành công;
+stop
+@enduml

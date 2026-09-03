@@ -665,6 +665,8 @@ export class AuthService {
         familyId: true,
         avatarUrl: true,
         starBalance: true,
+        isVoiceOver: true,
+        status: true,
       },
     });
     if (!user) throw new NotFoundException('BAD_REQUEST_USER_NOT_FOUND');
