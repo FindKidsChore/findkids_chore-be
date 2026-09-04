@@ -1,4 +1,4 @@
-﻿# CHƯƠNG 03: THIẾT KẾ TÍNH NĂNG CHI TIẾT (USE CASES & MODULE DESIGN)
+# CHƯƠNG 03: THIẾT KẾ TÍNH NĂNG CHI TIẾT (USE CASES & MODULE DESIGN)
 
 Thư mục này lưu trữ bản thiết kế nghiệp vụ chi tiết cho từng Usecase trong hệ thống **FindKids Chore**. Mỗi Usecase được tổ chức thành một thư mục độc lập và bắt buộc tuân thủ tiêu chuẩn học thuật cao nhất của Đồ án/Khóa luận.
 
@@ -63,3 +63,4 @@ Mỗi thư mục UC_<Tên_Usecase>/ bao gồm đủ 4 file:
 23. **[UC_Chat_Gamify](./UC_Chat_Gamify/)**: Tương tác Gamification trong chat: Vòng lặp xã hội, Lời Hứa Gia Đình, Bản Tin 21h.
 24. **[UC_Chat_ProtectChild](./UC_Chat_ProtectChild/)**: Bảo vệ An toàn Trẻ em: AI Moderation (gRPC), SOS Khẩn cấp, Giờ giới nghiêm.
 25. **[UC_Chat_AdvancedUX](./UC_Chat_AdvancedUX/)**: Tương tác cảm xúc mở rộng: Gửi Voice note, Thả Reaction, Lì xì sao.
+26. **[UC_ChatMessagePromise](./UC_ChatMessagePromise/)**: Tạo và Tracking Khế ước (Lời hứa gia đình) trong nhóm chat kết hợp nhận diện AI.

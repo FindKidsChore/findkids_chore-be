@@ -5,6 +5,7 @@ package ai;
 service AIService {
   rpc AnalyzeImage (AnalyzeImageRequest) returns (AnalyzeImageResponse);
   rpc GenerateFamilyRecap (GenerateFamilyRecapRequest) returns (GenerateFamilyRecapResponse);
+  rpc DetectPromiseIntent (DetectPromiseIntentRequest) returns (DetectPromiseIntentResponse);
 }
 
 message AnalyzeImageRequest {
@@ -26,4 +27,14 @@ message GenerateFamilyRecapRequest {
 
 message GenerateFamilyRecapResponse {
   string recapMessage = 1;
+}
+
+message DetectPromiseIntentRequest {
+  string content = 1;
+}
+
+message DetectPromiseIntentResponse {
+  bool isPromise = 1;
+  string reward = 2;
+  int32 targetStars = 3;
 }

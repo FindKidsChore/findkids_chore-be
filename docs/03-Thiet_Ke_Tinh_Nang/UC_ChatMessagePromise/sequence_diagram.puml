@@ -1,0 +1,41 @@
+@startuml FamilyPromiseSequence
+skinparam maxMessageSize 100
+autonumber
+
+actor "Parent" as p
+participant "ChatService\n(nestjs-core)" as chat
+queue "ai-intent\n(BullMQ)" as q
+participant "IntentProcessor\n(nestjs-worker)" as w
+participant "AiService\n(gRPC)" as grpc
+participant "FastAPI AI" as ai
+participant "Gemini API" as llm
+
+== Gửi tin nhắn và AI tiền lọc ==
+p -> chat: Gửi tin nhắn TEXT\n("Nếu bé rửa bát mẹ thưởng 10k")
+chat -> chat: Regex Pre-filter (nếu, thưởng,...)
+alt Match Regex
+    chat -> q: Push job (messageId, content)
+end
+chat --> p: Gửi thành công (Socket broadcast)
+
+== AI Phân tích Ý định ==
+q -> w: Nhận job
+w -> grpc: detectPromiseIntent()
+grpc -> ai: RPC DetectPromiseIntent
+ai -> llm: Prompt phân tích ý định (Structured Output)
+llm --> ai: JSON (isPromise, reward, targetStars)
+ai --> grpc: DetectPromiseIntentResponse
+grpc --> w: Trả về kết quả AI
+
+== Gợi ý tạo Khế ước ==
+alt isPromise == true
+    w -> chat: HTTP POST /internal/system-message\n(Gợi ý tạo Khế ước)
+    chat --> p: Socket: Tin nhắn SYSTEM\n"Mẹ có muốn tạo Khế ước không?"
+end
+
+== Phụ huynh tạo Lời hứa (Explicit) ==
+p -> chat: Tạo Lời hứa (PROMISE Message)
+chat -> chat: Update META# (activePromiseIds)
+chat --> p: Tin nhắn PROMISE gửi thành công
+
+@enduml

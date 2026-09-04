@@ -39,6 +39,9 @@ interface AiGrpcService {
   generateFamilyRecap(
     data: GenerateFamilyRecapRequest,
   ): Observable<GenerateFamilyRecapResponse>;
+  detectPromiseIntent(data: {
+    content: string;
+  }): Observable<{ isPromise: boolean; reward: string; targetStars: number }>;
 }
 
 /**
@@ -106,7 +109,7 @@ export class AiService implements OnModuleInit {
       );
       this.logger.log(`AI Insights generated successfully`);
       return result.insightsJson;
-    } catch (error) {
+    } catch {
       // Fallback mocked response
       return JSON.stringify([
         {
@@ -137,8 +140,30 @@ export class AiService implements OnModuleInit {
       );
       return result.recapMessage;
     } catch (error) {
-      this.logger.error(`Failed to generate family recap via gRPC: ${error.message}`);
+      this.logger.error(
+        `Failed to generate family recap via gRPC: ${error.message}`,
+      );
       return `🎉 Chúc mừng gia đình mình đã hoàn thành ${completedChoresCount} việc nhà và nhận được ${totalStarsEarned} Sao hôm nay!`;
+    }
+  }
+
+  /**
+   * Gọi AI để nhận diện ý định "Lời hứa"
+   */
+  async detectPromiseIntent(
+    content: string,
+  ): Promise<{ isPromise: boolean; reward: string; targetStars: number }> {
+    try {
+      this.logger.log(`Detecting promise intent for content...`);
+      const result = await lastValueFrom(
+        this.aiGrpcService.detectPromiseIntent({ content }),
+      );
+      return result;
+    } catch (error) {
+      this.logger.error(
+        `Failed to detect promise intent via gRPC: ${error.message}`,
+      );
+      return { isPromise: false, reward: '', targetStars: 0 };
     }
   }
 }

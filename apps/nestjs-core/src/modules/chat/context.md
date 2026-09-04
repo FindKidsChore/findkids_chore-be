@@ -54,3 +54,6 @@ Module `ChatService` quản lý toàn bộ nghiệp vụ nhắn tin (Chat) của
 - `ChatService` đóng vai trò **Subscriber** (Bắt sóng sự kiện):
   - `@OnEvent('family.created')`: Lắng nghe khi `AuthService` tạo gia đình mới ➔ Tự động khởi tạo Thread `META#` và nối Phụ huynh vào Nhóm gia đình mặc định trên DynamoDB.
   - `@OnEvent('family.member.added')`: Lắng nghe khi `FamilyService` tạo Profile bé ➔ Tự động nối `userId` của bé vào Nhóm gia đình mặc định.
+- **Family Promises (Gamification)**:
+  - `PromiseListener` lắng nghe `ledger.stars.added` và `chore.approved` để cập nhật tiến độ (Progress) cho các Lời hứa gia đình (Khế ước) tự động ngầm.
+  - Tích hợp BullMQ (`ai-intent` queue) thông qua `IntentListener` để đẩy tin nhắn sang `nestjs-worker` nhận diện ý định "Lời hứa" bằng AI (Gemini). Lọc tĩnh (Pre-filter Regex) được xử lý ngay trong `ChatService.sendMessage` để tiết kiệm tài nguyên.

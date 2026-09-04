@@ -6,7 +6,26 @@ export const InternalSystemMessageSchema = z.object({
   content: z.string().describe('Nội dung tin nhắn hệ thống'),
 });
 
-export class InternalSystemMessageDto extends createZodDto(InternalSystemMessageSchema) {}
+export class InternalSystemMessageDto extends createZodDto(
+  InternalSystemMessageSchema,
+) {}
+
+export const PromiseConditionSchema = z.object({
+  type: z.enum(['STAR_TARGET', 'SPECIFIC_CHORE', 'CHORE_COUNT', 'MANUAL']),
+  targetValue: z
+    .number()
+    .optional()
+    .describe('Dùng cho STAR_TARGET hoặc CHORE_COUNT'),
+  choreId: z.string().optional().describe('Dùng cho SPECIFIC_CHORE'),
+  currentProgress: z.number().default(0).optional(),
+});
+
+export const PromiseMetadataSchema = z.object({
+  status: z.enum(['ACTIVE', 'ACHIEVED', 'FAILED']).default('ACTIVE'),
+  deadline: z.string().optional().describe('Thời hạn của lời hứa (ISO)'),
+  reward: z.string().optional().describe('Phần thưởng'),
+  condition: PromiseConditionSchema,
+});
 
 /**
  * Schema cho payload gửi tin nhắn mới
@@ -21,10 +40,10 @@ export const SendMessageSchema = z.object({
     .default('TEXT')
     .describe('Loại tin nhắn (mặc định là TEXT)'),
   metadata: z
-    .record(z.string(), z.any())
+    .union([PromiseMetadataSchema, z.record(z.string(), z.any())])
     .optional()
     .describe(
-      'Dữ liệu meta đính kèm (VD: { targetStars: 100 } cho tin nhắn PROMISE)',
+      'Dữ liệu meta đính kèm (Bắt buộc dùng PromiseMetadataSchema nếu type=PROMISE)',
     ),
 });
 
@@ -64,12 +83,17 @@ export const ChatMessageSchema = z.object({
   messageId: z.string().describe('ID của tin nhắn'),
   senderId: z.string().describe('ID của người gửi'),
   content: z.string().describe('Nội dung tin nhắn'),
-  type: z.string().describe('Loại tin nhắn (TEXT, IMAGE, PROMISE, SYSTEM, vv.)'),
+  type: z
+    .string()
+    .describe('Loại tin nhắn (TEXT, IMAGE, PROMISE, SYSTEM, vv.)'),
   status: z
     .string()
     .describe('Trạng thái gửi tin nhắn (SENT, DELIVERED, READ)'),
   createdAt: z.string().describe('Thời gian tạo tin nhắn (ISO String)'),
-  metadata: z.record(z.string(), z.any()).optional().describe('Dữ liệu meta đính kèm'),
+  metadata: z
+    .record(z.string(), z.any())
+    .optional()
+    .describe('Dữ liệu meta đính kèm'),
 });
 
 export class ChatMessageResponseDto extends createZodDto(ChatMessageSchema) {}
