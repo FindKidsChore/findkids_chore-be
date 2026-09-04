@@ -8,7 +8,7 @@ import { TransactionType, Prisma } from '@prisma/client';
  */
 @Injectable()
 export class LedgerService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(private readonly prisma: PrismaService) {}
 
   /**
    * CỘNG SAO (Internal Service Method)

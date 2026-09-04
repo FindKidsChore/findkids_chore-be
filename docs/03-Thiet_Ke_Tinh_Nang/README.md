@@ -62,5 +62,5 @@ Mỗi thư mục UC_<Tên_Usecase>/ bao gồm đủ 4 file:
 22. **[UC_Chat_VideoCall](./UC_Chat_VideoCall/)**: Thực hiện Cuộc gọi thoại và Video nhóm bằng WebRTC (LiveKit SFU).
 23. **[UC_Chat_Gamify](./UC_Chat_Gamify/)**: Tương tác Gamification trong chat: Vòng lặp xã hội, Lời Hứa Gia Đình, Bản Tin 21h.
 24. **[UC_Chat_ProtectChild](./UC_Chat_ProtectChild/)**: Bảo vệ An toàn Trẻ em: AI Moderation (gRPC), SOS Khẩn cấp, Giờ giới nghiêm.
-25. **[UC_Chat_AdvancedUX](./UC_Chat_AdvancedUX/)**: Tương tác cảm xúc mở rộng: Gửi Voice note, Thả Reaction, Lì xì sao.
+25. **[UC_Chat_AdvancedUX](./UC_Chat_AdvancedUX/)**: Tương tác cảm xúc mở rộng: Trả lời (Reply), Ghim tin nhắn (Pin), Thả Reaction.
 26. **[UC_ChatMessagePromise](./UC_ChatMessagePromise/)**: Tạo và Tracking Khế ước (Lời hứa gia đình) trong nhóm chat kết hợp nhận diện AI.

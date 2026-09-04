@@ -568,7 +568,8 @@ export class ChoreService {
     if (dto.timeOfDay !== undefined)
       updateData.timeOfDay = dto.timeOfDay as any;
     if (dto.alarmTime !== undefined) updateData.alarmTime = dto.alarmTime;
-    if (dto.reminderOffset !== undefined) updateData.reminderOffset = dto.reminderOffset;
+    if (dto.reminderOffset !== undefined)
+      updateData.reminderOffset = dto.reminderOffset;
     if (dto.requireProof !== undefined)
       updateData.requireProof = dto.requireProof;
     if (dto.aiReview !== undefined) updateData.aiReview = dto.aiReview;

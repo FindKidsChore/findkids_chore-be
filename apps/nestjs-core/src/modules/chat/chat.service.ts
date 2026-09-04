@@ -116,6 +116,7 @@ export class ChatService implements OnModuleInit {
     content: string,
     type: string,
     metadata?: Record<string, any>,
+    replyToMessageId?: string,
   ) {
     try {
       const messageId = uuidv4();
@@ -131,6 +132,7 @@ export class ChatService implements OnModuleInit {
         type,
         status: 'SENT',
         ...(metadata && { metadata }),
+        ...(replyToMessageId && { replyToMessageId }),
       });
 
       // 2. Cập nhật Meta của Thread
@@ -164,6 +166,7 @@ export class ChatService implements OnModuleInit {
         status: 'SENT',
         createdAt: timestamp,
         ...(metadata && { metadata }),
+        ...(replyToMessageId && { replyToMessageId }),
       };
 
       // 3. Tăng unreadCount (Thực hiện ngầm qua DynamoDB Update - TODO)
@@ -430,5 +433,46 @@ export class ChatService implements OnModuleInit {
     } catch (error) {
       console.error('Lỗi khi gửi thông báo duyệt việc vào Chat:', error);
     }
+  }
+  /**
+   * Tính năng Advanced UX: Ghim hoặc tháo ghim một tin nhắn thông thường
+   * @param threadId - ID của luồng chat
+   * @param messageId - ID của tin nhắn muốn ghim/tháo ghim
+   * @returns Danh sách các tin nhắn đang được ghim (pinnedMessageIds)
+   */
+  async togglePinMessage(
+    threadId: string,
+    messageId: string,
+  ): Promise<string[]> {
+    const meta = await this.chatModel.get({
+      pk: `THREAD#${threadId}`,
+      sk: 'META#',
+    });
+    if (!meta) {
+      throw new Error('Thread không tồn tại');
+    }
+
+    let pinnedSet = meta.pinnedMessageIds
+      ? Array.from(meta.pinnedMessageIds)
+      : [];
+
+    // Nếu đã có thì tháo ghim, chưa có thì thêm ghim
+    if (pinnedSet.includes(messageId)) {
+      pinnedSet = pinnedSet.filter((id) => id !== messageId);
+    } else {
+      pinnedSet.push(messageId);
+    }
+
+    await Promise.resolve(
+      this.chatModel.update(
+        { pk: `THREAD#${threadId}`, sk: 'META#' },
+        { pinnedMessageIds: pinnedSet },
+      ),
+    );
+
+    // Bắn sự kiện qua Socket để các máy khách cập nhật UI real-time
+    this.eventsGateway.broadcastMessagePinned(threadId, pinnedSet);
+
+    return pinnedSet;
   }
 }

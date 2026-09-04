@@ -52,6 +52,10 @@ export const ChatSchema = new Schema(
       type: Object,
       required: false, // Dữ liệu mở rộng (VD: targetStars, promise status)
     },
+    replyToMessageId: {
+      type: String,
+      required: false, // ID của tin nhắn được phản hồi (Reply)
+    },
 
     // ==========================================
     // Attributes cho Thread Meta (META#) - Dữ liệu chung của đoạn chat
@@ -76,6 +80,11 @@ export const ChatSchema = new Schema(
     promiseTargetStars: {
       type: Number,
       required: false, // (Legacy) Số sao mục tiêu của lời hứa
+    },
+    pinnedMessageIds: {
+      type: Set,
+      schema: [String],
+      required: false, // Danh sách ID các tin nhắn được ghim thông thường
     },
 
     // ==========================================

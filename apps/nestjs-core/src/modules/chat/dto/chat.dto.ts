@@ -45,6 +45,10 @@ export const SendMessageSchema = z.object({
     .describe(
       'Dữ liệu meta đính kèm (Bắt buộc dùng PromiseMetadataSchema nếu type=PROMISE)',
     ),
+  replyToMessageId: z
+    .string()
+    .optional()
+    .describe('ID của tin nhắn được phản hồi (nếu có)'),
 });
 
 export class SendMessageDto extends createZodDto(SendMessageSchema) {}
@@ -72,6 +76,10 @@ export const ChatThreadSchema = z.object({
     .number()
     .default(0)
     .describe('Số lượng tin nhắn chưa đọc của người dùng hiện tại'),
+  pinnedMessageIds: z
+    .array(z.string())
+    .optional()
+    .describe('Danh sách ID các tin nhắn được ghim'),
 });
 
 export class ChatThreadResponseDto extends createZodDto(ChatThreadSchema) {}
@@ -94,6 +102,10 @@ export const ChatMessageSchema = z.object({
     .record(z.string(), z.any())
     .optional()
     .describe('Dữ liệu meta đính kèm'),
+  replyToMessageId: z
+    .string()
+    .optional()
+    .describe('ID của tin nhắn được phản hồi'),
 });
 
 export class ChatMessageResponseDto extends createZodDto(ChatMessageSchema) {}

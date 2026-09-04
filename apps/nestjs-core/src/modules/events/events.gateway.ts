@@ -185,6 +185,18 @@ export class EventsGateway
       .emit('message_status_update', { userId, messageId, status: 'READ' });
   }
 
+  /**
+   * Phát sự kiện khi danh sách ghim tin nhắn thay đổi (Ghim / Tháo ghim).
+   *
+   * @param threadId - ID của luồng chat
+   * @param pinnedMessageIds - Mảng chứa các ID tin nhắn đang được ghim
+   */
+  broadcastMessagePinned(threadId: string, pinnedMessageIds: string[]) {
+    this.server
+      .to(`thread:${threadId}`)
+      .emit('message_pinned_update', { pinnedMessageIds });
+  }
+
   // =========================================================================
   // SOCKET EVENT LISTENERS (FROM CLIENT)
   // =========================================================================

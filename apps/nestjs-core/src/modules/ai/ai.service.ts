@@ -106,7 +106,7 @@ export class AiService implements OnModuleInit {
       );
       this.logger.log(`AI Insights generated successfully`);
       return result.insightsJson;
-    } catch (error) {
+    } catch {
       // Fallback mocked response
       return JSON.stringify([
         {
@@ -137,7 +137,9 @@ export class AiService implements OnModuleInit {
       );
       return result.recapMessage;
     } catch (error) {
-      this.logger.error(`Failed to generate family recap via gRPC: ${error.message}`);
+      this.logger.error(
+        `Failed to generate family recap via gRPC: ${error.message}`,
+      );
       return `🎉 Chúc mừng gia đình mình đã hoàn thành ${completedChoresCount} việc nhà và nhận được ${totalStarsEarned} Sao hôm nay!`;
     }
   }
