@@ -22,14 +22,13 @@ import {
   ChatThreadResponseDto,
   ChatMessageResponseDto,
   MarkAsReadDto,
+  InternalSystemMessageDto,
 } from './dto/chat.dto';
 import { JwtAuthGuard } from '../auth/strategies/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
 @ApiTags('Chat')
 @Controller('api/v1/chat')
-@UseGuards(JwtAuthGuard)
-@ApiBearerAuth()
 export class ChatController {
   constructor(private readonly chatService: ChatService) {}
   /**
@@ -37,6 +36,8 @@ export class ChatController {
    * Lấy danh sách toàn bộ các luồng chat (cá nhân và nhóm) của người dùng hiện tại
    */
   @Get('threads')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Lấy danh sách các luồng chat của người dùng' })
   @ApiResponse({
     status: 200,
@@ -52,6 +53,8 @@ export class ChatController {
    * Phân trang danh sách tin nhắn của một luồng chat cụ thể
    */
   @Get('threads/:threadId/messages')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Lấy danh sách tin nhắn trong một luồng chat' })
   @ApiQuery({
     name: 'limit',
@@ -87,6 +90,8 @@ export class ChatController {
    * Gửi một tin nhắn mới vào luồng chat
    */
   @Post('threads/:threadId/messages')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @HttpCode(201)
   @ApiOperation({ summary: 'Gửi tin nhắn vào luồng chat' })
   @ApiResponse({
@@ -104,6 +109,7 @@ export class ChatController {
       threadId,
       dto.content,
       dto.type,
+      dto.metadata,
     );
   }
 
@@ -112,6 +118,8 @@ export class ChatController {
    * Đánh dấu toàn bộ tin nhắn trong luồng là đã đọc đối với người dùng hiện tại
    */
   @Put('threads/:threadId/read')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @HttpCode(200)
   @ApiOperation({ summary: 'Đánh dấu toàn bộ tin nhắn trong luồng là đã đọc' })
   @ApiResponse({
@@ -124,5 +132,22 @@ export class ChatController {
     @Body() dto: MarkAsReadDto,
   ) {
     return this.chatService.markAsRead(user.id, threadId, dto.messageId);
+  }
+
+  /**
+   * API: POST /api/v1/chat/internal/system-message
+   * Endpoint nội bộ dùng cho microservice khác (worker) gửi thông báo vào chat (Recap).
+   * Do gọi ở localhost nên tạm thời không check Auth.
+   */
+  @Post('internal/system-message')
+  @HttpCode(201)
+  @ApiOperation({ summary: 'Nội bộ: Gửi tin nhắn hệ thống vào phòng chat' })
+  async sendSystemMessage(@Body() dto: InternalSystemMessageDto) {
+    return this.chatService.sendMessage(
+      'SYSTEM',
+      `FAMILY_${dto.familyId}`,
+      dto.content,
+      'SYSTEM',
+    );
   }
 }

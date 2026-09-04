@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { createZodDto } from 'nestjs-zod';
 
+export const InternalSystemMessageSchema = z.object({
+  familyId: z.string().describe('ID của gia đình (để tạo threadId FAMILY_...)'),
+  content: z.string().describe('Nội dung tin nhắn hệ thống'),
+});
+
+export class InternalSystemMessageDto extends createZodDto(InternalSystemMessageSchema) {}
+
 /**
  * Schema cho payload gửi tin nhắn mới
  */
@@ -13,6 +20,12 @@ export const SendMessageSchema = z.object({
     .enum(['TEXT', 'IMAGE', 'PROMISE', 'SYSTEM'])
     .default('TEXT')
     .describe('Loại tin nhắn (mặc định là TEXT)'),
+  metadata: z
+    .record(z.string(), z.any())
+    .optional()
+    .describe(
+      'Dữ liệu meta đính kèm (VD: { targetStars: 100 } cho tin nhắn PROMISE)',
+    ),
 });
 
 export class SendMessageDto extends createZodDto(SendMessageSchema) {}
@@ -51,11 +64,12 @@ export const ChatMessageSchema = z.object({
   messageId: z.string().describe('ID của tin nhắn'),
   senderId: z.string().describe('ID của người gửi'),
   content: z.string().describe('Nội dung tin nhắn'),
-  type: z.string().describe('Loại tin nhắn (TEXT, IMAGE, vv.)'),
+  type: z.string().describe('Loại tin nhắn (TEXT, IMAGE, PROMISE, SYSTEM, vv.)'),
   status: z
     .string()
     .describe('Trạng thái gửi tin nhắn (SENT, DELIVERED, READ)'),
   createdAt: z.string().describe('Thời gian tạo tin nhắn (ISO String)'),
+  metadata: z.record(z.string(), z.any()).optional().describe('Dữ liệu meta đính kèm'),
 });
 
 export class ChatMessageResponseDto extends createZodDto(ChatMessageSchema) {}

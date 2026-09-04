@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x08\x61i.proto\x12\x02\x61i\":\n\x13\x41nalyzeImageRequest\x12\x10\n\x08imageUrl\x18\x01 \x01(\t\x12\x11\n\tchoreType\x18\x02 \x01(\t\"O\n\x14\x41nalyzeImageResponse\x12\x12\n\nisApproved\x18\x01 \x01(\x08\x12\x12\n\nconfidence\x18\x02 \x01(\x02\x12\x0f\n\x07message\x18\x03 \x01(\t2N\n\tAIService\x12\x41\n\x0c\x41nalyzeImage\x12\x17.ai.AnalyzeImageRequest\x1a\x18.ai.AnalyzeImageResponseb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x08\x61i.proto\x12\x02\x61i\":\n\x13\x41nalyzeImageRequest\x12\x10\n\x08imageUrl\x18\x01 \x01(\t\x12\x11\n\tchoreType\x18\x02 \x01(\t\"O\n\x14\x41nalyzeImageResponse\x12\x12\n\nisApproved\x18\x01 \x01(\x08\x12\x12\n\nconfidence\x18\x02 \x01(\x02\x12\x0f\n\x07message\x18\x03 \x01(\t\"f\n\x1aGenerateFamilyRecapRequest\x12\x10\n\x08\x66\x61milyId\x18\x01 \x01(\t\x12\x1c\n\x14\x63ompletedChoresCount\x18\x02 \x01(\x05\x12\x18\n\x10totalStarsEarned\x18\x03 \x01(\x05\"3\n\x1bGenerateFamilyRecapResponse\x12\x14\n\x0crecapMessage\x18\x01 \x01(\t2\xa6\x01\n\tAIService\x12\x41\n\x0c\x41nalyzeImage\x12\x17.ai.AnalyzeImageRequest\x1a\x18.ai.AnalyzeImageResponse\x12V\n\x13GenerateFamilyRecap\x12\x1e.ai.GenerateFamilyRecapRequest\x1a\x1f.ai.GenerateFamilyRecapResponseb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -35,6 +35,10 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_ANALYZEIMAGEREQUEST']._serialized_end=74
   _globals['_ANALYZEIMAGERESPONSE']._serialized_start=76
   _globals['_ANALYZEIMAGERESPONSE']._serialized_end=155
-  _globals['_AISERVICE']._serialized_start=157
-  _globals['_AISERVICE']._serialized_end=235
+  _globals['_GENERATEFAMILYRECAPREQUEST']._serialized_start=157
+  _globals['_GENERATEFAMILYRECAPREQUEST']._serialized_end=259
+  _globals['_GENERATEFAMILYRECAPRESPONSE']._serialized_start=261
+  _globals['_GENERATEFAMILYRECAPRESPONSE']._serialized_end=312
+  _globals['_AISERVICE']._serialized_start=315
+  _globals['_AISERVICE']._serialized_end=481
 # @@protoc_insertion_point(module_scope)

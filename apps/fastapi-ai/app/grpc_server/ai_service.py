@@ -104,3 +104,24 @@ class AiServiceServicer(ai_pb2_grpc.AIServiceServicer):
             confidence=confidence,
             message=message
         )
+
+    async def GenerateFamilyRecap(self, request, context):
+        """
+        Sinh Bản tin Tối tổng hợp hoạt động trong ngày của gia đình.
+        Hiện tại dùng Mock Logic sinh Text ngẫu nhiên, vui nhộn.
+        Sau này có thể thay thế bằng LLM (OpenAI/Gemini).
+        """
+        logger.info(f"Received request to GenerateFamilyRecap for family {request.familyId}")
+        
+        # Mock templates
+        templates = [
+            f"Bản tin tối: Hôm nay nhà mình đã hoàn thành xuất sắc {request.completedChoresCount} việc nhà, thu thập được {request.totalStarsEarned} Sao lấp lánh! 🌟 Quá tuyệt vời, cả nhà ngủ ngon nhé!",
+            f"Cú Mèo báo cáo: Kỷ lục gia đình hôm nay là {request.completedChoresCount} nhiệm vụ và ẵm trọn {request.totalStarsEarned} Sao. Bố mẹ thưởng to cho bé nhé! 🦉",
+            f"Tổng kết ngày: Với {request.completedChoresCount} việc nhà được giải quyết, kho báu gia đình tăng thêm {request.totalStarsEarned} Sao! Gia đình mình đỉnh quá đi mất! 🏆"
+        ]
+        
+        recap_msg = random.choice(templates)
+        
+        return ai_pb2.GenerateFamilyRecapResponse(
+            recapMessage=recap_msg
+        )

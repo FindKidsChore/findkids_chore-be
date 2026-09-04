@@ -39,12 +39,23 @@ class AIServiceStub:
                 request_serializer=ai__pb2.AnalyzeImageRequest.SerializeToString,
                 response_deserializer=ai__pb2.AnalyzeImageResponse.FromString,
                 _registered_method=True)
+        self.GenerateFamilyRecap = channel.unary_unary(
+                '/ai.AIService/GenerateFamilyRecap',
+                request_serializer=ai__pb2.GenerateFamilyRecapRequest.SerializeToString,
+                response_deserializer=ai__pb2.GenerateFamilyRecapResponse.FromString,
+                _registered_method=True)
 
 
 class AIServiceServicer:
     """Missing associated documentation comment in .proto file."""
 
     def AnalyzeImage(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def GenerateFamilyRecap(self, request, context):
         """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -57,6 +68,11 @@ def add_AIServiceServicer_to_server(servicer, server):
                     servicer.AnalyzeImage,
                     request_deserializer=ai__pb2.AnalyzeImageRequest.FromString,
                     response_serializer=ai__pb2.AnalyzeImageResponse.SerializeToString,
+            ),
+            'GenerateFamilyRecap': grpc.unary_unary_rpc_method_handler(
+                    servicer.GenerateFamilyRecap,
+                    request_deserializer=ai__pb2.GenerateFamilyRecapRequest.FromString,
+                    response_serializer=ai__pb2.GenerateFamilyRecapResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -86,6 +102,33 @@ class AIService:
             '/ai.AIService/AnalyzeImage',
             ai__pb2.AnalyzeImageRequest.SerializeToString,
             ai__pb2.AnalyzeImageResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GenerateFamilyRecap(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ai.AIService/GenerateFamilyRecap',
+            ai__pb2.GenerateFamilyRecapRequest.SerializeToString,
+            ai__pb2.GenerateFamilyRecapResponse.FromString,
             options,
             channel_credentials,
             insecure,

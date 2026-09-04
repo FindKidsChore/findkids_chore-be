@@ -48,6 +48,10 @@ export const ChatSchema = new Schema(
       enum: ['SENT', 'DELIVERED', 'READ'],
       required: false, // Trạng thái của tin nhắn (Đã gửi, Đã nhận, Đã đọc)
     },
+    metadata: {
+      type: Object,
+      required: false, // Dữ liệu mở rộng (VD: targetStars, promise status)
+    },
 
     // ==========================================
     // Attributes cho Thread Meta (META#) - Dữ liệu chung của đoạn chat
@@ -59,6 +63,14 @@ export const ChatSchema = new Schema(
     lastMessageAt: {
       type: String,
       required: false, // Thời gian gửi tin nhắn cuối (ISO String) để sắp xếp danh sách chat
+    },
+    pinnedPromiseId: {
+      type: String,
+      required: false, // ID của tin nhắn PROMISE đang ghim
+    },
+    promiseTargetStars: {
+      type: Number,
+      required: false, // Số sao mục tiêu của lời hứa
     },
 
     // ==========================================

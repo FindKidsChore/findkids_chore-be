@@ -24,6 +24,8 @@ Module `ChatService` quản lý toàn bộ nghiệp vụ nhắn tin (Chat) của
   - (Đối với tin nhắn Ảnh, Client tự gọi API `upload` để lấy presigned URL đẩy lên S3, sau đó gửi URL đó vào `content`).
 - **Đánh dấu đã đọc (`PUT /api/v1/chat/threads/:threadId/read`)**:
   - Cập nhật record `USER#<userId> | THREAD#<threadId>`: Đặt `unreadCount = 0` và lưu lại `lastReadMessageId`.
+- **Gửi tin nhắn hệ thống nội bộ (`POST /api/v1/chat/internal/system-message`)**:
+  - Endpoint dành riêng cho các microservice khác (VD: `nestjs-worker`) gọi vào để yêu cầu `nestjs-core` gửi tin nhắn `SYSTEM` (VD: Bản tin Recap 21:00).
 
 ## 3. Những lưu ý kỹ thuật (Gotchas/Security)
 
