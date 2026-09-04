@@ -1,7 +1,9 @@
 import { z } from 'zod';
 
 export const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'staging', 'production']).default('development'),
+  NODE_ENV: z
+    .enum(['development', 'staging', 'production'])
+    .default('development'),
   DATABASE_URL: z.string().url(),
   MONGO_URI: z
     .string()
@@ -18,6 +20,9 @@ export const envSchema = z.object({
   //   .default('super_secret_dev_key_123!'),
   PORT: z.coerce.number().default(3000),
   GOOGLE_CLIENT_ID: z.string().default(''),
+  CLOUD_REGION: z.string().default('ap-southeast-1'),
+  CLOUD_ACCESS_KEY_ID: z.string().default(''),
+  CLOUD_SECRET_ACCESS_KEY: z.string().default(''),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

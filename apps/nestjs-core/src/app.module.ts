@@ -25,7 +25,9 @@ import { LedgerModule } from './modules/ledger/ledger.module';
 import { SharedModule } from './shared/shared.module';
 import { GamificationModule } from './modules/gamification/gamification.module';
 import { UploadModule } from './modules/upload/upload.module';
+import { ChatModule } from './modules/chat/chat.module';
 import { HttpExceptionFilter } from './shared/filters/http-exception.filter';
+import { DynamooseModule } from 'nestjs-dynamoose';
 
 @Module({
   imports: [
@@ -86,6 +88,23 @@ import { HttpExceptionFilter } from './shared/filters/http-exception.filter';
       },
     ]),
 
+    // 5. DynamoDB Setup
+    DynamooseModule.forRootAsync({
+      imports: [ConfigModule],
+      useFactory: (configService: ConfigService) => ({
+        aws: {
+          region: configService.get<string>('CLOUD_REGION'),
+          credentials: {
+            accessKeyId: configService.get<string>('CLOUD_ACCESS_KEY_ID'),
+            secretAccessKey: configService.get<string>(
+              'CLOUD_SECRET_ACCESS_KEY',
+            ),
+          },
+        },
+      }),
+      inject: [ConfigService],
+    }),
+
     PrismaModule,
     AuthModule,
     FamilyModule,
@@ -94,6 +113,7 @@ import { HttpExceptionFilter } from './shared/filters/http-exception.filter';
     LedgerModule,
     GamificationModule,
     UploadModule,
+    ChatModule,
     SharedModule,
   ],
   controllers: [],
