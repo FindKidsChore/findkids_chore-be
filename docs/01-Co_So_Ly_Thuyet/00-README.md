@@ -53,3 +53,8 @@ Thư mục này tổng hợp các bài báo cáo, phân tích cơ sở lý thuy�
 
 - **Chủ đề:** Truyền tải Video Real-time bằng kiến trúc WebRTC SFU (LiveKit).
 - **Ứng dụng:** Xử lý gọi thoại/video nhóm không gây tắc nghẽn luồng xử lý chính của Node.js.
+
+13. **[13-event-driven-architecture-concept.md](./13-event-driven-architecture-concept.md)**
+
+- **Chủ đề:** Kiến trúc Hướng Sự kiện (Event-Driven Architecture) với In-Process và Out-of-Process.
+- **Ứng dụng:** Đảm bảo nguyên tắc Clean Architecture (Decoupled), tự động hóa các luồng như sinh Group Chat gia đình không cần gọi trực tiếp Service chéo nhau.

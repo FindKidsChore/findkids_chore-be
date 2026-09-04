@@ -41,6 +41,14 @@ Toàn bộ tin nhắn (Messages) và dữ liệu cấu hình phòng chat (Thread
 
 Nhờ cơ chế băm khóa (Hashing) của DynamoDB, thời gian phản hồi (Time Complexity) luôn được giữ ở mức **O(1)**. Dù bảng dữ liệu có chứa 1 nghìn hay 1 tỷ tin nhắn, tốc độ truy vấn vẫn không hề suy giảm, giải quyết dứt điểm bài toán Infinite Scalability.
 
+### D. Tự động hóa tạo Nhóm Gia Đình (Event-Driven Architecture)
+
+Để đảm bảo UX tốt nhất mà không vi phạm nguyên tắc Clean Architecture (gây Circular Dependency giữa Auth/Family và Chat module), dự án áp dụng kiến trúc **Hướng sự kiện (Event-Driven)** thông qua `EventEmitter2`:
+
+- Ngay khi Phụ huynh đăng ký tài khoản (tạo `Family`), `AuthService` sẽ phát tín hiệu `family.created`.
+- Khi Phụ huynh thêm con cái, `FamilyService` phát tín hiệu `family.member.added`.
+- `ChatService` đóng vai trò Subscriber, âm thầm lắng nghe các dải tần này để tự động khởi tạo luồng Chat Mặc định (Default Family Group) trên DynamoDB và nhét thành viên vào nhóm. Mọi thứ diễn ra hoàn toàn tự động và lỏng lẻo (Loosely Coupled).
+
 ---
 
 ## 3. Quản lý Real-time qua Socket.io & Redis Adapter

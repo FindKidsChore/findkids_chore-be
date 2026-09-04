@@ -45,3 +45,10 @@ Module `ChatService` quản lý toàn bộ nghiệp vụ nhắn tin (Chat) của
 
 - Toàn bộ hàm Controller, Service đã được gắn comment chuẩn TSDoc/JSDoc.
 - Các API DTO đã được tích hợp `.describe()` cho `nestjs-zod` tự động sinh tài liệu Swagger chuẩn xác.
+
+## 6. Kiến trúc Hướng Sự kiện (Event-Driven Architecture)
+
+- Thay vì gọi trực tiếp giữa các Service gây phụ thuộc vòng (Circular Dependency), module sử dụng `@nestjs/event-emitter`.
+- `ChatService` đóng vai trò **Subscriber** (Bắt sóng sự kiện):
+  - `@OnEvent('family.created')`: Lắng nghe khi `AuthService` tạo gia đình mới ➔ Tự động khởi tạo Thread `META#` và nối Phụ huynh vào Nhóm gia đình mặc định trên DynamoDB.
+  - `@OnEvent('family.member.added')`: Lắng nghe khi `FamilyService` tạo Profile bé ➔ Tự động nối `userId` của bé vào Nhóm gia đình mặc định.

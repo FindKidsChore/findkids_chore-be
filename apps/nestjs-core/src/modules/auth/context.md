@@ -13,7 +13,7 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
 
 ## ⚠️ Những lưu ý kỹ thuật (Gotchas/Security)
 
-  - Hệ thống hỗ trợ Sliding Session: API `GET /auth/me` sẽ kiểm tra nếu Token hiện tại còn dưới 20 ngày thì sẽ cấp Token mới (hạn 30 ngày) ở Header `x-token`.
+- Hệ thống hỗ trợ Sliding Session: API `GET /auth/me` sẽ kiểm tra nếu Token hiện tại còn dưới 20 ngày thì sẽ cấp Token mới (hạn 30 ngày) ở Header `x-token`.
 - Kiến trúc Stateless Single Sign-Out: Payload JWT có chứa `sid` (Session ID). Hệ thống dùng khóa RSA động lưu trên Redis (`jwt:public_key:{sid}`) để ký/giải mã, cho phép vô hiệu hóa Token từ xa ngay lập tức.
 - Các API nội bộ đều được bảo vệ bằng `@UseGuards(JwtAuthGuard)` nhằm chống rò rỉ dữ liệu.
 - Phân quyền nghiêm ngặt với `@Roles(Role.PARENT)` hoặc `@Roles(Role.KID)` thông qua `RolesGuard`. Trẻ em tuyệt đối không thể gọi các API quản lý của Phụ huynh.
@@ -217,3 +217,9 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
 - **Bổ sung vào `AuthUserDto` & API `GET /api/v1/auth/me`**:
   - Đã thêm trường `status` (chuẩn `AccountStatus`: `PENDING`/`ACTIVE`) và `isVoiceOver` (boolean) vào DTO `AuthUserDto` để Swagger và Orval sinh type chính xác cho Frontend.
   - Bổ sung vào câu truy vấn `select` của Prisma trong hàm `AuthService.getMe()`. Giúp Frontend có thể lấy được cấu hình đọc giọng nói (Text-to-Speech) và trạng thái chờ duyệt (PENDING) ngay khi load ứng dụng.
+
+## 21. Tích hợp Kiến trúc Hướng Sự kiện (Event-Driven Auto Group)
+
+- **Cập nhật `AuthService` (Publisher - Máy phát sóng)**:
+  - Bổ sung `EventEmitter2`. Trong luồng đăng ký bằng Email (`register`) và luồng Đăng nhập Google (tạo tài khoản mới `verifyGoogleToken`), sau khi bản ghi `Family` được khởi tạo, hệ thống sẽ tự động phát (emit) sự kiện `family.created` ra toàn hệ thống.
+- **Mục đích**: Thông báo cho `ChatModule` tự động khởi tạo luồng Group Chat Gia đình mặc định trên DynamoDB. Giải pháp này giúp Module Auth hoàn toàn không phụ thuộc (Decoupled) vào Module Chat, đảm bảo tính đóng gói của Clean Architecture.
