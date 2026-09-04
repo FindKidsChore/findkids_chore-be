@@ -34,6 +34,8 @@ Dự án FINDKIDS CHORE sử dụng thư viện **Socket.io** (chạy trên Node
 - **Khả năng Fallback:** Ở một số mạng WiFi bị chặn cổng WebSocket, Socket.io sẽ tự động "hạ cấp" (fallback) xuống dùng HTTP Long-Polling để đảm bảo tin nhắn vẫn đến nơi.
 - **Auto-reconnect:** Nếu trẻ em đi vào thang máy (mất mạng 4G), kết nối Socket bị đứt. Khi ra khỏi thang máy, Socket.io tự động kết nối lại và khôi phục các phòng Chat.
 - **Room/Namespace Management:** Hỗ trợ sẵn API để chia phòng (Room), cực kỳ phù hợp với cấu trúc phân nhóm theo Gia đình (Family) của dự án.
+- **Khả năng Scale-out cực mạnh nhờ RedisIoAdapter:** Cho phép chạy hàng chục máy chủ (instances) NestJS cùng lúc. Tin nhắn bắn vào instance này tự động đồng bộ (Pub/Sub) sang các instances khác.
+- **Redis Presence:** Dễ dàng theo dõi trạng thái Online/Offline của hàng ngàn User mà không cần ghi liên tục vào CSDL chính.
 
 ## 4. Kiến trúc Đồng bộ Cache Hiện đại (Event-driven Cache Invalidation / Signal-to-Invalidate)
 

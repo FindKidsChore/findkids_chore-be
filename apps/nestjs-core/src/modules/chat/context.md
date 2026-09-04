@@ -1,5 +1,10 @@
 # CHAT MODULE CONTEXT
 
+## 0. Tài liệu Thiết kế (Docs)
+
+- **Thiết kế Chi tiết**: [UC_Chat_SendMessage](../../../../../../docs/03-Thiet_Ke_Tinh_Nang/UC_Chat_SendMessage/) (Code Flow, Sequence Diagram, DynamoDB Mechanism).
+- **Báo cáo Chuyên sâu**: [Chat DynamoDB & LiveKit](../../../../../../docs/04-Bao_Cao_Chuyen_Sau/12-module-chat-dynamodb-livekit.md).
+
 ## 1. Mô tả Module
 
 Module `ChatService` quản lý toàn bộ nghiệp vụ nhắn tin (Chat) của các thành viên trong gia đình (Direct Message & Group Chat).
@@ -32,8 +37,9 @@ Module `ChatService` quản lý toàn bộ nghiệp vụ nhắn tin (Chat) của
 - **ĐÃ XONG**: Setup Cấu trúc bảng (Schema), DTOs (có validation & comment chuẩn Zod Swagger).
 - **ĐÃ XONG**: Các API CRUD cơ bản (getThreads, getMessages, sendMessage, markAsRead).
 - **ĐÃ XONG**: Bổ sung tính năng lưu `lastReadMessageId`.
+- **ĐÃ XONG**: Tích hợp Socket.io để bắn sự kiện tin nhắn mới, đang gõ, đã đọc (Real-time).
+- **ĐÃ XONG**: Tách toàn bộ logic Call (Video/Audio) sang module độc lập `CallModule` để đảm bảo Single Responsibility.
 - **TODO**: Cập nhật logic hàm `getThreads` sử dụng `BatchGetItem` để lấy đủ dữ liệu Meta.
-- **TODO**: Tích hợp Socket.io để bắn sự kiện tin nhắn mới (Real-time).
 
 ## 5. Tiêu chuẩn Code (JSDoc)
 

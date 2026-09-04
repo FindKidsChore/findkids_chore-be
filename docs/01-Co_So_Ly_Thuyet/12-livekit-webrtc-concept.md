@@ -28,8 +28,10 @@ WebRTC thuần chỉ giải quyết bài toán truyền tải Media giữa 2 má
 
 Thay vì tự làm Signaling Server, Backend (NestJS) của dự án chỉ đóng vai trò là Trạm Xác Thực (Auth Server).
 
-1. Khi User muốn gọi điện, Mobile app gọi API lên NestJS: `GET /chat/call/token`.
-2. NestJS kiểm tra User này có thuộc Family Group này không (Bảo mật).
+1. Khi User muốn gọi điện, Mobile app gọi API lên NestJS: `GET /chat/call/token?roomName=...`.
+2. NestJS thực hiện **Xác thực Không Khoan Nhượng (Zero Trust Security)** qua 2 bước:
+   - **Tầng DynamoDB**: Kiểm tra User có thực sự là thành viên của luồng Chat (Thread) này không.
+   - **Tầng PostgreSQL (Prisma)**: Ngăn chặn cuộc gọi chéo gia đình (Cross-family Attack). Chặn ngay lập tức nếu đối tượng gọi không có chung `familyId` với người gọi.
 3. NestJS dùng thư viện `livekit-server-sdk` và Cặp khóa bí mật (API Key & Secret) để ký ra một chuỗi **Access Token (JWT)**, trong đó cấp quyền `canPublish`, `canSubscribe` cho User.
 4. NestJS trả Token này về cho Mobile.
 5. Mobile dùng Token này kết nối thẳng trực tiếp tới LiveKit Server để truyền Video.

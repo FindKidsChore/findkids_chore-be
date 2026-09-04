@@ -23,6 +23,11 @@ export const envSchema = z.object({
   CLOUD_REGION: z.string().default('ap-southeast-1'),
   CLOUD_ACCESS_KEY_ID: z.string().default(''),
   CLOUD_SECRET_ACCESS_KEY: z.string().default(''),
+
+  // WebRTC LiveKit
+  LIVEKIT_URL: z.string().url().default('wss://livekit.findkids.com'),
+  LIVEKIT_API_KEY: z.string().default(''),
+  LIVEKIT_API_SECRET: z.string().default(''),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

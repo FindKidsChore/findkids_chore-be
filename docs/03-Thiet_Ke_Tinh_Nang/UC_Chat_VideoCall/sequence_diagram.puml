@@ -5,6 +5,9 @@ participant "EventsGateway\n(NestJS Socket.io)" as Gateway
 participant "ChatService\n(NestJS)" as Service
 participant "FastAPI AI\n(gRPC)" as AI
 participant "FindKids_Chat\n(DynamoDB)" as DB
+participant "PrismaService\n(PostgreSQL)" as Prisma
+participant "CallController" as CallController
+participant "CallService" as CallService
 participant "LiveKit Server" as LiveKit
 
 title Luồng Nhắn tin & AI Moderation (Sequence Diagram)
@@ -63,13 +66,35 @@ alt Has Task Intent
     note right of Client: Hiển thị bong bóng:\n"Tạo Nhiệm vụ: Dọn phòng?"
 end
 
-== 4. Yêu cầu Gọi điện Video (LiveKit) ==
-Client -> Service: GET /chat/call/token?room=FAMILY#123
+== 4. Xin cấp Token LiveKit (WebRTC) - Zero Trust ==
+Client -> CallController: GET /chat/call/token?roomName=...
+activate CallController
+
+CallController -> Service: verifyUserInThread(userId, threadId)
 activate Service
-Service -> Service: Validate Membership
-Service -> Service: Generate JWT for LiveKit
-Service --> Client: return { token }
+Service -> DB: get(pk, sk)
+DB --> Service: record exists
+Service --> CallController: return true
 deactivate Service
+
+CallController -> Prisma: findUnique(targetUserId)
+activate Prisma
+Prisma --> CallController: targetUser { familyId }
+deactivate Prisma
+
+CallController -> CallController: Validate targetUser.familyId == user.familyId
+
+CallController -> CallService: generateToken(roomName, userName, userId)
+activate CallService
+CallService -> LiveKit: new AccessToken(apiKey, apiSecret)
+activate LiveKit
+LiveKit -> LiveKit: addGrant(roomJoin, canPublish, canSubscribe)
+LiveKit --> CallService: return Token object
+deactivate LiveKit
+CallService -> CallService: toJwt()
+CallService --> CallController: return token (JWT)
+deactivate CallService
+CallController --> Client: { token, wsUrl }
 
 Client -> LiveKit: connect(token)
 activate LiveKit

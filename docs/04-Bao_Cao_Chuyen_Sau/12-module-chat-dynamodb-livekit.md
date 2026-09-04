@@ -1,41 +1,87 @@
-# Báo cáo Chuyên sâu: Hệ thống Chat Gia đình (DynamoDB & LiveKit)
+# Báo cáo Chuyên sâu: Hệ thống Chat & Video Call Gia đình (DynamoDB & LiveKit)
 
-## 1. Mở đầu
+## 1. Mở đầu và Thách thức Đặt ra
 
-Tính năng Nhắn tin (Chat) và Gọi Video (Call) là trung tâm kết nối của ứng dụng FindKids Chore, giúp cha mẹ và con cái có không gian riêng tư, an toàn để trò chuyện, giao việc nhà và chia sẻ hình ảnh minh chứng. Khác với các hệ thống CRUD thông thường, module Chat đối mặt với ba thách thức lớn:
+Tính năng Nhắn tin (Chat) và Gọi Video (Call) đóng vai trò là "trái tim" kết nối của ứng dụng FindKids Chore. Đây là không gian riêng tư, an toàn tuyệt đối để cha mẹ và con cái trò chuyện, giao việc nhà, và chia sẻ hình ảnh minh chứng. Tuy nhiên, khác với các module CRUD (Create, Read, Update, Delete) thông thường, module Chat đối mặt với ba thách thức kỹ thuật lớn cấp bách:
 
-- Tốc độ đọc/ghi phải đạt chuẩn Real-time (dưới 10ms).
-- Khả năng mở rộng vô tận do tin nhắn gia đình là kỷ niệm, không bao giờ bị xóa.
-- Băng thông khổng lồ nếu tự xử lý truyền tải Video Call.
+1. **Hiệu năng Real-time cực hạn**: Tốc độ đọc/ghi tin nhắn phải đạt chuẩn thời gian thực (độ trễ dưới 10ms - 50ms) để không làm gián đoạn luồng suy nghĩ của người dùng.
+2. **Khả năng mở rộng vô hạn (Infinite Scalability)**: Tin nhắn gia đình mang tính chất kỷ niệm, không bao giờ bị xóa. Theo thời gian, dữ liệu sẽ phình to theo cấp số nhân lên hàng tỷ bản ghi. Các hệ cơ sở dữ liệu quan hệ (RDBMS) truyền thống như PostgreSQL sẽ nhanh chóng cạn kiệt tài nguyên (Disk I/O, RAM) khi thực hiện các phép `JOIN` phức tạp.
+3. **Băng thông Video khổng lồ**: Nếu tự triển khai xử lý đường truyền Video Call trực tiếp qua Backend, hệ thống sẽ sụp đổ (Crash) ngay lập tức do cạn kiệt băng thông mạng và CPU.
+
+Để giải quyết triệt để 3 bài toán trên, dự án đã áp dụng một kiến trúc lai (Hybrid Architecture) kết hợp **DynamoDB Single-Table Design**, **Redis Pub/Sub** và **LiveKit SFU**.
+
+---
 
 ## 2. Giải quyết bài toán Dữ liệu bằng DynamoDB Single-Table Design
 
-Thay vì sử dụng PostgreSQL hay MongoDB theo cấu trúc nhiều bảng (Multi-Table), dự án áp dụng **DynamoDB Single-Table Design**.
+Thay vì sử dụng PostgreSQL hay MongoDB theo cấu trúc nhiều bảng (Multi-Table), dự án áp dụng mô hình **Single-Table Design** trên **Amazon DynamoDB** (CSDL NoSQL dạng Key-Value).
 
-- Toàn bộ tin nhắn (Messages) và dữ liệu cấu hình phòng chat (Thread Metadata) được gom vào chung 1 bảng duy nhất `FindKids_Chat`.
-- Định danh thông qua `PK` (Partition Key) như `THREAD#123` và `SK` (Sort Key) như `MSG#timestamp` hoặc `META#`.
-- Việc này giúp hệ thống truy xuất toàn bộ dữ liệu của một cuộc hội thoại chỉ trong ĐÚNG 1 câu lệnh (Zero-Join Query). Nhờ cơ chế băm khóa của DynamoDB, thời gian phản hồi (Time Complexity) luôn là O(1), không bị suy giảm dù dữ liệu phình to lên đến hàng tỷ tin nhắn.
+### A. Triết lý thiết kế (Design Philosophy)
 
-## 3. Quản lý Real-time qua Socket.io & Redis
+Mục tiêu cốt lõi của Single-Table Design là **Zero-Join** (Truy vấn không kết nối bảng). Mọi dữ liệu cần thiết để hiển thị trên một màn hình của ứng dụng phải được truy xuất qua đúng **MỘT** câu lệnh duy nhất.
 
-Toàn bộ logic gửi và nhận tin nhắn được bọc trong `EventsGateway` (Sử dụng WebSockets qua thư viện Socket.io của NestJS).
+### B. Cấu trúc Partition Key (PK) và Sort Key (SK) đa hình (Overloading)
 
-- Khi người dùng gửi tin nhắn, Server ghi vào DynamoDB rồi Broadcast kết quả cho những thành viên khác trong Room (`FAMILY#id`).
-- Để hệ thống có thể mở rộng chạy nhiều bản sao (Horizontal Scaling), Redis Pub/Sub (thông qua Redis Adapter) được sử dụng để đồng bộ hóa tin nhắn giữa các container NestJS khác nhau.
+Toàn bộ tin nhắn (Messages) và dữ liệu cấu hình phòng chat (Thread Metadata) được gom vào chung 1 bảng duy nhất `FindKids_Chat`. Chúng tôi "ép kiểu" (overload) cột Sort Key để nó chứa nhiều loại dữ liệu khác nhau:
 
-## 4. Giải quyết bài toán Gọi Video bằng LiveKit SFU
+- **Entity `Message`**:
+  - `PK`: `THREAD#<threadId>`
+  - `SK`: `MSG#<timestamp>#<uuid>`
+  - Giúp lấy toàn bộ tin nhắn của một luồng chat theo thứ tự thời gian chuẩn xác nhất.
+- **Entity `ThreadMeta`**:
+  - `PK`: `THREAD#<threadId>`
+  - `SK`: `META#`
+  - Chứa thông tin cấu hình luồng chat, tin nhắn cuối cùng (`lastMessage`), thời gian cập nhật.
+- **Entity `UserThread`**:
+  - `PK`: `USER#<userId>`
+  - `SK`: `THREAD#<threadId>`
+  - Giúp lấy danh sách tất cả các luồng chat mà một người dùng đang tham gia (Access Pattern: Get User's Threads) cực nhanh.
 
-WebRTC là công nghệ tuyệt vời cho P2P, nhưng nó thất bại khi số lượng người trong phòng tăng lên (hiệu ứng n-squared bandwidth).
-Dự án áp dụng mô hình kiến trúc **SFU (Selective Forwarding Unit)** thông qua mã nguồn mở **LiveKit**.
+### C. Kết quả (Outcome)
 
-- Backend NestJS đóng vai trò là Trạm Cấp Phép (Auth Server). Khi có người muốn gọi, Backend sẽ gọi `livekit-server-sdk` tạo ra Access Token (JWT).
-- Mobile App cầm Token này kết nối trực tiếp đến Server LiveKit SFU (Có thể host riêng biệt trên AWS EC2 hoặc LiveKit Cloud).
-- Phương pháp này giúp tách biệt hoàn toàn tải trọng Media rườm rà ra khỏi Backend REST API, bảo vệ NestJS khỏi tình trạng quá tải CPU.
+Nhờ cơ chế băm khóa (Hashing) của DynamoDB, thời gian phản hồi (Time Complexity) luôn được giữ ở mức **O(1)**. Dù bảng dữ liệu có chứa 1 nghìn hay 1 tỷ tin nhắn, tốc độ truy vấn vẫn không hề suy giảm, giải quyết dứt điểm bài toán Infinite Scalability.
 
-## 5. Tích hợp AI (FastAPI-AI) bảo vệ Trẻ em
+---
 
-Module Chat không đứng độc lập mà giao tiếp liên tục với `fastapi-ai` qua giao thức gRPC siêu tốc:
+## 3. Quản lý Real-time qua Socket.io & Redis Adapter
 
-- **Kiểm duyệt nội dung (Moderation)**: Bất kỳ tin nhắn nào được gửi đều qua AI check từ ngữ thô tục hoặc ảnh khiêu dâm (NSFW) trước khi hiển thị cho bé.
-- **Tự động nhận diện ý định giao việc**: AI đọc tin nhắn của Phụ huynh, nếu phát hiện câu lệnh như "Lau nhà đi con", nó sẽ đề xuất tạo một Chore ngay trong khung chat (Suggest Task Bubble).
-- **Nút Khẩn Cấp (SOS Panic Button)**: Tính năng bypass mọi chế độ "Giờ giới nghiêm" để gửi cảnh báo và vị trí Live Location của bé cho cha mẹ.
+Để đáp ứng tiêu chuẩn Real-time, toàn bộ logic tương tác giữa Server và Client được bọc trong `EventsGateway` (WebSockets qua thư viện Socket.io).
+
+### A. Luồng gửi tin nhắn (Event-driven Architecture)
+
+1. **Giao thức lai**: Người dùng gửi tin nhắn qua HTTP POST REST API thay vì Socket. Điều này đảm bảo tính đáng tin cậy (Reliability), dễ dàng đính kèm File/Ảnh và bắt lỗi Validation qua `Zod`.
+2. **Broadcast**: Ngay khi DynamoDB ghi nhận thành công, Backend chủ động gọi `EventsGateway` phát (Emit) sự kiện `receive_message` xuống cho toàn bộ các thành viên đang có mặt trong Room (được định danh bằng `FAMILY#id`).
+
+### B. Khả năng Scale ngang (Horizontal Scaling) với Redis
+
+Khi hệ thống có hàng ngàn người dùng, một máy chủ Node.js duy nhất không thể gánh nổi lượng kết nối Socket (Sticky Session issue). Chúng tôi buộc phải chạy nhiều bản sao (Instances) của Backend.
+Để giải quyết bài toán: _"Bố kết nối máy chủ A gửi tin nhắn, làm sao con kết nối máy chủ B nhận được?"_, chúng tôi tích hợp **RedisIoAdapter**. Mọi tin nhắn sẽ được đẩy vào kênh **Redis Pub/Sub**, tự động luân chuyển xuyên suốt các container NestJS khác nhau với độ trễ gần như bằng 0.
+
+---
+
+## 4. Giải quyết bài toán Gọi Video bằng LiveKit SFU và Zero Trust
+
+Công nghệ WebRTC truyền thống là lựa chọn tuyệt vời cho P2P (Mạng ngang hàng 1-1), nhưng nó bộc lộ điểm yếu chết người khi số lượng người trong phòng tăng lên (Hiệu ứng nghẽn mạng do luồng truyền tải n-squared).
+
+Để tối ưu, dự án áp dụng mô hình kiến trúc **SFU (Selective Forwarding Unit)** thông qua mã nguồn mở **LiveKit**. Ở mô hình này, thiết bị di động chỉ cần ném duy nhất 1 luồng Video/Audio của mình lên Server SFU, sau đó Server sẽ có nhiệm vụ "phân phối" lại luồng đó cho các máy khác.
+
+### Cơ chế bảo mật Zero Trust (Không khoan nhượng)
+
+Video Call đối mặt với rủi ro rò rỉ hình ảnh trẻ em cực cao nếu kẻ gian dò được mã phòng (`roomName`). Backend NestJS đóng vai trò là **Trạm Cấp Phép (Auth Server)** với 2 lớp bảo vệ Zero Trust trước khi sinh ra Access Token cho LiveKit:
+
+1. **Lớp 1 (DynamoDB)**: Quét bảng Chat xem User có thực sự là thành viên của `threadId` đang yêu cầu hay không.
+2. **Lớp 2 (PostgreSQL / Prisma)**: Ngăn chặn triệt để tấn công "Gọi chéo gia đình" (Cross-family Attack). Thuật toán kiểm tra chéo `familyId` của cả người gọi và người nghe. Bất kỳ sự bất đồng bộ nào cũng dẫn đến việc vứt bỏ request (HTTP 403 Forbidden).
+
+Chỉ khi vượt qua 2 lớp khiên này, Backend mới sử dụng cặp khóa bảo mật (API Key & Secret) để ký ra chuỗi `JWT Token`. Mobile App sử dụng Token này kết nối **trực tiếp** đến máy chủ LiveKit SFU (độc lập hoàn toàn với Backend REST API). Nhờ kiến trúc phân tán này, NestJS được giải phóng hoàn toàn khỏi tải trọng Media rườm rà.
+
+---
+
+## 5. Tích hợp AI (FastAPI-AI) bảo vệ Trẻ em qua gRPC
+
+Module Chat không hoạt động cô lập mà luôn nằm dưới sự giám sát của hệ thống Trí tuệ Nhân tạo thông qua giao thức **gRPC** siêu tốc (sử dụng HTTP/2 và Protobuf để giảm thiểu tối đa độ trễ giao tiếp giữa NestJS và Python FastAPI).
+
+- **Kiểm duyệt nội dung (Text/Image Moderation)**: Mọi tin nhắn văn bản đều chạy qua mô hình NLP để lọc từ ngữ thô tục. Tương lai sẽ tích hợp YOLOv8 để làm mờ ảnh nhạy cảm (NSFW) trước khi hiển thị cho bé.
+- **Tự động nhận diện ý định (Intent Recognition)**: AI hoạt động như một quản gia ảo. Nếu đọc được dòng tin nhắn của Phụ huynh: _"Lau nhà đi con"_, AI sẽ ngay lập tức bắt Intent, ước lượng số điểm thưởng hợp lý và nảy lên một "Bong bóng gợi ý tạo việc nhà" (Suggest Task Bubble) ngay trong khung chat, giúp Phụ huynh tạo Chore chỉ với 1 cú chạm.
+- **Nút Khẩn Cấp (SOS Panic Button)**: Tính năng an toàn sinh mạng. Xuyên thủng mọi lớp chặn "Giờ giới nghiêm" (Bedtime Mode) để gửi thông báo khẩn cấp (Push Notification mức độ Critical) kèm Vị trí trực tiếp (Live Location) của bé đến toàn bộ thiết bị của cha mẹ.
+
+Tổng kết lại, Module Chat & Video Call của dự án không chỉ đơn thuần là việc truyền tải dữ liệu, mà nó là sự kết tinh của các công nghệ bảo mật, tối ưu hiệu năng cơ sở dữ liệu và Trí tuệ nhân tạo nhằm mang lại một môi trường thực sự an toàn và hữu ích cho sự phát triển của trẻ.
