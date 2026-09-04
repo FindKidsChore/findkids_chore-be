@@ -1,0 +1,47 @@
+@startuml sequence_diagram_protect_child
+skinparam maxMessageSize 150
+actor Child as C
+participant "Mobile App" as Mobile
+participant "EventsGateway" as Gateway
+database "DynamoDB" as DB
+queue "BullMQ\n(moderation_queue)" as MQ
+participant "ModerationWorker" as Worker
+participant "FastAPI (AI)\n(gRPC)" as AI
+queue "Redis\nPub/Sub" as Redis
+
+C -> Mobile: Gõ tin nhắn bậy & Bấm Gửi
+Mobile -> Gateway: emit("send_message", "Nội dung bậy bạ")
+activate Gateway
+
+Gateway -> DB: PutItem(content="Nội dung bậy bạ")
+activate DB
+DB --> Gateway: Success
+deactivate DB
+
+Gateway -> Redis: publish("new_message", "Nội dung bậy bạ") (Lạc quan)
+Gateway -> MQ: addJob("moderate", "Nội dung bậy bạ")
+deactivate Gateway
+
+... (Chạy ngầm - Background Process) ...
+
+MQ -> Worker: processJob()
+activate Worker
+
+Worker -> AI: checkModeration("Nội dung bậy bạ") (gRPC)
+activate AI
+note right of AI: Phân tích NLP / LLM
+AI --> Worker: { isSafe: false }
+deactivate AI
+
+Worker -> DB: UpdateItem(content="***")
+activate DB
+DB --> Worker: Success
+deactivate DB
+
+Worker -> Redis: publish("message_redacted", { msgId, content: "***" })
+deactivate Worker
+
+Redis -> Mobile: emit("message_redacted", "***")
+Mobile -> C: Che mờ tin nhắn thành "***"
+
+@enduml

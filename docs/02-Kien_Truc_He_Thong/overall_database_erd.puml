@@ -120,13 +120,20 @@ package "MongoDB (NoSQL)" {
     FK(choreId) : UUID
   }
 
-  TABLE(ChatMessage, "ChatMessage") {
-    PK(_id) : ObjectId
-    FK(familyId) : UUID
-    FK(senderId) : UUID
-    senderName : VARCHAR
+  }
+}
+
+' Bảng DynamoDB (Single-Table Design)
+package "DynamoDB (High-Speed Realtime)" <<Cloud>> {
+  TABLE(FindKids_Chat, "FindKids_Chat\n(Single-Table)") {
+    PK(PK) : VARCHAR (e.g. THREAD#123)
+    PK(SK) : VARCHAR (e.g. MSG#timestamp, META#)
+    type : VARCHAR (TEXT/IMAGE/PROMISE)
     content : TEXT
-    timestamp : ISODate
+    senderId : UUID (Optional)
+    status : VARCHAR
+    unreadCount : INT
+    lastMessage : TEXT
   }
 }
 
@@ -149,6 +156,7 @@ ShopItem ||--o{ Inventory : "1 : N"
 
 ' Tham chiếu lỏng lẻo sang MongoDB (Logic liên kết)
 AssignedChore .. AiProcessLog : "Log Analysis (Loose)"
-Family .. ChatMessage : "Room ID (Loose)"
+Family .. FindKids_Chat : "PK: THREAD#<familyId> (Loose)"
+User .. FindKids_Chat : "SK: USER#<userId> (Loose)"
 
 @enduml

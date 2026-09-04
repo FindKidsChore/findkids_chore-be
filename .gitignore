@@ -50,3 +50,5 @@ coverage/
 # Logs
 logs/
 *.log
+
+plans/

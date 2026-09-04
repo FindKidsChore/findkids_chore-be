@@ -1,0 +1,47 @@
+@startuml
+skinparam style strictuml
+
+title Luồng Xử lý Gửi Tin nhắn Gia Đình (Activity Diagram)
+
+start
+:Người dùng nhập nội dung và bấm gửi;
+
+if (Nội dung là "SOS Panic Button"?) then (Yes)
+  :Bypass (Bỏ qua) mọi giới hạn (Giờ giới nghiêm...);
+  :Gửi Push Notification Khẩn cấp kèm Vị trí (Live Location) cho Phụ huynh;
+  :Lưu tin nhắn cảnh báo vào DynamoDB;
+  stop
+else (No)
+endif
+
+:Kiểm tra Giờ Giới Nghiêm (Bedtime Mode);
+if (Đang trong giờ giới nghiêm?) then (Yes)
+  :Trả về lỗi: "Đã đến giờ đi ngủ, mai trò chuyện tiếp!";
+  stop
+else (No)
+endif
+
+:Gửi dữ liệu sang fastapi-ai (gRPC) để kiểm duyệt;
+if (Chứa từ ngữ/ảnh nhạy cảm?) then (Yes)
+  :Làm mờ ảnh hoặc thay thế Text bằng dấu ***;
+else (No)
+endif
+
+:Lưu tin nhắn vào DynamoDB (PK: THREAD#id, SK: MSG#...);
+:Cập nhật Meta đoạn chat (PK: THREAD#id, SK: META#) (lastMessage);
+
+fork
+  :Broadcast tin nhắn qua Socket.io tới những người đang Online;
+fork again
+  :Gửi Push Notification (FCM) tới những người đang Offline;
+fork again
+  :Chạy AI Task Extraction (Nhận diện Công việc);
+  if (Có ý định giao việc?) then (Yes)
+    :Gửi sự kiện Socket "Suggest Task" cho Phụ huynh;
+  else (No)
+  endif
+end fork
+
+stop
+
+@enduml

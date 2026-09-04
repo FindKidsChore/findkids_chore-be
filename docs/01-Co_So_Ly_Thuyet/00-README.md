@@ -35,3 +35,21 @@ Thư mục này tổng hợp các bài báo cáo, phân tích cơ sở lý thuy�
 8. **[8-socket-io-realtime-concept.md](./8-socket-io-realtime-concept.md)**
    - **Chủ đề:** Giao tiếp thời gian thực với WebSockets & Socket.io Adapter.
    - **Ứng dụng:** Phát sự kiện (Dual-Emit) đồng bộ trạng thái việc nhà và chat trực tuyến gia đình.
+9. **[9-s3-direct-upload-concept.md](./9-s3-direct-upload-concept.md)**
+   - **Chủ đề:** Tải ảnh trực tiếp lên Cloud (S3 Direct Upload) với Presigned URL.
+   - **Ứng dụng:** Tối ưu hóa băng thông Backend khi Trẻ em nộp minh chứng hình ảnh làm việc nhà.
+
+10. **[10-rbac-authorization-concept.md](./10-rbac-authorization-concept.md)**
+
+- **Chủ đề:** Phân quyền dựa trên vai trò (Role-Based Access Control) bằng JWT Guard.
+- **Ứng dụng:** Đảm bảo chỉ Phụ huynh mới có quyền tạo Việc nhà và Phê duyệt phần thưởng.
+
+11. **[11-dynamodb-single-table-concept.md](./11-dynamodb-single-table-concept.md)**
+
+- **Chủ đề:** Cơ sở dữ liệu phi quan hệ với cấu trúc Single-Table Design.
+- **Ứng dụng:** Lưu trữ và truy xuất lịch sử Chat gia đình siêu tốc với O(1) Time Complexity.
+
+12. **[12-livekit-webrtc-concept.md](./12-livekit-webrtc-concept.md)**
+
+- **Chủ đề:** Truyền tải Video Real-time bằng kiến trúc WebRTC SFU (LiveKit).
+- **Ứng dụng:** Xử lý gọi thoại/video nhóm không gây tắc nghẽn luồng xử lý chính của Node.js.

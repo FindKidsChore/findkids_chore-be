@@ -1,0 +1,23 @@
+@startuml class_diagram_video_call
+skinparam classAttributeIconSize 0
+
+class CallController {
+  + generateCallToken(user, familyId): TokenResponseDto
+}
+
+class CallService {
+  - livekitApiKey: String
+  - livekitApiSecret: String
+  + createToken(userId, userName, roomName): String
+}
+
+class LiveKitServerSDK <<External>> {
+  + AccessToken(apiKey, apiSecret)
+  + addGrant(VideoGrant)
+  + toJwt(): String
+}
+
+CallController ..> CallService : uses
+CallService ..> LiveKitServerSDK : uses
+
+@enduml

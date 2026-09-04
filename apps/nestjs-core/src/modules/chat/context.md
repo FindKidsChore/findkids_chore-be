@@ -1,0 +1,41 @@
+# CHAT MODULE CONTEXT
+
+## 1. Mô tả Module
+
+Module `ChatService` quản lý toàn bộ nghiệp vụ nhắn tin (Chat) của các thành viên trong gia đình (Direct Message & Group Chat).
+Điểm đặc biệt của module này là **sử dụng DynamoDB** với mô hình **Single-Table Design** thay vì PostgreSQL để lưu trữ dữ liệu. Điều này giúp hệ thống đạt hiệu năng đọc/ghi tin nhắn theo thời gian thực (Real-time) cực nhanh với chi phí tối ưu nhất, phục vụ tốt cho tính năng Socket.io sau này.
+
+## 2. Luồng Dữ liệu (Data Flow)
+
+- **Lấy danh sách các luồng chat (`GET /api/v1/chat/threads`)**:
+  - Truy vấn vào DynamoDB với Partition Key (PK) là `USER#<userId>`.
+  - API trả về danh sách các ThreadID mà user đang tham gia, kèm theo số lượng tin nhắn chưa đọc (`unreadCount`).
+- **Phân trang danh sách tin nhắn (`GET /api/v1/chat/threads/:threadId/messages`)**:
+  - Truy vấn danh sách tin nhắn bằng PK: `THREAD#<threadId>` và Sort Key (SK) bắt đầu bằng `MSG#`. Hỗ trợ phân trang qua `lastKey`.
+- **Gửi tin nhắn (`POST /api/v1/chat/threads/:threadId/messages`)**:
+  - Client có thể gửi `TEXT`, `IMAGE` hoặc hệ thống tự động sinh `SYSTEM`, `PROMISE` messages.
+  - Lưu tin nhắn mới vào PK: `THREAD#<threadId>` và SK: `MSG#<timestamp>#<messageId>`.
+  - Cập nhật thông tin Meta (Tin nhắn mới nhất) vào SK: `META#`.
+  - (Đối với tin nhắn Ảnh, Client tự gọi API `upload` để lấy presigned URL đẩy lên S3, sau đó gửi URL đó vào `content`).
+- **Đánh dấu đã đọc (`PUT /api/v1/chat/threads/:threadId/read`)**:
+  - Cập nhật record `USER#<userId> | THREAD#<threadId>`: Đặt `unreadCount = 0` và lưu lại `lastReadMessageId`.
+
+## 3. Những lưu ý kỹ thuật (Gotchas/Security)
+
+- **DynamoDB Single-Table Design**: Tên bảng được cấu hình là `findkids_chat`. Tất cả các thực thể (Message, Thread Meta, User Status) đều chung một bảng.
+- **Lỗi logic hiển thị Meta (Đang chờ xử lý)**: Hiện tại record `USER#<userId>` không chứa thông tin tên nhóm, ảnh đại diện hay tin nhắn cuối cùng (`lastMessage`). Nên khi Client gọi API getThreads, các trường Meta này đang trống.
+  👉 **Cách giải quyết (Hướng 2)**: Sử dụng hàm `BatchGetItem` để fetch thêm thông tin từ các record `META#` tương ứng và ghép (merge) vào danh sách trả về.
+- **Dynamoose**: Sử dụng thư viện `nestjs-dynamoose`. Tính năng `create: true` được bật để bảng tự khởi tạo nếu chưa có.
+
+## 4. Tình trạng (TODOs)
+
+- **ĐÃ XONG**: Setup Cấu trúc bảng (Schema), DTOs (có validation & comment chuẩn Zod Swagger).
+- **ĐÃ XONG**: Các API CRUD cơ bản (getThreads, getMessages, sendMessage, markAsRead).
+- **ĐÃ XONG**: Bổ sung tính năng lưu `lastReadMessageId`.
+- **TODO**: Cập nhật logic hàm `getThreads` sử dụng `BatchGetItem` để lấy đủ dữ liệu Meta.
+- **TODO**: Tích hợp Socket.io để bắn sự kiện tin nhắn mới (Real-time).
+
+## 5. Tiêu chuẩn Code (JSDoc)
+
+- Toàn bộ hàm Controller, Service đã được gắn comment chuẩn TSDoc/JSDoc.
+- Các API DTO đã được tích hợp `.describe()` cho `nestjs-zod` tự động sinh tài liệu Swagger chuẩn xác.

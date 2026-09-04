@@ -96,18 +96,23 @@ class Insight {
   - String childId
 }
 
-class ChatMessage {
-  - String id
-  - String familyId
-  - String senderId
-  - String senderName
-  - String content
+class FindKids_Chat_Table <<DynamoDB>> {
+  + String PK (e.g., THREAD#123)
+  + String SK (e.g., MSG#timestamp)
+  + String senderId
+  + String content
+  + String type "TEXT, IMAGE, PROMISE"
 }
 
-class EventsGateway {
+class EventsGateway <<Socket.io>> {
   + emitToFamily()
   + handleChatMessage()
   + handleLocationUpdate()
+}
+
+class LiveKit_SFU <<WebRTC>> {
+  + generateToken()
+  + streamVideo()
 }
 
 ' Mối quan hệ UML
@@ -119,7 +124,8 @@ User "1" *-- "0..n" Inventory : owns (Composition)
 User "1" *-- "0..n" Transaction : makes (Composition)
 User "1" *-- "0..n" Achievement : earns (Composition)
 User "1" *-- "0..n" Insight : receives (Composition)
-Family "1" *-- "0..n" ChatMessage : contains (Composition)
+Family "1" *-- "0..n" FindKids_Chat_Table : contains (Composition)
+EventsGateway "1" --> "0..n" FindKids_Chat_Table : writes (Dependency)
 
 BaseChore "1" *-- "0..n" AssignedChore : spawns (Composition)
 ShopItem "1" *-- "0..n" Inventory : instantiates (Composition)

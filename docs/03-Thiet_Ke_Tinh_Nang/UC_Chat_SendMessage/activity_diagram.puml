@@ -1,0 +1,36 @@
+@startuml activity_diagram_send_message
+skinparam style strictuml
+skinparam NoteBackgroundColor #FEFECE
+
+start
+:Người dùng nhập nội dung tin nhắn;
+if (Loại tin nhắn?) then (Hình ảnh/Video)
+  :Tải file lên S3 qua Presigned URL;
+  :Nhận lại URL của file;
+else (Text thuần)
+endif
+
+:Ứng dụng Mobile phát (emit) sự kiện "send_message" qua WebSocket;
+:NestJS EventsGateway tiếp nhận sự kiện;
+:Gửi nội dung cho fastapi-ai kiểm duyệt (gRPC);
+
+if (Phát hiện nội dung thô tục?) then (Có)
+  :Ghi đè nội dung thành "***";
+else (Không)
+endif
+
+:Lưu tin nhắn vào DynamoDB (PK=THREAD#id, SK=MSG#timestamp);
+:Lưu thành công;
+:NestJS đẩy sự kiện "new_message" vào Redis Pub/Sub;
+
+fork
+  :Redis chuyển tin nhắn đến Server A;
+  :Broadcast cho Người dùng 2 đang kết nối ở Server A;
+fork again
+  :Redis chuyển tin nhắn đến Server B;
+  :Broadcast cho Người dùng 3 đang kết nối ở Server B;
+end fork
+
+:Hiển thị tin nhắn mới trên màn hình các thành viên;
+stop
+@enduml
