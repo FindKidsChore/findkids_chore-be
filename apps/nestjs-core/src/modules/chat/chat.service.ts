@@ -452,7 +452,7 @@ export class ChatService implements OnModuleInit {
       throw new Error('Thread không tồn tại');
     }
 
-    let pinnedSet = meta.pinnedMessageIds
+    let pinnedSet: string[] = meta.pinnedMessageIds
       ? Array.from(meta.pinnedMessageIds)
       : [];
 
