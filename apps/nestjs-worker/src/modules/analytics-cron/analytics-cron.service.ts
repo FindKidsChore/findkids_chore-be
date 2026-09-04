@@ -38,4 +38,13 @@ export class AnalyticsCronService {
     }
     this.logger.log(`Đã đẩy ${families.length} job vào Queue 'analytics'.`);
   }
+
+  /**
+   * Chạy Cronjob định kỳ lúc 21:00 mỗi ngày để kích hoạt việc gửi Recap gia đình.
+   */
+  @Cron('0 21 * * *')
+  async handleDailyRecapCron() {
+    this.logger.log('Bắt đầu đẩy job sinh AI Recap vào Queue (BullMQ)...');
+    await this.analyticsQueue.add('daily-recap', {});
+  }
 }

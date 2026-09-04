@@ -1,0 +1,39 @@
+@startuml
+title Activity Diagram: Chat Gamification (Social Loop & Promises)
+
+|Child|
+start
+:Submit Chore (Photo);
+|System (ChoreService)|
+:Validate and save chore;
+:Emit "chore.submitted" event;
+|System (ChatService)|
+:Catch "chore.submitted" event;
+:Send System Message to Family Thread;
+|Parent|
+:View System Message;
+:Approve Chore;
+|System (ChoreService)|
+:Execute Approval Transaction;
+:Add stars to Child;
+:Emit "chore.approved" event;
+|System (ChatService)|
+:Catch "chore.approved" event;
+:Send System Message (Approval) to Family Thread;
+:Check pinned Promise in META#;
+if (Pinned Promise exists?) then (Yes)
+  if (Child Stars >= Promise Target) then (Yes)
+    :Send System Message (Promise Completed);
+    :Remove pinned promise from META#;
+  else (No)
+    :Do nothing;
+  endif
+else (No)
+endif
+|System (CronJob)|
+:21:00 Trigger Daily Recap;
+:Fetch completed chores today;
+:Call AI (gRPC) for Recap Message;
+:Send AI Recap Message to Family Thread;
+stop
+@enduml

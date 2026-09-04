@@ -13,7 +13,7 @@ export const SendPushPayloadSchema = z.object({
   userId: z.string(),
   title: z.string(),
   body: z.string(),
-  data: z.record(z.string()).optional(),
+  data: z.record(z.string(), z.string()).optional(),
 });
 
 export type SendPushPayload = z.infer<typeof SendPushPayloadSchema>;

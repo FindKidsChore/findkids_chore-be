@@ -21,11 +21,24 @@ export interface GenerateInsightsResponse {
   insightsJson: string;
 }
 
+export interface GenerateFamilyRecapRequest {
+  familyId: string;
+  completedChoresCount: number;
+  totalStarsEarned: number;
+}
+
+export interface GenerateFamilyRecapResponse {
+  recapMessage: string;
+}
+
 interface AiGrpcService {
   analyzeImage(data: AnalyzeImageRequest): Observable<AnalyzeImageResponse>;
   generateInsights(
     data: GenerateInsightsRequest,
   ): Observable<GenerateInsightsResponse>;
+  generateFamilyRecap(
+    data: GenerateFamilyRecapRequest,
+  ): Observable<GenerateFamilyRecapResponse>;
 }
 
 /**
@@ -94,9 +107,6 @@ export class AiService implements OnModuleInit {
       this.logger.log(`AI Insights generated successfully`);
       return result.insightsJson;
     } catch (error) {
-      this.logger.error(
-        `Failed to generate insights via gRPC: ${error.message}`,
-      );
       // Fallback mocked response
       return JSON.stringify([
         {
@@ -105,6 +115,30 @@ export class AiService implements OnModuleInit {
           message: 'AI Service is unavailable. This is a fallback insight.',
         },
       ]);
+    }
+  }
+
+  /**
+   * Gọi AI để sinh Bản tin gia đình lúc 21h.
+   */
+  async generateFamilyRecap(
+    familyId: string,
+    completedChoresCount: number,
+    totalStarsEarned: number,
+  ): Promise<string> {
+    try {
+      this.logger.log(`Requesting Family Recap for family ${familyId}`);
+      const result = await lastValueFrom(
+        this.aiGrpcService.generateFamilyRecap({
+          familyId,
+          completedChoresCount,
+          totalStarsEarned,
+        }),
+      );
+      return result.recapMessage;
+    } catch (error) {
+      this.logger.error(`Failed to generate family recap via gRPC: ${error.message}`);
+      return `🎉 Chúc mừng gia đình mình đã hoàn thành ${completedChoresCount} việc nhà và nhận được ${totalStarsEarned} Sao hôm nay!`;
     }
   }
 }

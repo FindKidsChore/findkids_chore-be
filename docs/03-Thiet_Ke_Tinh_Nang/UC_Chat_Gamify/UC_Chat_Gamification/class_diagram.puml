@@ -1,0 +1,43 @@
+@startuml
+title Class Diagram: Chat Gamification (Chat Module)
+
+class ChatService {
+  - chatModel: Model
+  - eventsGateway: EventsGateway
+  - prisma: PrismaService
+  - recapQueue: Queue
+  + onModuleInit()
+  + getThreads()
+  + getMessages()
+  + sendMessage(senderId, threadId, content, type, metadata?)
+  + handleChoreSubmitted(payload)
+  + handleChoreApproved(payload)
+}
+
+class RecapProcessor {
+  - logger: Logger
+  - prisma: PrismaService
+  - aiService: AiService
+  - chatService: ChatService
+  + process(job: Job)
+}
+
+class AiService {
+  - aiGrpcService: AiGrpcService
+  + analyzeChoreImage()
+  + generateDashboardInsights()
+  + generateFamilyRecap()
+}
+
+class ChoreService {
+  - eventEmitter: EventEmitter2
+  + submitChore()
+  + executeApproveChoreTransaction()
+}
+
+ChatService --> RecapProcessor: schedules daily
+RecapProcessor --> AiService: calls generateFamilyRecap
+RecapProcessor --> ChatService: calls sendMessage
+ChoreService --> ChatService: emits events (EventEmitter2)
+
+@enduml

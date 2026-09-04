@@ -4,6 +4,7 @@ package ai;
 
 service AIService {
   rpc AnalyzeImage (AnalyzeImageRequest) returns (AnalyzeImageResponse);
+  rpc GenerateFamilyRecap (GenerateFamilyRecapRequest) returns (GenerateFamilyRecapResponse);
 }
 
 message AnalyzeImageRequest {
@@ -15,4 +16,14 @@ message AnalyzeImageResponse {
   bool isApproved = 1;
   float confidence = 2;
   string message = 3;
+}
+
+message GenerateFamilyRecapRequest {
+  string familyId = 1;
+  int32 completedChoresCount = 2;
+  int32 totalStarsEarned = 3;
+}
+
+message GenerateFamilyRecapResponse {
+  string recapMessage = 1;
 }

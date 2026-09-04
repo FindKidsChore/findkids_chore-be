@@ -213,11 +213,12 @@ export class ChoreService {
         },
       });
 
-      // 4. Phát sự kiện cho Gamification Module (Badges/Streaks)
+      // 4. Phát sự kiện cho Gamification Module (Chat, Badges/Streaks)
       this.eventEmitter.emit('chore.approved', {
         kidId: chore.kidId,
         choreId: chore.id,
         familyId: chore.familyId,
+        title: chore.title,
       });
 
       return updatedChore;
@@ -318,6 +319,12 @@ export class ChoreService {
               status: ChoreStatus.WAITING_APPROVAL,
               message: notifyMsg,
             });
+            this.eventEmitter.emit('chore.submitted', {
+              familyId,
+              kidId,
+              kidName,
+              title: chore.title,
+            });
             this.notificationService.queuePush({
               userId: chore.parentId,
               title: 'Bé đã nộp bài! 📸',
@@ -369,6 +376,12 @@ export class ChoreService {
         status: ChoreStatus.WAITING_APPROVAL,
         message: notifyMsg,
       });
+      this.eventEmitter.emit('chore.submitted', {
+        familyId,
+        kidId,
+        kidName,
+        title: chore.title,
+      });
       this.notificationService.queuePush({
         userId: chore.parentId,
         title: 'Bé đã nộp bài! 📸',
@@ -394,6 +407,12 @@ export class ChoreService {
       kidName,
       status: ChoreStatus.WAITING_APPROVAL,
       message: notifyMsg,
+    });
+    this.eventEmitter.emit('chore.submitted', {
+      familyId,
+      kidId,
+      kidName,
+      title: chore.title,
     });
     this.notificationService.queuePush({
       userId: chore.parentId,

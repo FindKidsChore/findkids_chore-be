@@ -21,3 +21,19 @@ class AnalyzeImageResponse(_message.Message):
     confidence: float
     message: str
     def __init__(self, isApproved: _Optional[bool] = ..., confidence: _Optional[float] = ..., message: _Optional[str] = ...) -> None: ...
+
+class GenerateFamilyRecapRequest(_message.Message):
+    __slots__ = ("familyId", "completedChoresCount", "totalStarsEarned")
+    FAMILYID_FIELD_NUMBER: _ClassVar[int]
+    COMPLETEDCHORESCOUNT_FIELD_NUMBER: _ClassVar[int]
+    TOTALSTARSEARNED_FIELD_NUMBER: _ClassVar[int]
+    familyId: str
+    completedChoresCount: int
+    totalStarsEarned: int
+    def __init__(self, familyId: _Optional[str] = ..., completedChoresCount: _Optional[int] = ..., totalStarsEarned: _Optional[int] = ...) -> None: ...
+
+class GenerateFamilyRecapResponse(_message.Message):
+    __slots__ = ("recapMessage",)
+    RECAPMESSAGE_FIELD_NUMBER: _ClassVar[int]
+    recapMessage: str
+    def __init__(self, recapMessage: _Optional[str] = ...) -> None: ...

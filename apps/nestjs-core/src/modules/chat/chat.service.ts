@@ -1,18 +1,24 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, OnModuleInit } from '@nestjs/common';
 import { InjectModel, type Model } from 'nestjs-dynamoose';
 import { v4 as uuidv4 } from 'uuid';
 import { CHAT_MODEL_NAME } from './schemas/chat.schema';
 import { EventsGateway } from '../events/events.gateway';
 import { OnEvent } from '@nestjs/event-emitter';
 import { FamilyCreatedEvent, FamilyMemberAddedEvent } from './dto/chat.events';
+import { PrismaService } from '../../shared/prisma/prisma.service';
 
 @Injectable()
-export class ChatService {
+export class ChatService implements OnModuleInit {
   constructor(
     @InjectModel(CHAT_MODEL_NAME)
     private readonly chatModel: Model<any, any>,
     private readonly eventsGateway: EventsGateway,
+    private readonly prisma: PrismaService,
   ) {}
+
+  async onModuleInit() {
+    // Other init logic if needed
+  }
 
   /**
    * Lấy danh sách các luồng chat (Threads) của một user.
@@ -100,6 +106,7 @@ export class ChatService {
     threadId: string,
     content: string,
     type: string,
+    metadata?: Record<string, any>,
   ) {
     try {
       const messageId = uuidv4();
@@ -114,17 +121,23 @@ export class ChatService {
         content,
         type,
         status: 'SENT',
+        ...(metadata && { metadata }),
       });
 
       // 2. Cập nhật Meta của Thread
-      // Update sử dụng method của dynamoose nếu cần thiết.
-      // Ở đây dùng put/create cho bản ghi META#
+      const metaUpdate: any = {
+        lastMessage: type === 'TEXT' ? content : `[${type}]`,
+        lastMessageAt: timestamp,
+      };
+
+      if (type === 'PROMISE' && metadata?.targetStars) {
+        metaUpdate.pinnedPromiseId = messageId;
+        metaUpdate.promiseTargetStars = metadata.targetStars;
+      }
+
       await this.chatModel.update(
         { pk: `THREAD#${threadId}`, sk: 'META#' },
-        {
-          lastMessage: type === 'TEXT' ? content : `[${type}]`,
-          lastMessageAt: timestamp,
-        },
+        metaUpdate,
       );
 
       const messageData = {
@@ -134,6 +147,7 @@ export class ChatService {
         type,
         status: 'SENT',
         createdAt: timestamp,
+        ...(metadata && { metadata }),
       };
 
       // 3. Tăng unreadCount (Thực hiện ngầm qua DynamoDB Update - TODO)
@@ -255,6 +269,77 @@ export class ChatService {
       });
     } catch (error) {
       console.error('Lỗi khi thêm Member vào Family Group:', error);
+    }
+  }
+
+  // =========================================================================
+  // Gamification & Social Loop (Tự động gửi System Message)
+  // =========================================================================
+
+  /**
+   * Lắng nghe sự kiện Bé vừa nộp việc nhà
+   */
+  @OnEvent('chore.submitted')
+  async handleChoreSubmitted(payload: {
+    familyId: string;
+    kidId: string;
+    kidName: string;
+    title: string;
+  }) {
+    try {
+      const content = `📸 Bé ${payload.kidName} vừa nộp minh chứng cho việc "${payload.title}". Bố mẹ vào kiểm tra nhé!`;
+      await this.sendMessage(
+        'SYSTEM',
+        `FAMILY_${payload.familyId}`,
+        content,
+        'SYSTEM',
+      );
+    } catch (error) {
+      console.error('Lỗi khi gửi thông báo nộp việc vào Chat:', error);
+    }
+  }
+
+  /**
+   * Lắng nghe sự kiện Việc nhà được Duyệt thành công
+   */
+  @OnEvent('chore.approved')
+  async handleChoreApproved(payload: {
+    kidId: string;
+    choreId: string;
+    familyId: string;
+    title?: string;
+  }) {
+    try {
+      // Lấy thông tin bé
+      const kid = await this.prisma.user.findUnique({
+        where: { id: payload.kidId },
+        select: { name: true, starBalance: true },
+      });
+      if (!kid) return;
+
+      const content = `🎉 Việc nhà "${payload.title || 'gần đây'}" đã được duyệt thành công! Mọi người hãy thả tim động viên bé nào!`;
+      const threadId = `FAMILY_${payload.familyId}`;
+      await this.sendMessage('SYSTEM', threadId, content, 'SYSTEM');
+
+      // Check Family Promise
+      const meta = await this.chatModel.get({
+        pk: `THREAD#${threadId}`,
+        sk: 'META#',
+      });
+      if (meta && meta.pinnedPromiseId && meta.promiseTargetStars) {
+        if (kid.starBalance >= meta.promiseTargetStars) {
+          const promiseMsg = `🌟 Chúc mừng bé ${kid.name} đã đạt đủ mục tiêu ${meta.promiseTargetStars} Sao! Bố mẹ hãy thực hiện lời hứa đang ghim nhé!`;
+          await this.sendMessage('SYSTEM', threadId, promiseMsg, 'SYSTEM');
+          
+          // Tháo ghim lời hứa
+          await this.chatModel.update(
+            { pk: `THREAD#${threadId}`, sk: 'META#' },
+            { pinnedPromiseId: null, promiseTargetStars: null },
+          );
+        }
+      }
+    } catch (error) {
+      console.error('Lỗi khi gửi thông báo duyệt việc vào Chat:', error);
     }
   }
 }

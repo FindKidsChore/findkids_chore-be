@@ -1,0 +1,44 @@
+@startuml
+title Sequence Diagram: Chat Gamification
+
+actor Child
+actor Parent
+participant "API Gateway\n(NestJS)" as API
+participant "ChoreService" as Chore
+participant "EventEmitter" as Event
+participant "ChatService" as Chat
+database "DynamoDB\n(Chat)" as DDB
+database "PostgreSQL\n(Core)" as PG
+participant "AiService\n(gRPC)" as AI
+participant "CronJob" as Cron
+
+== Social Loop: Nộp Việc Nhà ==
+Child -> API: POST /chores/submit
+API -> Chore: submitChore()
+Chore -> PG: Cập nhật status = WAITING
+Chore -> Event: emit('chore.submitted')
+Event -> Chat: handleChoreSubmitted()
+Chat -> DDB: save MSG (SYSTEM)
+
+== Social Loop & Family Promise: Duyệt Việc Nhà ==
+Parent -> API: POST /chores/approve
+API -> Chore: approveChore()
+Chore -> PG: Update Status, Add Stars
+Chore -> Event: emit('chore.approved')
+Event -> Chat: handleChoreApproved()
+Chat -> PG: Get Child's starBalance
+Chat -> DDB: Get META# for Thread
+Chat -> DDB: save MSG (SYSTEM - Approved)
+opt Has Pinned Promise & Reached Target Stars
+    Chat -> DDB: save MSG (SYSTEM - Promise Completed)
+    Chat -> DDB: update META# (remove pin)
+end
+
+== Daily AI Recap (21:00) ==
+Cron -> Chat: RecapProcessor.process()
+Chat -> PG: Get all completed chores today
+Chat -> AI: generateFamilyRecap()
+AI --> Chat: recap_msg
+Chat -> DDB: save MSG (SYSTEM - Recap)
+
+@enduml

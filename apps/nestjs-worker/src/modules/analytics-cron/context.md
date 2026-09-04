@@ -5,7 +5,10 @@
 `AnalyticsCronModule` là module background service chạy định kỳ trong tiến trình `nestjs-worker` nhằm quản lý tự động việc tính toán số liệu thống kê nặng (Data Warehouse/Analytics):
 
 - **Lên lịch tính toán (`handleCron`):** Chạy vào lúc nửa đêm (`00:00`) mỗi ngày, quét tất cả các gia đình (`Family`) trong hệ thống và đẩy một Job (chứa `familyId`) vào hàng đợi BullMQ `analytics`.
-- **Xử lý tính toán (`AnalyticsProcessor`):** Đóng vai trò Consumer, lấy từng Job `familyId` ra và truy vấn cơ sở dữ liệu để tổng hợp số liệu (tổng số việc nhà đã duyệt `APPROVED`, tổng số sao đạt được). Giúp chia nhỏ tải xử lý (Asynchronous) tránh gây quá tải Database chính.
+- **Lên lịch bản tin AI (`handleDailyRecapCron`):** Chạy vào `21:00` mỗi ngày, đẩy một Job `daily-recap` vào hàng đợi `analytics` để chuẩn bị sinh bản tin gia đình.
+- **Xử lý tính toán (`AnalyticsProcessor`):** Đóng vai trò Consumer, nhận diện loại job:
+  - `calculate_family_stats`: Truy vấn cơ sở dữ liệu để tổng hợp số liệu (tổng số việc nhà đã duyệt `APPROVED`, tổng số sao đạt được). Giúp chia nhỏ tải xử lý.
+  - `daily-recap`: Quét toàn bộ gia đình, tính tổng số sao và việc nhà trong ngày hôm đó. Sau đó gọi gRPC sang `fastapi-ai` (qua `AiModule` bản sao) để AI sinh ra lời chúc mừng. Cuối cùng, thực hiện một HTTP POST request vào nội bộ API `nestjs-core` (`/api/v1/chat/internal/system-message`) để bắn tin nhắn thẳng vào nhóm Chat gia đình.
 
 ## 2. Chuẩn mực Tài liệu (JSDoc)
 
