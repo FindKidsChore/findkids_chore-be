@@ -1,41 +1,39 @@
-@startuml sequence_diagram_send_message
-skinparam maxMessageSize 150
-actor UserA as A
-actor UserB as B
-participant "Mobile App" as Mobile
-participant "EventsGateway\n(NestJS)" as Gateway
-participant "ChatService\n(NestJS)" as Chat
-participant "FastAPI (AI)\n(gRPC)" as AI
-database "DynamoDB" as DB
-queue "Redis\nPub/Sub" as Redis
+@startuml
+title Biểu đồ Tuần tự - Gửi và Nhận Tin nhắn (UC_Chat)
 
-A -> Mobile: Gõ tin nhắn & Bấm Gửi
-Mobile -> Gateway: emit("send_message", dto)
-activate Gateway
+actor UserA
+participant "API Gateway\n(NestJS Controller)" as API
+participant "ChatService" as Service
+database "DynamoDB\n(FindKids_Chat)" as DB
+participant "Socket.io\nGateway" as Socket
+actor UserB
 
-Gateway -> Chat: processMessage(dto)
-activate Chat
+UserA -> API: POST /api/v1/chat/threads/:threadId/messages\n{ content, type }
+activate API
 
-Chat -> AI: checkModeration(text)
-activate AI
-AI --> Chat: { isSafe: true }
-deactivate AI
+API -> API: Validate JWT & Payload (Zod)
+API -> Service: sendMessage(userId, threadId, content, type)
+activate Service
 
-Chat -> DB: PutItem(PK=THREAD#1, SK=MSG#...)
+Service -> DB: create({ pk: THREAD#id, sk: MSG#timestamp#id, ... })
 activate DB
-DB --> Chat: Success
+DB --> Service: OK
 deactivate DB
 
-Chat --> Gateway: Success
-deactivate Chat
+Service -> DB: update({ pk: THREAD#id, sk: META# }, { lastMessage, lastMessageAt })
+activate DB
+DB --> Service: OK
+deactivate DB
 
-Gateway -> Redis: publish("family_room_1", message)
-activate Redis
-Redis -> Gateway: notify Other Instances
-deactivate Redis
+Service -> Socket: emit('newMessage', messageData)
+activate Socket
+Socket --> UserB: receive 'newMessage' event
+deactivate Socket
 
-Gateway -> Mobile: emit("new_message", message) (Cho B)
-deactivate Gateway
+Service --> API: message object
+deactivate Service
 
-Mobile -> B: Hiển thị tin nhắn mới
+API --> UserA: 201 Created (message object)
+deactivate API
+
 @enduml

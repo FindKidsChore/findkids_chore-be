@@ -2,12 +2,14 @@ import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { InjectModel, type Model } from 'nestjs-dynamoose';
 import { v4 as uuidv4 } from 'uuid';
 import { CHAT_MODEL_NAME } from './schemas/chat.schema';
+import { EventsGateway } from '../events/events.gateway';
 
 @Injectable()
 export class ChatService {
   constructor(
     @InjectModel(CHAT_MODEL_NAME)
     private readonly chatModel: Model<any, any>,
+    private readonly eventsGateway: EventsGateway,
   ) {}
 
   /**
@@ -123,8 +125,7 @@ export class ChatService {
         },
       );
 
-      // Trả về thông tin tin nhắn vừa gửi
-      return {
+      const messageData = {
         messageId,
         senderId,
         content,
@@ -132,6 +133,14 @@ export class ChatService {
         status: 'SENT',
         createdAt: timestamp,
       };
+
+      // 3. Tăng unreadCount (Thực hiện ngầm qua DynamoDB Update - TODO)
+
+      // 4. Bắn sự kiện Socket
+      this.eventsGateway.broadcastNewMessage(threadId, messageData);
+
+      // Trả về thông tin tin nhắn vừa gửi
+      return messageData;
     } catch {
       throw new InternalServerErrorException('Lỗi khi gửi tin nhắn');
     }
@@ -155,9 +164,33 @@ export class ChatService {
           lastReadMessageId: messageId,
         },
       );
+
+      // Bắn sự kiện Socket
+      this.eventsGateway.broadcastMessageRead(threadId, userId, messageId);
+
       return { success: true };
     } catch {
       throw new InternalServerErrorException('Lỗi khi đánh dấu đã đọc');
+    }
+  }
+
+  /**
+   * Kiểm tra xem user có quyền truy cập vào luồng chat này hay không.
+   * Dùng để xác thực trước khi cấp quyền (VD: Gọi Video/Audio).
+   *
+   * @param userId - ID của người dùng
+   * @param threadId - ID của luồng chat
+   * @returns boolean
+   */
+  async verifyUserInThread(userId: string, threadId: string): Promise<boolean> {
+    try {
+      const record = await this.chatModel.get({
+        pk: `USER#${userId}`,
+        sk: `THREAD#${threadId}`,
+      });
+      return !!record;
+    } catch {
+      return false;
     }
   }
 }

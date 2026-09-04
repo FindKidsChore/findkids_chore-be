@@ -61,8 +61,8 @@ Sau khi giải quyết xong các bài toán nghiệp vụ Cốt lõi, bài toán
 **3. Điểm nhấn Công nghệ (Technical Highlights):**
 
 > Thách thức lớn nhất của Real-time là Vấn đề Bảo mật và Riêng tư (Data Privacy). Nếu broadcast bừa bãi, nhà này sẽ nhận được thông báo của nhà kia.
-> Để khắc phục, chúng em đã kết hợp JWT Authentication trực tiếp vào tầng Transport của Socket. Ngay giây phút Client xin kết nối, Server sẽ giải mã JWT, lấy ra `familyId` và dùng hàm `client.join(familyId)` để "nhốt" kết nối đó vào một Room biệt lập.
-> Nhờ kiến trúc Room-based Broadcast này, thông điệp truyền đi được đảm bảo an toàn tuyệt đối 100% trong nội bộ gia đình đó mà không tốn chi phí rà soát trên database.
+> Khắc phục: Chúng em đã kết hợp JWT Authentication trực tiếp vào tầng Transport của Socket. Ngay giây phút Client xin kết nối, Server giải mã JWT, lấy `familyId` và "nhốt" kết nối vào Room biệt lập.
+> Không chỉ vậy, để sẵn sàng mở rộng (Horizontal Scaling) lên hàng chục server, hệ thống được tích hợp **RedisIoAdapter** (cho phép Pub/Sub đồng bộ tín hiệu Real-time xuyên suốt các máy chủ) và **Redis Presence** (để quản lý trạng thái Online/Offline theo thời gian thực mà không làm nghẽn CSDL PostgreSQL). Mọi tin nhắn truyền đi đều an toàn tuyệt đối 100% nội bộ trong từng gia đình.
 
 **4. Kết quả & Tương lai (Outcome & Future work):**
 

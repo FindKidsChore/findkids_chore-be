@@ -1,23 +1,49 @@
-@startuml class_diagram_video_call
-skinparam classAttributeIconSize 0
+@startuml
+title Class Diagram: Cấu trúc Socket.io & LiveKit
 
-class CallController {
-  + generateCallToken(user, familyId): TokenResponseDto
+package "Socket.io (Real-time)" {
+  class EventsGateway {
+    - jwtService: JwtService
+    - prisma: PrismaService
+    - redisService: RedisService
+    + handleConnection(client: Socket)
+    + handleDisconnect(client: Socket)
+    + broadcastNewMessage(threadId, messageData)
+    + broadcastUserTyping(threadId, userId, isTyping)
+    + handleLocationUpdate(payload, client)
+  }
 }
 
-class CallService {
-  - livekitApiKey: String
-  - livekitApiSecret: String
-  + createToken(userId, userName, roomName): String
+package "Redis & Adapter" {
+  class RedisService {
+    - redisClient: Redis
+    + setPresence(userId, socketId)
+    + removePresence(userId, socketId)
+    + isOnline(userId): boolean
+  }
+
+  class RedisIoAdapter {
+    - pubClient: Redis
+    - subClient: Redis
+    + connectToRedis(host, port)
+    + createIOServer(port, options)
+  }
 }
 
-class LiveKitServerSDK <<External>> {
-  + AccessToken(apiKey, apiSecret)
-  + addGrant(VideoGrant)
-  + toJwt(): String
+package "Call (WebRTC)" {
+  class CallController {
+    - callService: CallService
+    + getToken(req, roomName): {token, wsUrl}
+  }
+
+  class CallService {
+    - configService: ConfigService
+    + generateToken(roomName, userName, userId): string
+  }
 }
 
-CallController ..> CallService : uses
-CallService ..> LiveKitServerSDK : uses
+EventsGateway ..> RedisService : uses
+RedisIoAdapter ..> RedisService : depends on Redis
+CallController --> CallService : uses
 
 @enduml

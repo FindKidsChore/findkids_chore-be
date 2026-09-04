@@ -13,12 +13,6 @@ import { Server, Socket } from 'socket.io';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-import {
-  ChatMessage,
-  ChatMessageDocument,
-} from './schemas/chat-message.schema';
 import { RedisService } from '../../shared/redis/redis.service';
 
 /**
@@ -44,8 +38,6 @@ export class EventsGateway
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
     private readonly redisService: RedisService,
-    @InjectModel(ChatMessage.name)
-    private readonly chatMessageModel: Model<ChatMessageDocument>,
   ) {}
 
   /**
@@ -94,24 +86,47 @@ export class EventsGateway
         algorithms: ['RS256'],
       });
 
-      // 3. Gắn user vào client socket để truy xuất sau này
+      // 5. Gắn user vào client socket để truy xuất sau này
       client.data.user = payload;
       const familyId = payload.familyId;
+      const userId = payload.sub;
 
-      // 4. Chia Room theo familyId (Mọi thành viên trong nhà sẽ nhận event chung nếu cần)
+      // 6. Ghi nhận trạng thái Online vào Redis (Socket Presence)
+      await this.redisService.setPresence(userId, client.id);
+
+      // 7. Chia Room
+      // - Room gia đình chung (Giữ nguyên logic cũ để tương thích với các module khác)
       if (familyId) {
         client.join(familyId);
-        this.logger.log(`Client ${client.id} joined room ${familyId}`);
+
+        // Room riêng cho Thread Chat
+        client.join(`thread:FAMILY#${familyId}`);
+        this.logger.log(`Client ${client.id} joined family rooms ${familyId}`);
       }
 
-      this.logger.log(`Client connected: ${client.id} (User: ${payload.sub})`);
-    } catch (error) {
+      // - Room cá nhân (để nhận direct messages hoặc notifications)
+      if (userId) {
+        client.join(`USER#${userId}`);
+      }
+
+      this.logger.log(`Client connected: ${client.id} (User: ${userId})`);
+    } catch (error: any) {
       this.logger.error(`Connection rejected: ${error.message}`);
       client.disconnect();
     }
   }
 
-  handleDisconnect(client: Socket) {
+  /**
+   * Xử lý khi Client ngắt kết nối (Đóng app, mất mạng, vv).
+   * Tiến hành xóa trạng thái Online của người dùng khỏi hệ thống Redis Presence.
+   *
+   * @param client Socket client vừa ngắt kết nối
+   */
+  async handleDisconnect(client: Socket) {
+    const user = client.data?.user;
+    if (user && user.sub) {
+      await this.redisService.removePresence(user.sub, client.id);
+    }
     this.logger.log(`Client disconnected: ${client.id}`);
   }
 
@@ -125,48 +140,78 @@ export class EventsGateway
     this.logger.log(`Emitting event '${event}' to family room '${familyId}'`);
     if (familyId) {
       this.server.to(familyId).emit(event, payload);
-      this.server.emit(event, { ...payload, familyId });
-    } else {
-      this.server.emit(event, { ...payload, familyId });
     }
   }
 
+  // =========================================================================
+  // HELPER METHODS FOR CHAT SERVICE (REST API CALLS THIS)
+  // =========================================================================
+
   /**
-   * Nhận tin nhắn chat từ Client (người dùng) và Broadcast cho toàn bộ thành viên trong Gia đình.
-   * Kết hợp lưu trữ MongoDB (Lưu dữ liệu cấu trúc linh hoạt) và phát sóng Real-time.
+   * Phát sự kiện (Broadcast) tin nhắn mới tới toàn bộ thành viên đang online trong Thread.
+   * Phương thức này được gọi bởi ChatService sau khi lưu tin nhắn thành công vào CSDL.
    *
-   * @param payload Nội dung tin nhắn và thời gian
-   * @param client Kết nối Socket của người gửi
+   * @param threadId - ID của luồng chat (VD: FAMILY#123 hoặc USER#A_USER#B)
+   * @param messageData - Toàn bộ dữ liệu của tin nhắn vừa tạo
    */
-  @SubscribeMessage('send_message')
-  async handleChatMessage(
-    @MessageBody() payload: { text: string; timestamp: string },
+  broadcastNewMessage(threadId: string, messageData: any) {
+    this.server.to(`thread:${threadId}`).emit('receive_message', messageData);
+  }
+
+  /**
+   * Phát sự kiện cập nhật trạng thái "đang gõ phím" tới các thành viên khác trong Thread.
+   *
+   * @param threadId - ID của luồng chat
+   * @param userId - ID của người đang gõ phím
+   * @param isTyping - Trạng thái: true (đang gõ), false (ngừng gõ)
+   */
+  broadcastUserTyping(threadId: string, userId: string, isTyping: boolean) {
+    this.server
+      .to(`thread:${threadId}`)
+      .emit('user_typing', { userId, isTyping });
+  }
+
+  /**
+   * Phát sự kiện cập nhật trạng thái tin nhắn (VD: Đã đọc).
+   * Giúp Client hiển thị icon "Seen" theo thời gian thực.
+   *
+   * @param threadId - ID của luồng chat
+   * @param userId - ID của người vừa xem tin nhắn
+   * @param messageId - ID của tin nhắn cuối cùng được xem
+   */
+  broadcastMessageRead(threadId: string, userId: string, messageId: string) {
+    this.server
+      .to(`thread:${threadId}`)
+      .emit('message_status_update', { userId, messageId, status: 'READ' });
+  }
+
+  // =========================================================================
+  // SOCKET EVENT LISTENERS (FROM CLIENT)
+  // =========================================================================
+
+  /**
+   * Lắng nghe sự kiện 'typing' trực tiếp từ phía Client.
+   * Tự động Broadcast trạng thái gõ phím này tới những người dùng khác trong Thread
+   * (Ngoại trừ chính người gửi nhờ `client.broadcast.to`).
+   *
+   * @param payload - Payload chứa threadId và trạng thái isTyping
+   * @param client - Socket kết nối của người gửi để xác định danh tính (userId)
+   */
+  @SubscribeMessage('typing')
+  handleTyping(
+    @MessageBody() payload: { threadId: string; isTyping: boolean },
     @ConnectedSocket() client: Socket,
   ) {
-    const user = client.data.user;
-    if (!user || !user.familyId) return;
-
-    // Lưu vào MongoDB
-    await this.chatMessageModel.create({
-      familyId: user.familyId,
-      senderId: user.sub,
-      senderName: user.name || 'Unknown',
-      content: payload.text,
-      metadata: { timestamp: payload.timestamp || new Date().toISOString() },
-    });
-
-    // Phát lại cho mọi người trong room
-    this.server.to(user.familyId).emit('receive_message', {
-      senderId: user.sub,
-      senderName: user.name || 'Unknown',
-      text: payload.text,
-      timestamp: payload.timestamp || new Date().toISOString(),
+    const user = client.data?.user;
+    if (!user) return;
+    client.broadcast.to(`thread:${payload.threadId}`).emit('user_typing', {
+      userId: user.sub,
+      isTyping: payload.isTyping,
     });
   }
 
   /**
    * Cập nhật vị trí GPS (Live Tracking) của người dùng liên tục.
-   * Thay vì gọi REST API tốn kém, Client push qua Socket để giảm tải băng thông và Overhead.
    * Dữ liệu được lưu vào PostgreSQL (Bảng User) và Broadcast cho mọi người trong gia đình.
    *
    * @param payload Tọa độ Kinh độ (lng) - Vĩ độ (lat)
@@ -177,7 +222,7 @@ export class EventsGateway
     @MessageBody() payload: { lat: number; lng: number },
     @ConnectedSocket() client: Socket,
   ) {
-    const user = client.data.user;
+    const user = client.data?.user;
     if (!user || !user.familyId) return;
 
     const timestamp = new Date().toISOString();

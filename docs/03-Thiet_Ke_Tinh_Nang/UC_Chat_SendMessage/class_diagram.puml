@@ -1,77 +1,34 @@
 @startuml
-skinparam style strictuml
-skinparam maxMessageSize 150
+title Biểu đồ Lớp (Class Diagram) - Chat Module
 
-title Khởi tạo và Thiết kế Hệ thống Chat Gia Đình (Class Diagram)
-
-' Backend NestJS Modules
-package "NestJS Core (Backend)" {
-    class ChatModule {
-        - imports: [DynamooseModule]
-    }
-    
-    class ChatController {
-        + getThreads(userId): Thread[]
-        + getMessages(threadId, lastEvaluatedKey): Message[]
-        + sendMessage(threadId, payload): Message
-        + markAsRead(threadId): void
-        + getLiveKitToken(roomName): TokenResponse
-    }
-    
-    class ChatService {
-        - chatModel: Model<ChatDocument>
-        + createMessage(dto): ChatDocument
-        + getThreadMessages(threadId, startKey): PaginatedResponse
-        + generateLiveKitToken(userId, roomName): string
-    }
-    
-    class EventsGateway <<WebSocket>> {
-        + handleConnection(client)
-        + handleDisconnect(client)
-        + onJoinRoom(client, threadId)
-        + onSendMessage(client, messageDto)
-        + onTyping(client, threadId, isTyping)
-        + broadcastNewMessage(threadId, message)
-    }
+class ChatController {
+  + getThreads(user: any): Promise<ChatThreadResponseDto[]>
+  + getMessages(threadId: string, limit: number, lastKey: string): Promise<ChatMessageResponseDto[]>
+  + sendMessage(user: any, threadId: string, dto: SendMessageDto): Promise<ChatMessageResponseDto>
+  + markAsRead(user: any, threadId: string): Promise<any>
 }
 
-' DynamoDB Models
-package "Database (DynamoDB - Single-Table)" {
-    class FindKids_Chat_Table <<Dynamoose Schema>> {
-        + PK: string (Partition Key, e.g., THREAD#123)
-        + SK: string (Sort Key, e.g., MSG#2026-09-04#abc)
-        -- Attributes --
-        + senderId: string (Optional)
-        + content: string (Optional)
-        + type: string (TEXT/IMAGE/PROMISE)
-        + status: string (SENT/READ)
-        + lastMessage: string (For META)
-        + unreadCount: number (For USER META)
-    }
+class ChatService {
+  - chatModel: Model<any, any>
+  + getThreads(userId: string): Promise<any>
+  + getMessages(threadId: string, limit: number, lastKey: string): Promise<any>
+  + sendMessage(senderId: string, threadId: string, content: string, type: string): Promise<any>
+  + markAsRead(userId: string, threadId: string): Promise<any>
 }
 
-' External Services
-package "External Services" {
-    class FastAPI_AI {
-        + moderateText(content): ModerationResult
-        + moderateImage(imageUrl): ModerationResult
-        + generateBotReply(history): BotResponse
-        + extractTaskIntent(content): TaskIntent
-    }
-    
-    class LiveKit_SFU {
-        + handleVideoRooms()
-        + distributeWebRTCStreams()
-    }
+class FindKids_Chat_Schema {
+  + pk: String (Partition Key)
+  + sk: String (Sort Key)
+  + senderId: String
+  + content: String
+  + type: String
+  + status: String
+  + lastMessage: String
+  + lastMessageAt: String
+  + unreadCount: Number
+  + isGroup: Boolean
 }
 
-ChatModule --> ChatController
-ChatModule --> ChatService
-ChatModule --> EventsGateway
-ChatController --> ChatService
-ChatService --> FindKids_Chat_Table : "CRUD (Single-Table Pattern)"
-ChatService --> FastAPI_AI : "gRPC Call (AI Filter / Bot)"
-ChatController --> LiveKit_SFU : "Generate JWT Token for Client"
-EventsGateway --> ChatService : "Handle realtime events"
-
+ChatController --> ChatService: uses
+ChatService --> FindKids_Chat_Schema: interacts with DynamoDB
 @enduml

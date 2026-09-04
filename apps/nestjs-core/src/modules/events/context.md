@@ -1,5 +1,10 @@
 # CONTEXT: Events Module (Socket.io)
 
+## 0. Tài liệu Thiết kế (Docs)
+
+- **Thiết kế Chi tiết**: [UC_Chat_SendMessage](../../../../../../docs/03-Thiet_Ke_Tinh_Nang/UC_Chat_SendMessage/) (Chứa Code Flow đồng bộ Redis/Socket).
+- **Báo cáo Chuyên sâu**: [Module Realtime Events](../../../../../../docs/04-Bao_Cao_Chuyen_Sau/08-module-realtime-events.md) và [Socket.io Concept](../../../../../../docs/01-Co_So_Ly_Thuyet/8-socket-io-realtime-concept.md).
+
 ## 1. Mô tả Module
 
 `EventsModule` đóng vai trò là Trung tâm Thông báo Thời gian thực (Real-time Notification Hub) của toàn bộ hệ thống Backend. Bất cứ khi nào có sự kiện quan trọng xảy ra (như nộp việc nhà, duyệt việc nhà, gửi tin nhắn, v.v.), các Module khác sẽ gọi thông qua `EventsGateway` để đẩy (Push) dữ liệu trực tiếp tới các máy khách (Mobile App / Web) mà không cần chờ máy khách gọi API (Pull-polling).
@@ -14,13 +19,15 @@
 
 ## 3. Những lưu ý kỹ thuật (Gotchas/Security)
 
-- **JWT Auth & Exception:** Cơ chế WebSocket không có Guard HTTP như REST API. Do đó, logic kiểm tra Token được tích hợp thủ công bên trong hàm `handleConnection`. Bất kỳ token nào hết hạn hoặc không hợp lệ sẽ bị ngắt kết nối (`disconnect()`) ngay lập tức.
-- **Hạn chế truy vấn CSDL:** Module này được thiết kế theo hướng phi trạng thái (Stateless) nhất có thể. Tránh thực hiện các truy vấn DB (như `findUnique`) bên trong Gateway để giữ độ trễ (latency) < 10ms. Riêng đối với sự kiện `update_location`, do tính chất real-time cần update tần suất cao nên hiện đang tạm thời gọi trực tiếp `prisma.user.update()`.
-- **CORS:** Socket.io hiện tại cho phép mọi origin (`cors: { origin: '*' }`), cần thiết lập chặt chẽ hơn khi lên môi trường Production.
+- **Xác thực phiên (RSA 256 + Redis)**: Token JWT được gửi qua `handshake.auth.token` hoặc `headers`. Gateway sẽ truy xuất Public Key từ Redis (dựa trên sessionId) để giải mã. Nếu hết phiên hoặc giả mạo, ngắt kết nối lập tức.
+- **Hỗ trợ Scale ngang (RedisIoAdapter)**: Gateway đã được cấu hình chạy qua Redis Pub/Sub, cho phép nhiều instance NestJS đồng bộ tín hiệu Socket.io với nhau mượt mà.
+- **Tracking Online/Offline (Redis Presence)**: Mỗi khi User kết nối, SocketID được lưu vào Redis Map `user:presence`. Khi Disconnect, SocketID bị xóa.
+- **Tách bạch Room**: User sẽ được gia nhập vào Room Family (`familyId`), Room cá nhân (`USER#userId`), và Thread Room (`thread:FAMILY#familyId`).
 
 ## 4. Tình trạng (TODOs)
 
-- **ĐÃ XONG**: Hỗ trợ Emit thông báo 1 chiều từ Server xuống Client.
+- **ĐÃ XONG**: Hỗ trợ Emit thông báo 1 chiều từ Server xuống Client (Push Notification, Chore Events).
 - **ĐÃ XONG**: Ứng dụng luồng Client push to Server cho tính năng Theo dõi Vị trí (Live Location Tracking).
-- **ĐÃ XONG (Mới nhất)**: Cải tiến cơ chế Phát Kép (Dual-Emit) trong `EventsGateway.emitToFamily(familyId, eventName, payload)`: Vừa phát sự kiện vào Room gia đình (`server.to(familyId).emit(...)`) vừa phát fallback broadcast toàn cục (`server.emit(...)` đính kèm `familyId` trong payload), đảm bảo thiết bị di động (Mobile App) luôn nhận được sự kiện real-time kể cả khi socket tạm thời chưa gia nhập lại vào Room.
-- Tương lai sẽ bổ sung luồng Client push to Server cho tính năng Chat gia đình (Family Chat).
+- **ĐÃ XONG**: Tích hợp các Event cho Chat (typing, receive_message, message_status_update).
+- **ĐÃ XONG**: Chuyển đổi sang `RedisIoAdapter` để scale đa máy chủ.
+- **ĐÃ XONG**: Thiết lập hệ thống `RedisService.setPresence` theo dõi online/offline.

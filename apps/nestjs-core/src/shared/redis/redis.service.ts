@@ -62,6 +62,31 @@ export class RedisService implements OnModuleDestroy {
   }
 
   /**
+   * Set online presence for a user's socket
+   */
+  async setPresence(userId: string, socketId: string): Promise<void> {
+    // Add socketId to a set of sockets for this user
+    await this.redisClient.sadd(`presence:user:${userId}:sockets`, socketId);
+  }
+
+  /**
+   * Remove online presence for a user's socket
+   */
+  async removePresence(userId: string, socketId: string): Promise<void> {
+    await this.redisClient.srem(`presence:user:${userId}:sockets`, socketId);
+  }
+
+  /**
+   * Check if a user is online (has at least 1 socket connected)
+   */
+  async isOnline(userId: string): Promise<boolean> {
+    const sockets = await this.redisClient.scard(
+      `presence:user:${userId}:sockets`,
+    );
+    return sockets > 0;
+  }
+
+  /**
    * Get underlying ioredis client
    */
   getClient(): Redis {
