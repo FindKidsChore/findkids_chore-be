@@ -24,6 +24,8 @@ import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { NotificationService } from '../notifications/notification.service';
 import { RedisService } from '../../shared/redis/redis.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { FamilyCreatedEvent } from '../chat/dto/chat.events';
 
 @Injectable()
 export class AuthService {
@@ -35,6 +37,7 @@ export class AuthService {
     private readonly configService: ConfigService,
     private readonly notificationService: NotificationService,
     private readonly redisService: RedisService,
+    private readonly eventEmitter: EventEmitter2,
   ) {
     const clientId = this.configService.get<string>('GOOGLE_CLIENT_ID');
     this.googleClient = new OAuth2Client(clientId);
@@ -69,6 +72,12 @@ export class AuthService {
         birthday: new Date(dto.birthday),
       } as any,
     });
+
+    // Bắn sự kiện tạo Family để tự động tạo Chat Group
+    this.eventEmitter.emit(
+      'family.created',
+      new FamilyCreatedEvent(family.id, user.id, family.name),
+    );
 
     // Send OTP
     await this.sendOtp({ email: dto.email });
@@ -426,6 +435,12 @@ export class AuthService {
           birthday: new Date(dto.birthday),
         },
       });
+
+      // Bắn sự kiện tạo Family để tự động tạo Chat Group
+      this.eventEmitter.emit(
+        'family.created',
+        new FamilyCreatedEvent(family.id, user.id, family.name),
+      );
     }
 
     // Update device token if provided

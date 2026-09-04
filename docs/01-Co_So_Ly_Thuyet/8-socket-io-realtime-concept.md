@@ -16,7 +16,28 @@ WebSocket (WS) ra đời để giải quyết vấn đề trên. Nó thiết l�
 - Client có thể gửi dữ liệu lên Server bất cứ lúc nào.
 - Server cũng có thể **CHỦ ĐỘNG** đẩy (Push) dữ liệu xuống Client mà không cần Client phải hỏi.
 
-## 3. Vai trò của Socket.io trong dự án
+## 3. Luồng Giao Tiếp (FE Emit - BE Emit)
+
+Kiến trúc Full-Duplex này được thể hiện rõ rệt qua 2 luồng hoạt động chính:
+
+### A. Frontend Bắn (Emit) & Backend Bắt (Subscribe)
+
+- Dùng để báo cáo những sự kiện siêu tốc (VD: đang gõ phím).
+- **Quy trình:**
+  - FE gọi `socket.emit('typing', { threadId: '123' })`.
+  - BE sử dụng Decorator `@SubscribeMessage('typing')` để hứng sự kiện.
+  - Sau đó BE xử lý và có thể phát lại (Broadcast) cho những người khác trong phòng chat bằng lệnh `client.to(threadId).emit('typing', ...)`.
+
+### B. Backend Chủ Động Bắn (Backend Emission)
+
+- Dùng để thông báo có dữ liệu mới (Push Notification, tin nhắn mới, cập nhật điểm số) sau khi xử lý xong một tác vụ nghiệp vụ.
+- **Quy trình (Ví dụ gửi tin nhắn):**
+  - FE gọi REST API truyền thống (`POST /api/v1/chat/messages`) để gửi tin nhắn.
+  - BE (`ChatService`) lưu tin nhắn vào CSDL (DynamoDB).
+  - Ngay sau đó, BE gọi nhờ `EventsGateway` phát tín hiệu: `this.server.to(threadId).emit('receive_message', payload)`.
+  - Trình duyệt/Mobile app của FE chỉ việc lắng nghe `socket.on('receive_message')` để nhận dữ liệu mới mà không cần kéo lại toàn bộ danh sách tin nhắn.
+
+## 4. Vai trò của Socket.io trong dự án
 
 Dự án FINDKIDS CHORE sử dụng thư viện **Socket.io** (chạy trên Node.js Gateway) để quản lý kết nối WebSocket.
 
@@ -37,7 +58,7 @@ Dự án FINDKIDS CHORE sử dụng thư viện **Socket.io** (chạy trên Node
 - **Khả năng Scale-out cực mạnh nhờ RedisIoAdapter:** Cho phép chạy hàng chục máy chủ (instances) NestJS cùng lúc. Tin nhắn bắn vào instance này tự động đồng bộ (Pub/Sub) sang các instances khác.
 - **Redis Presence:** Dễ dàng theo dõi trạng thái Online/Offline của hàng ngàn User mà không cần ghi liên tục vào CSDL chính.
 
-## 4. Kiến trúc Đồng bộ Cache Hiện đại (Event-driven Cache Invalidation / Signal-to-Invalidate)
+## 5. Kiến trúc Đồng bộ Cache Hiện đại (Event-driven Cache Invalidation / Signal-to-Invalidate)
 
 Trong hệ sinh thái ứng dụng di động ngày nay (React Native / Expo kết hợp **TanStack Query / React Query**), FINDKIDS CHORE áp dụng mô hình kiến trúc **Event-driven Cache Invalidation (hoặc Signal-to-Invalidate)** giữa WebSocket và Client State thay vì tự mutate cache trực tiếp:
 

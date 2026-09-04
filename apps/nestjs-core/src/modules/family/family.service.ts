@@ -10,10 +10,15 @@ import {
   CreateFamilyMemberDto,
 } from './dto/family.dto';
 import { Role, Prisma } from '@prisma/client';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { FamilyMemberAddedEvent } from '../chat/dto/chat.events';
 
 @Injectable()
 export class FamilyService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly eventEmitter: EventEmitter2,
+  ) {}
 
   /**
    * Truy xuất toàn bộ thông tin của Gia đình kèm theo danh sách các thành viên.
@@ -85,6 +90,12 @@ export class FamilyService {
       },
     });
 
+    // Bắn sự kiện thêm Member để tự động cho vào Chat Group
+    this.eventEmitter.emit(
+      'family.member.added',
+      new FamilyMemberAddedEvent(familyId, newMember.id),
+    );
+
     return newMember;
   }
 
@@ -118,7 +129,10 @@ export class FamilyService {
       data: {
         name: dto.fullName !== undefined ? dto.fullName : undefined,
         avatarUrl: dto.avatarUrl !== undefined ? dto.avatarUrl : undefined,
-        isVoiceOver: (dto as any).isVoiceOver !== undefined ? (dto as any).isVoiceOver : undefined,
+        isVoiceOver:
+          (dto as any).isVoiceOver !== undefined
+            ? (dto as any).isVoiceOver
+            : undefined,
       },
     });
   }

@@ -3,6 +3,8 @@ import { InjectModel, type Model } from 'nestjs-dynamoose';
 import { v4 as uuidv4 } from 'uuid';
 import { CHAT_MODEL_NAME } from './schemas/chat.schema';
 import { EventsGateway } from '../events/events.gateway';
+import { OnEvent } from '@nestjs/event-emitter';
+import { FamilyCreatedEvent, FamilyMemberAddedEvent } from './dto/chat.events';
 
 @Injectable()
 export class ChatService {
@@ -191,6 +193,68 @@ export class ChatService {
       return !!record;
     } catch {
       return false;
+    }
+  }
+
+  /**
+   * Lắng nghe sự kiện gia đình được tạo để khởi tạo Nhóm Gia Đình Mặc Định
+   */
+  @OnEvent('family.created')
+  async handleFamilyCreated(payload: FamilyCreatedEvent) {
+    try {
+      const threadId = `FAMILY_${payload.familyId}`;
+      const threadName = payload.familyName;
+      const timestamp = new Date().toISOString();
+
+      // 1. Tạo bản ghi META cho luồng
+      await this.chatModel.create({
+        pk: `THREAD#${threadId}`,
+        sk: 'META#',
+        threadName,
+        isGroup: true,
+        lastMessage: 'Nhóm gia đình đã được tạo',
+        lastMessageAt: timestamp,
+      });
+
+      // 2. Thêm người tạo (Parent) vào luồng
+      await this.chatModel.create({
+        pk: `USER#${payload.parentId}`,
+        sk: `THREAD#${threadId}`,
+        threadName,
+        isGroup: true,
+        unreadCount: 0,
+      });
+    } catch (error) {
+      console.error('Lỗi khi tự động tạo Family Group:', error);
+    }
+  }
+
+  /**
+   * Lắng nghe sự kiện thành viên được thêm vào gia đình để add vào Nhóm
+   */
+  @OnEvent('family.member.added')
+  async handleFamilyMemberAdded(payload: FamilyMemberAddedEvent) {
+    try {
+      const threadId = `FAMILY_${payload.familyId}`;
+
+      // 1. Lấy thông tin luồng để clone tên
+      const meta = await this.chatModel.get({
+        pk: `THREAD#${threadId}`,
+        sk: 'META#',
+      });
+
+      const threadName = meta ? meta.threadName : 'Nhóm Gia đình';
+
+      // 2. Thêm Member vào luồng
+      await this.chatModel.create({
+        pk: `USER#${payload.userId}`,
+        sk: `THREAD#${threadId}`,
+        threadName,
+        isGroup: true,
+        unreadCount: 0,
+      });
+    } catch (error) {
+      console.error('Lỗi khi thêm Member vào Family Group:', error);
     }
   }
 }
