@@ -9,10 +9,11 @@ Module `UploadService` quản lý nghiệp vụ cấp quyền tải lên tệp t
 - **Xin cấp Presigned URL (`POST /api/v1/upload/presigned-urls`)**:
   - Client gửi danh sách tệp cần tải lên kèm danh mục (`category`), ID người dùng mục tiêu (`targetUserId`), và ID nhiệm vụ (`choreId`).
   - Server NestJS gọi AWS S3 SDK (`getSignedUrl` với `PutObjectCommand`), sinh URL tải lên có thời hạn 15 phút (900 giây).
-  - Server tự động tính toán đường dẫn lưu trữ S3 Key phân cấp chuẩn hóa theo 3 nhóm danh mục:
+  - Server tự động tính toán đường dẫn lưu trữ S3 Key phân cấp chuẩn hóa theo các nhóm danh mục:
     - **Profile Avatar**: `avatars/users/<user_id>/avatar-<timestamp>.<ext>`
     - **Chore Icon**: `avatars/chores/<chore_id>/icon-<timestamp>.<ext>`
     - **Chore Proof**: `chores/users/<user_id>/tasks/<chore_id>/proof-<timestamp>.<ext>`
+    - **Chat Media (Audio, Image, Video)**: `chat/threads/<thread_id>/<media_type>/<timestamp>.<ext>`
   - Server trả về cặp URL: `uploadUrl` (Presigned PUT URL dùng để upload) và `fileUrl` (CloudFront CDN URL chính thức dùng để lưu DB).
 - **Upload dữ liệu trực tiếp**:
   - Client gọi HTTP `PUT` với binary data của tệp đẩy trực tiếp lên `uploadUrl` của AWS S3 mà không đi qua NestJS.
