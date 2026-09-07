@@ -36,11 +36,11 @@ export const SendMessageSchema = z.object({
     .min(1, 'Nội dung tin nhắn không được để trống')
     .describe('Nội dung tin nhắn'),
   type: z
-    .enum(['TEXT', 'IMAGE', 'PROMISE', 'SYSTEM'])
+    .enum(['TEXT', 'IMAGE', 'AUDIO', 'VIDEO', 'PROMISE', 'SYSTEM'])
     .default('TEXT')
     .describe('Loại tin nhắn (mặc định là TEXT)'),
   metadata: z
-    .union([PromiseMetadataSchema, z.record(z.string(), z.any())])
+    .union([PromiseMetadataSchema, z.any()])
     .optional()
     .describe(
       'Dữ liệu meta đính kèm (Bắt buộc dùng PromiseMetadataSchema nếu type=PROMISE)',
@@ -68,6 +68,10 @@ export const ChatThreadSchema = z.object({
     .default(false)
     .describe('Cờ đánh dấu là chat nhóm hay chat cá nhân'),
   lastMessage: z.string().optional().describe('Nội dung tin nhắn cuối cùng'),
+  lastMessageSenderId: z
+    .string()
+    .optional()
+    .describe('ID người gửi tin nhắn cuối cùng'),
   lastMessageAt: z
     .string()
     .optional()

@@ -65,6 +65,8 @@ export class ChatService implements OnModuleInit {
           isGroup: t.isGroup,
           lastMessage: meta?.lastMessage || t.lastMessage,
           lastMessageAt: meta?.lastMessageAt || t.lastMessageAt,
+          lastMessageSenderId:
+            meta?.lastMessageSenderId || t.lastMessageSenderId,
           unreadCount: t.unreadCount || 0,
         };
       });
@@ -192,8 +194,18 @@ export class ChatService implements OnModuleInit {
       // 2. Cập nhật Meta của Thread
       const metaUpdate: any = {
         $SET: {
-          lastMessage: type === 'TEXT' ? content : `[${type}]`,
+          lastMessage:
+            type === 'TEXT'
+              ? content
+              : type === 'AUDIO'
+                ? 'Tin nhắn thoại'
+                : type === 'IMAGE'
+                  ? 'Hình ảnh'
+                  : type === 'VIDEO'
+                    ? 'Video'
+                    : `[${type}]`,
           lastMessageAt: timestamp,
+          lastMessageSenderId: senderId,
         },
       };
 

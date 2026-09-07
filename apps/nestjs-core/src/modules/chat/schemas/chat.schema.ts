@@ -40,7 +40,7 @@ export const ChatSchema = new Schema(
     },
     type: {
       type: String,
-      enum: ['TEXT', 'IMAGE', 'PROMISE', 'SYSTEM'],
+      enum: ['TEXT', 'IMAGE', 'AUDIO', 'VIDEO', 'PROMISE', 'SYSTEM'],
       required: false, // Phân loại tin nhắn (TEXT: chữ, IMAGE: ảnh minh chứng, PROMISE: thưởng, SYSTEM: hệ thống báo cáo)
     },
     status: {
@@ -63,6 +63,10 @@ export const ChatSchema = new Schema(
     lastMessage: {
       type: String,
       required: false, // Nội dung tin nhắn cuối cùng (dùng để hiển thị ngoài danh sách chat)
+    },
+    lastMessageSenderId: {
+      type: String,
+      required: false, // ID của người gửi tin nhắn cuối cùng
     },
     lastMessageAt: {
       type: String,

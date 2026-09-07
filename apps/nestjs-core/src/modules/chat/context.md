@@ -18,9 +18,9 @@ Module `ChatService` quản lý toàn bộ nghiệp vụ nhắn tin (Chat) của
 - **Phân trang danh sách tin nhắn (`GET /api/v1/chat/threads/:threadId/messages`)**:
   - Truy vấn danh sách tin nhắn bằng PK: `THREAD#<threadId>` và Sort Key (SK) bắt đầu bằng `MSG#`. Hỗ trợ phân trang qua `lastKey`.
 - **Gửi tin nhắn (`POST /api/v1/chat/threads/:threadId/messages`)**:
-  - Client có thể gửi `TEXT`, `IMAGE` hoặc hệ thống tự động sinh `SYSTEM`, `PROMISE` messages.
+  - Client có thể gửi `TEXT`, `IMAGE`, `AUDIO`, `VIDEO` hoặc hệ thống tự động sinh `SYSTEM`, `PROMISE` messages.
   - Lưu tin nhắn mới vào PK: `THREAD#<threadId>` và SK: `MSG#<timestamp>#<messageId>`.
-  - Cập nhật thông tin Meta (Tin nhắn mới nhất) vào SK: `META#`.
+  - Cập nhật thông tin Meta (Tin nhắn mới nhất, `lastMessageSenderId`) vào SK: `META#`.
   - (Đối với tin nhắn Ảnh, Client tự gọi API `upload` để lấy presigned URL đẩy lên S3, sau đó gửi URL đó vào `content`).
 - **Đánh dấu đã đọc (`PUT /api/v1/chat/threads/:threadId/read`)**:
   - Cập nhật record `USER#<userId> | THREAD#<threadId>`: Đặt `unreadCount = 0` và lưu lại `lastReadMessageId`.
@@ -31,8 +31,7 @@ Module `ChatService` quản lý toàn bộ nghiệp vụ nhắn tin (Chat) của
 ## 3. Những lưu ý kỹ thuật (Gotchas/Security)
 
 - **DynamoDB Single-Table Design**: Tên bảng được cấu hình là `findkids_chat`. Tất cả các thực thể (Message, Thread Meta, User Status) đều chung một bảng.
-- **Lỗi logic hiển thị Meta (Đang chờ xử lý)**: Hiện tại record `USER#<userId>` không chứa thông tin tên nhóm, ảnh đại diện hay tin nhắn cuối cùng (`lastMessage`). Nên khi Client gọi API getThreads, các trường Meta này đang trống.
-  👉 **Cách giải quyết (Hướng 2)**: Sử dụng hàm `BatchGetItem` để fetch thêm thông tin từ các record `META#` tương ứng và ghép (merge) vào danh sách trả về.
+- **Logic hiển thị Meta**: Hiện tại record `USER#<userId>` không chứa thông tin tên nhóm, ảnh đại diện hay tin nhắn cuối cùng (`lastMessage`). Để giải quyết, API `getThreads` sử dụng hàm `BatchGetItem` để fetch thêm thông tin từ các record `META#` tương ứng và ghép (merge) vào danh sách trả về.
 - **Dynamoose**: Sử dụng thư viện `nestjs-dynamoose`. Tính năng `create: true` được bật để bảng tự khởi tạo nếu chưa có.
 
 ## 4. Tình trạng (TODOs)
@@ -43,7 +42,7 @@ Module `ChatService` quản lý toàn bộ nghiệp vụ nhắn tin (Chat) của
 - **ĐÃ XONG**: Sửa lỗi hiển thị Read Receipts và tăng `unreadCount` cho Chat Nhóm Gia đình (sử dụng Prisma để query `familyId`).
 - **ĐÃ XONG**: Tích hợp Socket.io để bắn sự kiện tin nhắn mới, đang gõ, đã đọc (Real-time).
 - **ĐÃ XONG**: Tách toàn bộ logic Call (Video/Audio) sang module độc lập `CallModule` để đảm bảo Single Responsibility.
-- **TODO**: Cập nhật logic hàm `getThreads` sử dụng `BatchGetItem` để lấy đủ dữ liệu Meta.
+- **ĐÃ XONG**: Cập nhật logic hàm `getThreads` sử dụng `BatchGetItem` để lấy đủ dữ liệu Meta (`lastMessage`, `lastMessageAt`, `lastMessageSenderId`).
 
 ## 5. Tiêu chuẩn Code (JSDoc)
 
