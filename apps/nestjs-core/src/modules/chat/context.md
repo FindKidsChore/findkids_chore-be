@@ -24,6 +24,7 @@ Module `ChatService` quản lý toàn bộ nghiệp vụ nhắn tin (Chat) của
   - (Đối với tin nhắn Ảnh, Client tự gọi API `upload` để lấy presigned URL đẩy lên S3, sau đó gửi URL đó vào `content`).
 - **Đánh dấu đã đọc (`PUT /api/v1/chat/threads/:threadId/read`)**:
   - Cập nhật record `USER#<userId> | THREAD#<threadId>`: Đặt `unreadCount = 0` và lưu lại `lastReadMessageId`.
+  - Hỗ trợ tracking `readReceipts` và tự động nhảy số `unreadCount` cho cả Chat Nhóm Gia đình (bằng cách fetch userIds qua Prisma) và Chat 1-1.
 - **Gửi tin nhắn hệ thống nội bộ (`POST /api/v1/chat/internal/system-message`)**:
   - Endpoint dành riêng cho các microservice khác (VD: `nestjs-worker`) gọi vào để yêu cầu `nestjs-core` gửi tin nhắn `SYSTEM` (VD: Bản tin Recap 21:00).
 
@@ -39,6 +40,7 @@ Module `ChatService` quản lý toàn bộ nghiệp vụ nhắn tin (Chat) của
 - **ĐÃ XONG**: Setup Cấu trúc bảng (Schema), DTOs (có validation & comment chuẩn Zod Swagger).
 - **ĐÃ XONG**: Các API CRUD cơ bản (getThreads, getMessages, sendMessage, markAsRead).
 - **ĐÃ XONG**: Bổ sung tính năng lưu `lastReadMessageId`.
+- **ĐÃ XONG**: Sửa lỗi hiển thị Read Receipts và tăng `unreadCount` cho Chat Nhóm Gia đình (sử dụng Prisma để query `familyId`).
 - **ĐÃ XONG**: Tích hợp Socket.io để bắn sự kiện tin nhắn mới, đang gõ, đã đọc (Real-time).
 - **ĐÃ XONG**: Tách toàn bộ logic Call (Video/Audio) sang module độc lập `CallModule` để đảm bảo Single Responsibility.
 - **TODO**: Cập nhật logic hàm `getThreads` sử dụng `BatchGetItem` để lấy đủ dữ liệu Meta.

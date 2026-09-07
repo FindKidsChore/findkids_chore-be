@@ -37,3 +37,16 @@ Module Family chịu trách nhiệm quản lý thông tin Gia đình và các th
 
 - **Phát sự kiện `family.member.added`**: Cập nhật hàm `addFamilyMember` để phát (emit) sự kiện thông qua `EventEmitter2` ngay khi Profile bé được tạo thành công.
 - **Mục đích (Decoupling)**: Giúp `ChatModule` đứng từ xa nghe được tín hiệu và tự động đưa tài khoản bé vào Nhóm Chat Gia đình (Default Group) trên DynamoDB, mà không cần import `ChatService` vào đây.
+
+---
+
+## 🚀 Kế hoạch Tính năng Tương lai (Roadmap / Saved Notes)
+
+### 1. Phân cấp Cây Gia Đình (Family Tree) & Danh xưng
+
+- **Vấn đề**: Hiện tại hệ thống chỉ phân biệt `Role.PARENT` và `Role.KID`. Giao diện di động cần hiển thị chi tiết các danh xưng (Ông, Bà, Bố, Mẹ, Anh, Chị, Em).
+- **Giải pháp Đề xuất**:
+  - KHÔNG thay đổi `Role` (để bảo toàn logic Guard/RBAC).
+  - Bổ sung Enum `FamilyTitle` vào bảng `User` (`GRANDPA`, `GRANDMA`, `DAD`, `MOM`, `OLDER_BROTHER`, `OLDER_SISTER`, `YOUNGER_BROTHER`, `YOUNGER_SISTER`, `OTHER`).
+  - Cập nhật API để khi Thêm thành viên, Frontend có thể gửi kèm `familyTitle`.
+  - Frontend sẽ sử dụng `familyTitle` để nhóm (group by) và hiển thị Cây gia đình ở màn hình `family.tsx`.
