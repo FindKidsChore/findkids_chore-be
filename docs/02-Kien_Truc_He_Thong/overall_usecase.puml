@@ -38,6 +38,7 @@ rectangle "Hệ thống FINDKIDS CHORE" {
         usecase "Nhận huy hiệu & Thăng cấp" as UC_Badge
         usecase "Chuyển sao (Transfer)" as UC_Transfer
         usecase "Chat nhóm gia đình" as UC_Chat
+        usecase "Tạo Khế ước Lời hứa (Family Promise)" as UC_FamilyPromise
         usecase "Theo dõi vị trí (GPS)" as UC_Location
         usecase "Xem báo cáo thống kê (Analytics)" as UC_Analytics
         usecase "Upload ảnh trực tiếp (AWS S3 Presigned URL)" as UC_DirectUploadS3
@@ -58,6 +59,7 @@ parent --> UC_CreateReward
 parent --> UC_ConsumeReward
 parent --> UC_Transfer
 parent --> UC_Chat
+parent --> UC_FamilyPromise
 parent --> UC_Location
 parent --> UC_Analytics
 parent --> UC_DirectUploadS3

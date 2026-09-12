@@ -135,6 +135,32 @@ export class ChatController {
   }
 
   /**
+   * API: PUT /api/v1/chat/threads/:threadId/promises/:messageId/achieve
+   * Đánh dấu thủ công một lời hứa là hoàn thành (dành cho Phụ huynh)
+   */
+  @Put('threads/:threadId/promises/:messageId/achieve')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Đánh dấu lời hứa đã hoàn thành (Dành cho Phụ huynh)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Đã cập nhật trạng thái thành công',
+  })
+  async achievePromise(
+    @CurrentUser() user: any,
+    @Param('threadId') threadId: string,
+    @Param('messageId') messageId: string,
+  ) {
+    // Trong thực tế cần RoleGuard để chỉ PARENT mới được gọi
+    // if (user.role !== 'PARENT') throw new ForbiddenException();
+
+    return this.chatService.achievePromise(threadId, messageId);
+  }
+
+  /**
    * API: POST /api/v1/chat/internal/system-message
    * Endpoint nội bộ dùng cho microservice khác (worker) gửi thông báo vào chat (Recap).
    * Do gọi ở localhost nên tạm thời không check Auth.

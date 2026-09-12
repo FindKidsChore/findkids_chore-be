@@ -1,19 +1,28 @@
-import { Injectable, InternalServerErrorException, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  NotFoundException,
+  OnModuleInit,
+} from '@nestjs/common';
 import { InjectModel, type Model } from 'nestjs-dynamoose';
 import { v4 as uuidv4 } from 'uuid';
 import { CHAT_MODEL_NAME } from './schemas/chat.schema';
 import { EventsGateway } from '../events/events.gateway';
-import { OnEvent } from '@nestjs/event-emitter';
+import { OnEvent, EventEmitter2 } from '@nestjs/event-emitter';
 import { FamilyCreatedEvent, FamilyMemberAddedEvent } from './dto/chat.events';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 
 @Injectable()
 export class ChatService implements OnModuleInit {
+  private readonly logger = new Logger(ChatService.name);
+
   constructor(
     @InjectModel(CHAT_MODEL_NAME)
     private readonly chatModel: Model<any, any>,
     private readonly eventsGateway: EventsGateway,
     private readonly prisma: PrismaService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async onModuleInit() {
@@ -126,18 +135,25 @@ export class ChatService implements OnModuleInit {
 
       // 2. Cập nhật Meta của Thread
       const metaUpdate: any = {
-        lastMessage: type === 'TEXT' ? content : `[${type}]`,
-        lastMessageAt: timestamp,
+        $SET: {
+          lastMessage: type === 'TEXT' ? content : `[${type}]`,
+          lastMessageAt: timestamp,
+        },
       };
 
-      if (type === 'PROMISE' && metadata?.targetStars) {
-        metaUpdate.pinnedPromiseId = messageId;
-        metaUpdate.promiseTargetStars = metadata.targetStars;
+      if (type === 'PROMISE') {
+        metaUpdate.$SET.pinnedPromiseId = messageId;
+        if (metadata?.targetStars) {
+          metaUpdate.$SET.promiseTargetStars = metadata.targetStars; // Legacy
+        }
+        metaUpdate.$ADD = { activePromiseIds: [messageId] };
       }
 
-      await this.chatModel.update(
-        { pk: `THREAD#${threadId}`, sk: 'META#' },
-        metaUpdate,
+      await Promise.resolve(
+        this.chatModel.update(
+          { pk: `THREAD#${threadId}`, sk: 'META#' },
+          metaUpdate,
+        ),
       );
 
       const messageData = {
@@ -155,9 +171,22 @@ export class ChatService implements OnModuleInit {
       // 4. Bắn sự kiện Socket
       this.eventsGateway.broadcastNewMessage(threadId, messageData);
 
+      // 5. Pre-filter cho AI Intent Detection (Chỉ quét tin nhắn chữ của User)
+      if (type === 'TEXT') {
+        const intentKeywords =
+          /(nếu|hứa|thưởng|mua cho|đạt được|xong thì|cho đi|tặng|đi chơi)/i;
+        if (intentKeywords.test(content)) {
+          this.logger.log(
+            `Pre-filter passed for message: ${messageId}. Emitting chat.intent.detect`,
+          );
+          this.eventEmitter.emit('chat.intent.detect', messageData);
+        }
+      }
+
       // Trả về thông tin tin nhắn vừa gửi
       return messageData;
-    } catch {
+    } catch (error: any) {
+      this.logger.error(`Error sending message: ${error.message}`);
       throw new InternalServerErrorException('Lỗi khi gửi tin nhắn');
     }
   }
@@ -187,6 +216,66 @@ export class ChatService implements OnModuleInit {
       return { success: true };
     } catch {
       throw new InternalServerErrorException('Lỗi khi đánh dấu đã đọc');
+    }
+  }
+
+  /**
+   * Đánh dấu hoàn thành lời hứa (Thủ công hoặc qua Event-Driven)
+   */
+  async achievePromise(threadId: string, messageId: string) {
+    try {
+      // Vì Single-Table design, ta cần tìm ra SK của tin nhắn.
+      // Quét các tin nhắn trong thread để tìm tin có id = messageId
+      const messages = await this.chatModel
+        .query('pk')
+        .eq(`THREAD#${threadId}`)
+        .where('sk')
+        .beginsWith('MSG#')
+        .exec();
+      const promiseMsg = messages.find((m: any) =>
+        (m.sk as string).includes(messageId),
+      );
+
+      if (!promiseMsg || promiseMsg.type !== 'PROMISE') {
+        throw new NotFoundException(
+          'Không tìm thấy lời hứa này trong nhóm chat',
+        );
+      }
+
+      if (promiseMsg.metadata?.status === 'ACHIEVED') {
+        return {
+          success: true,
+          message: 'Lời hứa đã được hoàn thành trước đó',
+        };
+      }
+
+      // 1. Cập nhật trạng thái tin nhắn thành ACHIEVED
+      const updatedMetadata = { ...promiseMsg.metadata, status: 'ACHIEVED' };
+      await this.chatModel.update(
+        { pk: `THREAD#${threadId}`, sk: promiseMsg.sk },
+        { metadata: updatedMetadata },
+      );
+
+      // 2. Xóa lời hứa khỏi danh sách activePromiseIds trong META#
+      await this.chatModel.update(
+        { pk: `THREAD#${threadId}`, sk: 'META#' },
+        { $DELETE: { activePromiseIds: [messageId] } },
+      );
+
+      // 3. Gửi tin nhắn chúc mừng (SYSTEM)
+      await this.sendMessage(
+        'system',
+        threadId,
+        `🎉 Chúc mừng! Lời hứa đã được hoàn thành!`,
+        'SYSTEM',
+      );
+
+      return { success: true, messageId };
+    } catch (error: any) {
+      this.logger.error(`Error achieving promise: ${error.message}`);
+      throw new InternalServerErrorException(
+        'Lỗi hệ thống khi đánh dấu hoàn thành lời hứa',
+      );
     }
   }
 
@@ -330,7 +419,7 @@ export class ChatService implements OnModuleInit {
         if (kid.starBalance >= meta.promiseTargetStars) {
           const promiseMsg = `🌟 Chúc mừng bé ${kid.name} đã đạt đủ mục tiêu ${meta.promiseTargetStars} Sao! Bố mẹ hãy thực hiện lời hứa đang ghim nhé!`;
           await this.sendMessage('SYSTEM', threadId, promiseMsg, 'SYSTEM');
-          
+
           // Tháo ghim lời hứa
           await this.chatModel.update(
             { pk: `THREAD#${threadId}`, sk: 'META#' },

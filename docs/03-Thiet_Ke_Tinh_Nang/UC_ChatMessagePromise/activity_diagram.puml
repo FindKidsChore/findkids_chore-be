@@ -1,0 +1,45 @@
+@startuml FamilyPromiseActivity
+skinparam defaultTextAlignment center
+skinparam maxMessageSize 100
+
+start
+
+:Phụ huynh gửi tin nhắn (TEXT);
+
+if (Pre-filter (Regex) có khớp từ khóa (hứa, thưởng, nếu...)?) then (Có)
+    :Đẩy Job vào Queue `ai-intent`;
+    fork
+        :Tiếp tục luồng Chat bình thường;
+    fork again
+        :Worker nhận Job từ Queue;
+        :Gọi gRPC (Gemini LLM) phân tích ý định;
+        if (Là Lời hứa?) then (Đúng)
+            :Bóc tách Reward & Target;
+            :Gọi API nội bộ gửi tin nhắn gợi ý;
+        else (Sai)
+            :Bỏ qua;
+        endif
+    end fork
+else (Không)
+    :Bỏ qua Pre-filter;
+endif
+
+:Lưu tin nhắn vào DynamoDB;
+:Broadcast Socket.io;
+stop
+
+start
+:Sự kiện Cộng Sao hoặc Duyệt việc nhà;
+:Lấy danh sách Lời hứa đang Active từ META#;
+while (Duyệt từng Lời hứa?) is (Còn)
+    if (Đạt điều kiện?) then (Đúng)
+        :Đánh dấu Hoàn thành (ACHIEVED);
+        :Xóa khỏi danh sách Active;
+        :Gửi tin nhắn Chúc mừng;
+    else (Chưa)
+        :Cập nhật Tiến độ (Progress);
+    endif
+endwhile (Hết)
+stop
+
+@enduml

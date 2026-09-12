@@ -44,6 +44,11 @@ class AIServiceStub:
                 request_serializer=ai__pb2.GenerateFamilyRecapRequest.SerializeToString,
                 response_deserializer=ai__pb2.GenerateFamilyRecapResponse.FromString,
                 _registered_method=True)
+        self.DetectPromiseIntent = channel.unary_unary(
+                '/ai.AIService/DetectPromiseIntent',
+                request_serializer=ai__pb2.DetectPromiseIntentRequest.SerializeToString,
+                response_deserializer=ai__pb2.DetectPromiseIntentResponse.FromString,
+                _registered_method=True)
 
 
 class AIServiceServicer:
@@ -61,6 +66,12 @@ class AIServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def DetectPromiseIntent(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_AIServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -73,6 +84,11 @@ def add_AIServiceServicer_to_server(servicer, server):
                     servicer.GenerateFamilyRecap,
                     request_deserializer=ai__pb2.GenerateFamilyRecapRequest.FromString,
                     response_serializer=ai__pb2.GenerateFamilyRecapResponse.SerializeToString,
+            ),
+            'DetectPromiseIntent': grpc.unary_unary_rpc_method_handler(
+                    servicer.DetectPromiseIntent,
+                    request_deserializer=ai__pb2.DetectPromiseIntentRequest.FromString,
+                    response_serializer=ai__pb2.DetectPromiseIntentResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -129,6 +145,33 @@ class AIService:
             '/ai.AIService/GenerateFamilyRecap',
             ai__pb2.GenerateFamilyRecapRequest.SerializeToString,
             ai__pb2.GenerateFamilyRecapResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def DetectPromiseIntent(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ai.AIService/DetectPromiseIntent',
+            ai__pb2.DetectPromiseIntentRequest.SerializeToString,
+            ai__pb2.DetectPromiseIntentResponse.FromString,
             options,
             channel_credentials,
             insecure,

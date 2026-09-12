@@ -4,6 +4,9 @@ import { ChatController } from './chat.controller';
 import { ChatService } from './chat.service';
 import { CHAT_MODEL_NAME, ChatSchema } from './schemas/chat.schema';
 import { EventsModule } from '../events/events.module';
+import { PromiseListener } from './promise.listener';
+import { IntentListener } from './intent.listener';
+import { BullModule } from '@nestjs/bullmq';
 
 @Module({
   imports: [
@@ -18,9 +21,12 @@ import { EventsModule } from '../events/events.module';
         },
       },
     ]),
+    BullModule.registerQueue({
+      name: 'ai-intent',
+    }),
   ],
   controllers: [ChatController],
-  providers: [ChatService],
+  providers: [ChatService, PromiseListener, IntentListener],
   exports: [ChatService],
 })
 export class ChatModule {}

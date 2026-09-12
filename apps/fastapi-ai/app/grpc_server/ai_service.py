@@ -108,20 +108,99 @@ class AiServiceServicer(ai_pb2_grpc.AIServiceServicer):
     async def GenerateFamilyRecap(self, request, context):
         """
         Sinh Bản tin Tối tổng hợp hoạt động trong ngày của gia đình.
-        Hiện tại dùng Mock Logic sinh Text ngẫu nhiên, vui nhộn.
-        Sau này có thể thay thế bằng LLM (OpenAI/Gemini).
+        Tích hợp mô hình Gemini Flash Lite.
         """
         logger.info(f"Received request to GenerateFamilyRecap for family {request.familyId}")
         
-        # Mock templates
-        templates = [
-            f"Bản tin tối: Hôm nay nhà mình đã hoàn thành xuất sắc {request.completedChoresCount} việc nhà, thu thập được {request.totalStarsEarned} Sao lấp lánh! 🌟 Quá tuyệt vời, cả nhà ngủ ngon nhé!",
-            f"Cú Mèo báo cáo: Kỷ lục gia đình hôm nay là {request.completedChoresCount} nhiệm vụ và ẵm trọn {request.totalStarsEarned} Sao. Bố mẹ thưởng to cho bé nhé! 🦉",
-            f"Tổng kết ngày: Với {request.completedChoresCount} việc nhà được giải quyết, kho báu gia đình tăng thêm {request.totalStarsEarned} Sao! Gia đình mình đỉnh quá đi mất! 🏆"
-        ]
-        
-        recap_msg = random.choice(templates)
+        try:
+            from google import genai
+            from app.core.config import settings
+
+            if not settings.AI_API_KEY or settings.AI_API_KEY == "YOUR_GEMINI_API_KEY_HERE":
+                raise ValueError("Chưa cấu hình API Key (AI_API_KEY) trong .env")
+
+            # Khởi tạo client mới (google-genai)
+            client = genai.Client(api_key=settings.AI_API_KEY)
+            
+            prompt = f"""
+            Đóng vai là một trợ lý ảo siêu dễ thương tên là Cú Mèo của gia đình.
+            Hãy viết một đoạn tin nhắn ngắn (tối đa 3-4 câu), vui vẻ và khích lệ để gửi vào nhóm chat gia đình.
+            Hôm nay gia đình đã hoàn thành {request.completedChoresCount} việc nhà và kiếm được {request.totalStarsEarned} Sao lấp lánh!
+            """
+            
+            logger.info("Calling Gemini 3.5 Flash Lite API...")
+            response = client.models.generate_content(
+                model='gemini-3.5-flash-lite',
+                contents=prompt,
+            )
+            
+            recap_msg = response.text
+            logger.info("Gemini generated recap successfully.")
+            
+        except Exception as e:
+            logger.error(f"Error calling Gemini: {e}")
+            # Fallback về Mock
+            templates = [
+                f"Bản tin tối: Hôm nay nhà mình đã hoàn thành xuất sắc {request.completedChoresCount} việc nhà, thu thập được {request.totalStarsEarned} Sao lấp lánh! 🌟 Quá tuyệt vời, cả nhà ngủ ngon nhé!",
+                f"Cú Mèo báo cáo: Kỷ lục gia đình hôm nay là {request.completedChoresCount} nhiệm vụ và ẵm trọn {request.totalStarsEarned} Sao. Bố mẹ thưởng to cho bé nhé! 🦉"
+            ]
+            recap_msg = random.choice(templates)
         
         return ai_pb2.GenerateFamilyRecapResponse(
             recapMessage=recap_msg
         )
+
+    async def DetectPromiseIntent(self, request, context):
+        """
+        Sử dụng Gemini để nhận diện ý định "Lời hứa phần thưởng" trong câu chat.
+        """
+        logger.info(f"Received request to DetectPromiseIntent for content: {request.content}")
+        try:
+            from google import genai
+            from google.genai import types
+            from app.core.config import settings
+
+            if not settings.AI_API_KEY or settings.AI_API_KEY == "YOUR_GEMINI_API_KEY_HERE":
+                return ai_pb2.DetectPromiseIntentResponse(isPromise=False)
+
+            client = genai.Client(api_key=settings.AI_API_KEY)
+            
+            prompt = f"""
+            Bạn là một AI phân tích ngữ nghĩa câu chat tiếng Việt.
+            Xác định xem câu chat sau đây có phải là một "Lời hứa phần thưởng" (ví dụ: nếu làm xong bài tập thì được đi chơi, hứa cho 10k, v.v) hay không.
+            Nếu có, hãy trích xuất phần thưởng và số lượng Sao (Stars) mục tiêu nếu có (mặc định 0 nếu không nhắc đến Sao).
+            
+            Câu chat: "{request.content}"
+            """
+            
+            # Yêu cầu trả về dạng JSON Structure
+            response = client.models.generate_content(
+                model='gemini-2.5-flash',
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema={
+                        "type": "object",
+                        "properties": {
+                            "isPromise": {"type": "boolean"},
+                            "reward": {"type": "string", "description": "Tóm tắt ngắn gọn phần thưởng (VD: Đi Đầm Sen)"},
+                            "targetStars": {"type": "integer", "description": "Số sao mục tiêu nếu có nhắc đến"}
+                        },
+                        "required": ["isPromise", "reward", "targetStars"]
+                    }
+                )
+            )
+            
+            import json
+            data = json.loads(response.text)
+            logger.info(f"Gemini intent result: {data}")
+            
+            return ai_pb2.DetectPromiseIntentResponse(
+                isPromise=data.get('isPromise', False),
+                reward=data.get('reward', ''),
+                targetStars=data.get('targetStars', 0)
+            )
+            
+        except Exception as e:
+            logger.error(f"Error calling Gemini for intent: {e}")
+            return ai_pb2.DetectPromiseIntentResponse(isPromise=False)

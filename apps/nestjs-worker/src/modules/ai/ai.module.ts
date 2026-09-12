@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import { join } from 'path';
 import { AiService } from './ai.service';
+import { IntentProcessor } from './intent.processor';
 
 @Module({
   imports: [
@@ -17,7 +18,7 @@ import { AiService } from './ai.service';
       },
     ]),
   ],
-  providers: [AiService],
+  providers: [AiService, IntentProcessor],
   exports: [AiService],
 })
 export class AiModule {}

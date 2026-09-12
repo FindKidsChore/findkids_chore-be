@@ -68,9 +68,14 @@ export const ChatSchema = new Schema(
       type: String,
       required: false, // ID của tin nhắn PROMISE đang ghim
     },
+    activePromiseIds: {
+      type: Set,
+      schema: [String],
+      required: false, // Danh sách ID các lời hứa đang hoạt động (để tối ưu truy vấn Event-Driven)
+    },
     promiseTargetStars: {
       type: Number,
-      required: false, // Số sao mục tiêu của lời hứa
+      required: false, // (Legacy) Số sao mục tiêu của lời hứa
     },
 
     // ==========================================

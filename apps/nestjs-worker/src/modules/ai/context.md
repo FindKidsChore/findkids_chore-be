@@ -6,9 +6,10 @@
 
 ## 2. Luồng Dữ liệu (Data Flow)
 
-- **Gọi (Call):** `ChoreService` gọi `AiService.analyzeChoreImage(url, type)`.
+- **AI Chấm điểm (Computer Vision):** `ChoreService` gọi `AiService.analyzeChoreImage(url, type)`.
+- **AI Phân tích Insights (LLM):** Cron Job gọi `AiService.generateDashboardInsights(data)`.
+- **AI Nhận diện Lời hứa (Intent):** `IntentProcessor` (BullMQ `ai-intent`) nhận job từ Chat, gọi `AiService.detectPromiseIntent(content)` để dùng LLM (Gemini 2.5 Flash) bắt bài ý định tạo phần thưởng. Trả về `isPromise`, `reward`, `targetStars`. Nếu có, gọi HTTP POST về `nestjs-core` để gửi tin nhắn gợi ý.
 - **Truyền tải (Transport):** `AiService` sử dụng `ClientGrpc` (của NestJS Microservices) truyền request dưới dạng Protobuf (`ai.proto`) qua TCP Port 50051 tới `fastapi-ai`.
-- **Nhận (Receive):** Kết quả trả về gồm `isApproved`, `confidence`, và `message`.
 
 ## 3. Những lưu ý kỹ thuật (Gotchas/Security)
 

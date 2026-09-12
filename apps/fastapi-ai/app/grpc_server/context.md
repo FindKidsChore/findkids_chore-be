@@ -6,12 +6,9 @@ Module này chịu trách nhiệm chạy một gRPC Server song song với ứng
 
 ## 2. Luồng Dữ liệu (Data Flow)
 
-- Nhận request gRPC từ `nestjs-core` (thông qua hàm `AnalyzeChoreImage`). Payload bao gồm `image_url` và `chore_type`.
-- Sử dụng thư viện `ultralytics` (YOLOv8) để dự đoán (predict) trên hình ảnh được tải về. Nếu detect được đối tượng có độ tin cậy > 0.6 thì trả về Approved.
-- Trả về response gRPC bao gồm:
-  - `isApproved`: boolean (Đạt hay không đạt)
-  - `confidence`: float (Điểm số độ tin cậy của YOLO)
-  - `message`: string (Lời nhận xét để báo lại cho người dùng)
+- **AI Chấm điểm (YOLOv8):** Nhận request gRPC `AnalyzeChoreImage`. Sử dụng thư viện `ultralytics` dự đoán ảnh. Trả về `isApproved`, `confidence`, `message`.
+- **AI Recap (LLM Gemini 3.5 Flash Lite):** Nhận request gRPC `GenerateFamilyRecap`. Trả về bản tin tối 21h `recapMessage`.
+- **AI Nhận diện Lời hứa (LLM Gemini 2.5 Flash):** Nhận request gRPC `DetectPromiseIntent`. Phân tích câu chat dưới định dạng Structured Output (JSON) xem có phải lời hứa phần thưởng không. Trả về `isPromise`, `reward`, `targetStars`.
 
 ## 3. Những lưu ý kỹ thuật (Gotchas/Security)
 

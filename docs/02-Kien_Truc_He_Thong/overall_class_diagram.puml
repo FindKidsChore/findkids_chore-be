@@ -101,7 +101,8 @@ class FindKids_Chat_Table <<DynamoDB>> {
   + String SK (e.g., MSG#timestamp)
   + String senderId
   + String content
-  + String type "TEXT, IMAGE, PROMISE"
+  + String type "TEXT, IMAGE, PROMISE, SYSTEM"
+  + Json metadata "Promise condition & progress"
 }
 
 class EventsGateway <<Socket.io>> {
