@@ -12,6 +12,7 @@ import { EventsGateway } from '../events/events.gateway';
 import { OnEvent, EventEmitter2 } from '@nestjs/event-emitter';
 import { FamilyCreatedEvent, FamilyMemberAddedEvent } from './dto/chat.events';
 import { PrismaService } from '../../shared/prisma/prisma.service';
+import { SortOrder } from 'dynamoose/dist/General';
 
 @Injectable()
 export class ChatService implements OnModuleInit {
@@ -43,16 +44,34 @@ export class ChatService implements OnModuleInit {
         .eq(`USER#${userId}`)
         .exec();
 
-      return threads.map((t) => ({
-        threadId: t.sk.replace('THREAD#', ''),
-        threadName: t.threadName,
-        threadAvatar: t.threadAvatar,
-        isGroup: t.isGroup,
-        lastMessage: t.lastMessage,
-        lastMessageAt: t.lastMessageAt,
-        unreadCount: t.unreadCount || 0,
-      }));
-    } catch {
+      if (!threads || threads.length === 0) return [];
+
+      const metaKeys = threads.map((t) => ({ pk: t.sk, sk: 'META#' }));
+      const metas = await this.chatModel.batchGet(metaKeys);
+
+      const metaMap = new Map();
+      if (metas && metas.length > 0) {
+        metas.forEach((m) => {
+          metaMap.set(m.pk, m);
+        });
+      }
+
+      return threads.map((t) => {
+        const meta = metaMap.get(t.sk);
+        return {
+          threadId: t.sk.replace('THREAD#', ''),
+          threadName: t.threadName,
+          threadAvatar: t.threadAvatar,
+          isGroup: t.isGroup,
+          lastMessage: meta?.lastMessage || t.lastMessage,
+          lastMessageAt: meta?.lastMessageAt || t.lastMessageAt,
+          lastMessageSenderId:
+            meta?.lastMessageSenderId || t.lastMessageSenderId,
+          unreadCount: t.unreadCount || 0,
+        };
+      });
+    } catch (e) {
+      this.logger.error('Error fetching threads:', e);
       throw new InternalServerErrorException('Lỗi khi lấy danh sách chat');
     }
   }
@@ -68,11 +87,13 @@ export class ChatService implements OnModuleInit {
    */
   async getMessages(threadId: string, limit: number = 20, lastKey?: string) {
     try {
+      const sortType = 'descending' as SortOrder;
       let query = this.chatModel
         .query('pk')
         .eq(`THREAD#${threadId}`)
         .where('sk')
         .beginsWith('MSG#')
+        .sort(sortType)
         .limit(limit);
 
       if (lastKey) {
@@ -81,7 +102,42 @@ export class ChatService implements OnModuleInit {
 
       const messages = await query.exec();
 
+      const readReceipts = {};
+      try {
+        let userIds: string[] = [];
+        if (threadId.startsWith('FAMILY_')) {
+          const familyId = threadId.replace('FAMILY_', '');
+          const users = await this.prisma.user.findMany({
+            where: { familyId },
+            select: { id: true },
+          });
+          userIds = users.map((u) => u.id);
+        } else if (threadId.includes('_')) {
+          userIds = threadId.split('_');
+        }
+
+        if (userIds.length > 0) {
+          const edges = await Promise.all(
+            userIds.map((uId) =>
+              this.chatModel.get({
+                pk: `USER#${uId}`,
+                sk: `THREAD#${threadId}`,
+              }),
+            ),
+          );
+          edges.forEach((edge) => {
+            if (edge && edge.lastReadMessageId) {
+              readReceipts[edge.pk.replace('USER#', '')] =
+                edge.lastReadMessageId;
+            }
+          });
+        }
+      } catch (e) {
+        this.logger.error('Error fetching read receipts: ' + e.message);
+      }
+
       return {
+        readReceipts,
         messages: messages.map((m) => ({
           messageId: m.sk.split('#')[2],
           senderId: m.senderId,
@@ -116,6 +172,7 @@ export class ChatService implements OnModuleInit {
     content: string,
     type: string,
     metadata?: Record<string, any>,
+    replyToMessageId?: string,
   ) {
     try {
       const messageId = uuidv4();
@@ -131,13 +188,24 @@ export class ChatService implements OnModuleInit {
         type,
         status: 'SENT',
         ...(metadata && { metadata }),
+        ...(replyToMessageId && { replyToMessageId }),
       });
 
       // 2. Cập nhật Meta của Thread
       const metaUpdate: any = {
         $SET: {
-          lastMessage: type === 'TEXT' ? content : `[${type}]`,
+          lastMessage:
+            type === 'TEXT'
+              ? content
+              : type === 'AUDIO'
+                ? 'Tin nhắn thoại'
+                : type === 'IMAGE'
+                  ? 'Hình ảnh'
+                  : type === 'VIDEO'
+                    ? 'Video'
+                    : `[${type}]`,
           lastMessageAt: timestamp,
+          lastMessageSenderId: senderId,
         },
       };
 
@@ -155,6 +223,24 @@ export class ChatService implements OnModuleInit {
           metaUpdate,
         ),
       );
+      // Tự động tạo hoặc cập nhật liên kết USER# cho chat 1-1 nếu chưa có
+      if (!threadId.startsWith('FAMILY_') && threadId.includes('_')) {
+        const userIds = threadId.split('_');
+        await Promise.all(
+          userIds.map((uid) =>
+            this.chatModel
+              .update(
+                { pk: `USER#${uid}`, sk: `THREAD#${threadId}` },
+                { $SET: { isGroup: false, threadName: 'Trò chuyện riêng' } },
+              )
+              .catch((e) =>
+                this.logger.error(
+                  'Error creating 1-1 thread edge: ' + e.message,
+                ),
+              ),
+          ),
+        );
+      }
 
       const messageData = {
         messageId,
@@ -164,9 +250,44 @@ export class ChatService implements OnModuleInit {
         status: 'SENT',
         createdAt: timestamp,
         ...(metadata && { metadata }),
+        ...(replyToMessageId && { replyToMessageId }),
       };
 
-      // 3. Tăng unreadCount (Thực hiện ngầm qua DynamoDB Update - TODO)
+      // 3. Tăng unreadCount cho tất cả các thành viên khác trong luồng
+      try {
+        let userIds: string[] = [];
+        if (threadId.startsWith('FAMILY_')) {
+          const familyId = threadId.replace('FAMILY_', '');
+          const users = await this.prisma.user.findMany({
+            where: { familyId },
+            select: { id: true },
+          });
+          userIds = users.map((u) => u.id);
+        } else if (threadId.includes('_')) {
+          userIds = threadId.split('_');
+        }
+
+        const recipientIds = userIds.filter((id) => id !== senderId);
+        await Promise.all(
+          recipientIds.map((recipientId) =>
+            this.chatModel
+              .update(
+                { pk: `USER#${recipientId}`, sk: `THREAD#${threadId}` },
+                { $ADD: { unreadCount: 1 } },
+              )
+              .catch((e) =>
+                this.logger.error(
+                  'Error updating unreadCount for ' +
+                    recipientId +
+                    ': ' +
+                    e.message,
+                ),
+              ),
+          ),
+        );
+      } catch (e) {
+        this.logger.error('Error fetching users for unreadCount: ' + e.message);
+      }
 
       // 4. Bắn sự kiện Socket
       this.eventsGateway.broadcastNewMessage(threadId, messageData);
@@ -430,5 +551,46 @@ export class ChatService implements OnModuleInit {
     } catch (error) {
       console.error('Lỗi khi gửi thông báo duyệt việc vào Chat:', error);
     }
+  }
+  /**
+   * Tính năng Advanced UX: Ghim hoặc tháo ghim một tin nhắn thông thường
+   * @param threadId - ID của luồng chat
+   * @param messageId - ID của tin nhắn muốn ghim/tháo ghim
+   * @returns Danh sách các tin nhắn đang được ghim (pinnedMessageIds)
+   */
+  async togglePinMessage(
+    threadId: string,
+    messageId: string,
+  ): Promise<string[]> {
+    const meta = await this.chatModel.get({
+      pk: `THREAD#${threadId}`,
+      sk: 'META#',
+    });
+    if (!meta) {
+      throw new Error('Thread không tồn tại');
+    }
+
+    let pinnedSet: string[] = meta.pinnedMessageIds
+      ? Array.from(meta.pinnedMessageIds)
+      : [];
+
+    // Nếu đã có thì tháo ghim, chưa có thì thêm ghim
+    if (pinnedSet.includes(messageId)) {
+      pinnedSet = pinnedSet.filter((id) => id !== messageId);
+    } else {
+      pinnedSet.push(messageId);
+    }
+
+    await Promise.resolve(
+      this.chatModel.update(
+        { pk: `THREAD#${threadId}`, sk: 'META#' },
+        { pinnedMessageIds: pinnedSet },
+      ),
+    );
+
+    // Bắn sự kiện qua Socket để các máy khách cập nhật UI real-time
+    this.eventsGateway.broadcastMessagePinned(threadId, pinnedSet);
+
+    return pinnedSet;
   }
 }

@@ -14,10 +14,29 @@ export class PresignedUrlsDto {
 
   @ApiPropertyOptional({
     example: 'avatar',
-    enum: ['avatar', 'chore_icon', 'chore_proof'],
+    enum: [
+      'avatar',
+      'chore_icon',
+      'chore_proof',
+      'chat_audio',
+      'chat_image',
+      'chat_video',
+    ],
     description: 'Upload category type',
   })
-  category?: 'avatar' | 'chore_icon' | 'chore_proof';
+  category?:
+    | 'avatar'
+    | 'chore_icon'
+    | 'chore_proof'
+    | 'chat_audio'
+    | 'chat_image'
+    | 'chat_video';
+
+  @ApiPropertyOptional({
+    example: 'thr123',
+    description: 'Thread ID associated with the asset (For Chat Media)',
+  })
+  threadId?: string;
 
   @ApiPropertyOptional({
     example: 'usr123',

@@ -110,6 +110,7 @@ export class ChatController {
       dto.content,
       dto.type,
       dto.metadata,
+      dto.replyToMessageId,
     );
   }
 
@@ -158,6 +159,29 @@ export class ChatController {
     // if (user.role !== 'PARENT') throw new ForbiddenException();
 
     return this.chatService.achievePromise(threadId, messageId);
+  }
+
+  /**
+   * API: PUT /api/v1/chat/threads/:threadId/messages/:messageId/pin
+   * Tính năng Advanced UX: Ghim hoặc tháo ghim tin nhắn
+   */
+  @Put('threads/:threadId/messages/:messageId/pin')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Ghim hoặc tháo ghim tin nhắn',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Trả về danh sách ID các tin nhắn đang được ghim',
+    type: [String],
+  })
+  async togglePinMessage(
+    @Param('threadId') threadId: string,
+    @Param('messageId') messageId: string,
+  ) {
+    return this.chatService.togglePinMessage(threadId, messageId);
   }
 
   /**

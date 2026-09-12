@@ -69,7 +69,19 @@ export class UploadService {
     const results: PresignedUrlResponseItemDto[] = [];
 
     for (const fileItem of dto.files) {
-      if (!fileItem.fileType || !fileItem.fileType.startsWith('image/')) {
+      const isAudio = fileItem.fileType?.startsWith('audio/');
+      const isVideo = fileItem.fileType?.startsWith('video/');
+      const isImage = fileItem.fileType?.startsWith('image/');
+
+      if (dto.category === 'chat_audio' && !isAudio) {
+        throw new BadRequestException('INVALID_FILE_TYPE_MUST_BE_AUDIO');
+      } else if (dto.category === 'chat_video' && !isVideo) {
+        throw new BadRequestException('INVALID_FILE_TYPE_MUST_BE_VIDEO');
+      } else if (
+        dto.category !== 'chat_audio' &&
+        dto.category !== 'chat_video' &&
+        !isImage
+      ) {
         throw new BadRequestException('INVALID_FILE_TYPE_MUST_BE_IMAGE');
       }
 
@@ -80,15 +92,29 @@ export class UploadService {
         'image/png': 'png',
         'image/webp': 'webp',
         'image/gif': 'gif',
+        'audio/mp4': 'm4a',
+        'audio/m4a': 'm4a',
+        'audio/mpeg': 'mp3',
+        'audio/wav': 'wav',
+        'video/mp4': 'mp4',
+        'video/quicktime': 'mov',
       };
-      const ext = extMap[fileItem.fileType] || 'jpg';
+      const fallbackExt = isAudio ? 'm4a' : isVideo ? 'mp4' : 'jpg';
+      const ext = extMap[fileItem.fileType] || fallbackExt;
 
       const targetUserId = dto.targetUserId || userId;
       const choreId = dto.choreId;
       const timestamp = Date.now();
 
       let filename = '';
-      if (dto.category === 'chore_proof') {
+      if (dto.category?.startsWith('chat_')) {
+        const threadId = dto.threadId;
+        if (!threadId) {
+          throw new BadRequestException('THREAD_ID_REQUIRED_FOR_CHAT_MEDIA');
+        }
+        const mediaType = dto.category.replace('chat_', ''); // 'audio', 'image', 'video'
+        filename = `chat/threads/${threadId}/${mediaType}/${timestamp}.${ext}`;
+      } else if (dto.category === 'chore_proof') {
         const cId = choreId || 'general';
         filename = `chores/users/${targetUserId}/tasks/${cId}/proof-${timestamp}.${ext}`;
       } else if (

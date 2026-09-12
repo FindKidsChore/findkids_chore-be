@@ -156,6 +156,13 @@ export class EventsGateway
    */
   broadcastNewMessage(threadId: string, messageData: any) {
     this.server.to(`thread:${threadId}`).emit('receive_message', messageData);
+
+    if (!threadId.startsWith('FAMILY_') && threadId.includes('_')) {
+      const userIds = threadId.split('_');
+      userIds.forEach((uId) => {
+        this.server.to(`USER#${uId}`).emit('receive_message', messageData);
+      });
+    }
   }
 
   /**
@@ -183,6 +190,27 @@ export class EventsGateway
     this.server
       .to(`thread:${threadId}`)
       .emit('message_status_update', { userId, messageId, status: 'READ' });
+
+    if (!threadId.startsWith('FAMILY_') && threadId.includes('_')) {
+      const userIds = threadId.split('_');
+      userIds.forEach((uId) => {
+        this.server
+          .to(`USER#${uId}`)
+          .emit('message_status_update', { userId, messageId, status: 'READ' });
+      });
+    }
+  }
+
+  /**
+   * Phát sự kiện khi danh sách ghim tin nhắn thay đổi (Ghim / Tháo ghim).
+   *
+   * @param threadId - ID của luồng chat
+   * @param pinnedMessageIds - Mảng chứa các ID tin nhắn đang được ghim
+   */
+  broadcastMessagePinned(threadId: string, pinnedMessageIds: string[]) {
+    this.server
+      .to(`thread:${threadId}`)
+      .emit('message_pinned_update', { pinnedMessageIds });
   }
 
   // =========================================================================
@@ -202,12 +230,27 @@ export class EventsGateway
     @MessageBody() payload: { threadId: string; isTyping: boolean },
     @ConnectedSocket() client: Socket,
   ) {
+    if (!payload || typeof payload.threadId !== 'string') return;
     const user = client.data?.user;
     if (!user) return;
     client.broadcast.to(`thread:${payload.threadId}`).emit('user_typing', {
       userId: user.sub,
       isTyping: payload.isTyping,
     });
+    if (
+      !payload.threadId.startsWith('FAMILY_') &&
+      payload.threadId.includes('_')
+    ) {
+      const userIds = payload.threadId.split('_');
+      userIds.forEach((uId) => {
+        if (uId !== user.sub) {
+          client.broadcast.to(`USER#${uId}`).emit('user_typing', {
+            userId: user.sub,
+            isTyping: payload.isTyping,
+          });
+        }
+      });
+    }
   }
 
   /**

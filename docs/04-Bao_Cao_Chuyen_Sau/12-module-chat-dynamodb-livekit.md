@@ -93,3 +93,50 @@ Module Chat không hoạt động cô lập mà luôn nằm dưới sự giám s
 - **Nút Khẩn Cấp (SOS Panic Button)**: Tính năng an toàn sinh mạng. Xuyên thủng mọi lớp chặn "Giờ giới nghiêm" (Bedtime Mode) để gửi thông báo khẩn cấp (Push Notification mức độ Critical) kèm Vị trí trực tiếp (Live Location) của bé đến toàn bộ thiết bị của cha mẹ.
 
 Tổng kết lại, Module Chat & Video Call của dự án không chỉ đơn thuần là việc truyền tải dữ liệu, mà nó là sự kết tinh của các công nghệ bảo mật, tối ưu hiệu năng cơ sở dữ liệu và Trí tuệ nhân tạo nhằm mang lại một môi trường thực sự an toàn và hữu ích cho sự phát triển của trẻ.
+
+---
+
+## 6. Tổng kết Cập nhật: Tính năng Đã đọc tin nhắn (Read Receipts & Unread Count)
+
+### Phần 1: Danh sách các File đã tạo/chỉnh sửa
+
+- [MODIFY] `apps/nestjs-core/src/modules/chat/chat.service.ts`: Cập nhật hàm `sendMessage` và `getMessages` để gỡ bỏ điều kiện chặn Group Chat. Bổ sung logic fetch `familyId` qua Prisma để lấy danh sách thành viên trong gia đình nhằm cập nhật `unreadCount` và gom `readReceipts`.
+- [MODIFY] `apps/nestjs-core/src/modules/chat/context.md`: Cập nhật lại tài liệu nghiệp vụ cho tính năng đánh dấu đã đọc hỗ trợ Chat Nhóm.
+
+### Phần 2: Luồng tương tác (Flow & Architecture)
+
+Quá trình cập nhật số lượng tin nhắn chưa đọc và lấy danh sách người đã xem (Read Receipts) diễn ra theo luồng sau:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User (Sender)
+    boundary C as ChatController
+    control S as ChatService
+    database P as PostgreSQL (Prisma)
+    database D as DynamoDB (Chat Table)
+
+    U->>C: Gửi tin nhắn mới (Group Chat)
+    C->>S: sendMessage(threadId, content)
+    S->>D: Lưu tin nhắn mới vào PK: THREAD#<id>
+    S->>P: Lấy danh sách thành viên gia đình (familyId)
+    P-->>S: Trả về userIds [UserA, UserB, UserC]
+    loop Mỗi người nhận (recipientId)
+        S->>D: Update unreadCount + 1 (PK: USER#<recipientId>)
+    end
+    S-->>C: Thành công
+```
+
+### Phần 3: Kịch bản Thuyết trình trước Hội đồng (Presentation Pitch)
+
+**Vấn đề đặt ra (Problem):**
+Trong môi trường giao tiếp gia đình, việc biết được người thân đã nhận và đọc tin nhắn hay chưa là một yếu tố tâm lý vô cùng quan trọng (Read Receipts). Tuy nhiên, với cấu trúc cơ sở dữ liệu phi quan hệ (NoSQL), việc theo dõi trạng thái "đã xem" cho từng cá nhân trong một nhóm chat (Group Chat) là một bài toán khó, dễ dẫn đến hiện tượng thắt cổ chai (bottleneck) nếu phải quét (scan) toàn bộ bảng.
+
+**Cách giải quyết (Solution):**
+Chúng em đã thiết kế luồng xử lý "Đã xem tin nhắn" đồng bộ cho cả Chat 1-1 và Chat Nhóm Gia đình. Khi một thành viên vào đọc tin nhắn, hệ thống chỉ cập nhật duy nhất một bản ghi cá nhân của họ trên DynamoDB. Khi load tin nhắn, hệ thống sẽ gom (batch) các bản ghi này để trả về trạng thái "Ai đã xem đến đâu", cho phép Frontend hiển thị chính xác các avatar nhỏ xíu báo hiệu trạng thái "Seen" giống như Messenger hay Zalo.
+
+**Điểm nhấn Công nghệ (Technical Highlights):**
+Thiết kế của chúng em tận dụng triệt để kiến trúc **Single-Table Design** trên **DynamoDB**. Mọi dữ liệu từ tin nhắn đến trạng thái chưa đọc (`unreadCount`), hay ID tin nhắn đã đọc cuối cùng (`lastReadMessageId`) đều được lưu trữ theo cấu trúc `PK = USER#<id>` và `SK = THREAD#<id>`. Nhờ đó, tốc độ đọc/ghi trạng thái Seen là **O(1)**. Để giải quyết việc tìm thành viên của nhóm chat mà không cần dùng đến Global Secondary Index (GSI) đắt đỏ, chúng em kết hợp truy vấn nhanh từ PostgreSQL thông qua Prisma (Bởi vì dữ liệu cấu trúc gia đình mang tính chất quan hệ (Relational)). Đây là một minh chứng cho thấy sự kết hợp linh hoạt của kiến trúc **Polyglot Persistence**.
+
+**Kết quả & Tương lai (Outcome & Future work):**
+Tính năng không chỉ giải quyết triệt để vấn đề thông báo (chấm đỏ) bị sai lệch mà còn giúp trải nghiệm người dùng liền mạch hơn. Trong tương lai, chúng em có thể mở rộng cơ chế này qua WebSockets (Socket.io) để phát (broadcast) sự kiện "Đang gõ..." hoặc "Vừa xem xong" ngay trong thời gian thực (Real-time).

@@ -40,7 +40,7 @@ export const ChatSchema = new Schema(
     },
     type: {
       type: String,
-      enum: ['TEXT', 'IMAGE', 'PROMISE', 'SYSTEM'],
+      enum: ['TEXT', 'IMAGE', 'AUDIO', 'VIDEO', 'PROMISE', 'SYSTEM'],
       required: false, // Phân loại tin nhắn (TEXT: chữ, IMAGE: ảnh minh chứng, PROMISE: thưởng, SYSTEM: hệ thống báo cáo)
     },
     status: {
@@ -52,6 +52,10 @@ export const ChatSchema = new Schema(
       type: Object,
       required: false, // Dữ liệu mở rộng (VD: targetStars, promise status)
     },
+    replyToMessageId: {
+      type: String,
+      required: false, // ID của tin nhắn được phản hồi (Reply)
+    },
 
     // ==========================================
     // Attributes cho Thread Meta (META#) - Dữ liệu chung của đoạn chat
@@ -59,6 +63,10 @@ export const ChatSchema = new Schema(
     lastMessage: {
       type: String,
       required: false, // Nội dung tin nhắn cuối cùng (dùng để hiển thị ngoài danh sách chat)
+    },
+    lastMessageSenderId: {
+      type: String,
+      required: false, // ID của người gửi tin nhắn cuối cùng
     },
     lastMessageAt: {
       type: String,
@@ -76,6 +84,11 @@ export const ChatSchema = new Schema(
     promiseTargetStars: {
       type: Number,
       required: false, // (Legacy) Số sao mục tiêu của lời hứa
+    },
+    pinnedMessageIds: {
+      type: Set,
+      schema: [String],
+      required: false, // Danh sách ID các tin nhắn được ghim thông thường
     },
 
     // ==========================================
