@@ -31,3 +31,5 @@
 - **ĐÃ XONG**: Tích hợp các Event cho Chat (typing, receive_message, message_status_update).
 - **ĐÃ XONG**: Chuyển đổi sang `RedisIoAdapter` để scale đa máy chủ.
 - **ĐÃ XONG**: Thiết lập hệ thống `RedisService.setPresence` theo dõi online/offline.
+- **ĐÃ XONG (Mới nhất) - Call Signaling**: Bổ sung lifecycle `call_initiate`, `call_accept`, `call_reject`, `call_cancel`, `call_end` và các event phản hồi tương ứng. Gateway lấy caller identity từ JWT socket, xác minh target cùng gia đình và chỉ phát vào room cá nhân `USER#<userId>`.
+- **ĐÃ XONG (Mới nhất) - Redis Call State**: Lưu `call:session:<callId>` và `call:active:user:<userId>` có TTL để chống gọi trùng, xử lý busy, người nhận đầu tiên trong group call và cleanup sau khi kết thúc.

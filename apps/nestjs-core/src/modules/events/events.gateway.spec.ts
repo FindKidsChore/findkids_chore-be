@@ -1,48 +1,128 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import type { Socket } from 'socket.io';
+
 import { EventsGateway } from './events.gateway';
-import { Server } from 'socket.io';
-import { JwtService } from '@nestjs/jwt';
 
-describe('EventsGateway', () => {
-  let gateway: EventsGateway;
-
-  const mockServer = {
-    to: jest.fn().mockReturnThis(),
-    emit: jest.fn(),
+describe('EventsGateway call signaling', () => {
+  const redisValues = new Map<string, string>();
+  const roomEmit = jest.fn();
+  const to = jest.fn(() => ({ emit: roomEmit }));
+  const prisma = {
+    user: {
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+    },
   };
-
-  const mockJwtService = {
-    verify: jest.fn(),
+  const redis = {
+    get: jest.fn((key: string) =>
+      Promise.resolve(redisValues.get(key) ?? null),
+    ),
+    setEx: jest.fn((key: string, _seconds: number, value: string) => {
+      redisValues.set(key, value);
+      return Promise.resolve('OK');
+    }),
+    del: jest.fn((keys: string | string[]) => {
+      const targets = Array.isArray(keys) ? keys : [keys];
+      targets.forEach((key) => redisValues.delete(key));
+      return Promise.resolve(targets.length);
+    }),
   };
+  const gateway = new EventsGateway(
+    {} as never,
+    prisma as never,
+    {} as never,
+    redis as never,
+  );
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        EventsGateway,
-        { provide: JwtService, useValue: mockJwtService },
-      ],
-    }).compile();
+  const createSocket = (userId: string) =>
+    ({
+      data: { user: { sub: userId, familyId: 'family-1' } },
+      emit: jest.fn(),
+    }) as unknown as Socket;
 
-    gateway = module.get<EventsGateway>(EventsGateway);
-    gateway.server = mockServer as unknown as Server;
-  });
-
-  afterEach(() => {
+  beforeEach(() => {
     jest.clearAllMocks();
+    redisValues.clear();
+    gateway.server = { to } as never;
+    prisma.user.findMany.mockResolvedValue([{ id: 'kid-1' }]);
+    prisma.user.findUnique.mockResolvedValue({
+      name: 'Bố An',
+      avatarUrl: null,
+    });
   });
 
-  describe('emitToFamily', () => {
-    // Kịch bản 1: Gửi tín hiệu WebSocket tới tất cả các thành viên trong cùng một gia đình.
-    // Kỳ vọng: Hàm server.to(familyId) được gọi để gom nhóm, và emit() gửi đúng payload.
-    it('should emit event to specific family room', () => {
-      const familyId = 'family-1';
-      const eventName = 'new_chore';
-      const payload = { id: 1, title: 'Clean room' };
+  it('emits a trusted incoming call and stores its Redis lifecycle', async () => {
+    const callerSocket = createSocket('parent-1');
+    const payload = {
+      callId: 'call-12345678',
+      threadId: 'FAMILY_family-1',
+      roomName: 'FAMILY_family-1',
+      callType: 'VIDEO' as const,
+    };
 
-      gateway.emitToFamily(familyId, eventName, payload);
+    await gateway.handleCallInitiate(payload, callerSocket);
 
-      expect(mockServer.to).toHaveBeenCalledWith(familyId);
-      expect(mockServer.emit).toHaveBeenCalledWith(eventName, payload);
+    expect(prisma.user.findMany).toHaveBeenCalledWith({
+      where: { familyId: 'family-1', id: { not: 'parent-1' } },
+      select: { id: true },
     });
+    expect(to).toHaveBeenCalledWith('USER#kid-1');
+    expect(roomEmit).toHaveBeenCalledWith(
+      'call_incoming',
+      expect.objectContaining({
+        callerId: 'parent-1',
+        callerName: 'Bố An',
+        status: 'RINGING',
+      }),
+    );
+    expect(redisValues.has('call:session:call-12345678')).toBe(true);
+    expect(redisValues.get('call:active:user:kid-1')).toBe('call-12345678');
+  });
+
+  it('rejects a cross-family thread before emitting to recipients', async () => {
+    const callerSocket = createSocket('parent-1');
+
+    await gateway.handleCallInitiate(
+      {
+        callId: 'call-12345678',
+        threadId: 'FAMILY_another-family',
+        roomName: 'FAMILY_another-family',
+        callType: 'AUDIO',
+      },
+      callerSocket,
+    );
+
+    expect(callerSocket.emit).toHaveBeenCalledWith(
+      'call_error',
+      expect.objectContaining({ callId: 'call-12345678' }),
+    );
+    expect(roomEmit).not.toHaveBeenCalled();
+  });
+
+  it('connects the first valid recipient and releases unanswered users', async () => {
+    prisma.user.findMany.mockResolvedValue([{ id: 'kid-1' }, { id: 'kid-2' }]);
+    const callerSocket = createSocket('parent-1');
+    const receiverSocket = createSocket('kid-1');
+    const payload = {
+      callId: 'call-12345678',
+      threadId: 'FAMILY_family-1',
+      roomName: 'FAMILY_family-1',
+      callType: 'VIDEO' as const,
+    };
+    await gateway.handleCallInitiate(payload, callerSocket);
+    roomEmit.mockClear();
+
+    await gateway.handleCallAccept({ callId: payload.callId }, receiverSocket);
+
+    const storedCall = JSON.parse(
+      redisValues.get(`call:session:${payload.callId}`) || '{}',
+    ) as { status?: string; targetUserIds?: string[] };
+    expect(storedCall.status).toBe('CONNECTED');
+    expect(storedCall.targetUserIds).toEqual(['kid-1']);
+    expect(redisValues.has('call:active:user:kid-2')).toBe(false);
+    expect(roomEmit).toHaveBeenCalledWith(
+      'call_accepted',
+      expect.objectContaining({ acceptedBy: 'kid-1' }),
+    );
   });
 });

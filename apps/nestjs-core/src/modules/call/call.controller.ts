@@ -89,19 +89,16 @@ export class CallController {
     }
 
     // 2. Bảo mật bổ sung (Zero Trust): Chặn gọi chéo gia đình
-    if (threadId.startsWith('FAMILY#')) {
-      const familyId = threadId.replace('FAMILY#', '');
+    if (threadId.startsWith('FAMILY_')) {
+      const familyId = threadId.replace('FAMILY_', '');
       if (user.familyId !== familyId) {
         throw new ForbiddenException(
           'Chỉ có thể tham gia phòng gọi của gia đình mình',
         );
       }
-    } else if (threadId.includes('USER#')) {
-      // Đối với chat 1-1, kiểm tra người nhận có cùng gia đình không
-      // Giả định định dạng threadId là sự kết hợp của 2 userId: USER#A_USER#B
-      const usersInThread = threadId
-        .split('_')
-        .map((id) => id.replace('USER#', ''));
+    } else if (threadId.includes('_')) {
+      // Chat 1-1 sử dụng định dạng <userId>_<userId> như ChatService.
+      const usersInThread = threadId.split('_');
       const targetUserId = usersInThread.find((id) => id !== participantId);
 
       if (targetUserId) {

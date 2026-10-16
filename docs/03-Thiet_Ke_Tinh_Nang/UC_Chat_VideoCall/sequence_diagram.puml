@@ -1,104 +1,45 @@
-@startuml
+@startuml UC_Chat_VideoCall_Sequence
+title Sơ đồ Tuần tự - Signaling Socket.IO và LiveKit SFU
+header Tham chiếu Usecase: Gọi thoại/video gia đình (UC_Chat_VideoCall)
 skinparam style strictuml
-actor "Mobile Client" as Client
-participant "EventsGateway\n(NestJS Socket.io)" as Gateway
-participant "ChatService\n(NestJS)" as Service
-participant "FastAPI AI\n(gRPC)" as AI
-participant "FindKids_Chat\n(DynamoDB)" as DB
-participant "PrismaService\n(PostgreSQL)" as Prisma
-participant "CallController" as CallController
-participant "CallService" as CallService
-participant "LiveKit Server" as LiveKit
 
-title Luồng Nhắn tin & AI Moderation (Sequence Diagram)
+actor Caller
+actor Callee
+boundary "Mobile Caller" as CallerApp
+boundary "Mobile Callee" as CalleeApp
+control "CallController" as Controller
+control "EventsGateway" as Gateway
+database "DynamoDB Chat" as Dynamo
+database "PostgreSQL" as Postgres
+database "Redis" as Redis
+control "LiveKit SFU" as LiveKit
 
-== 1. Kết nối & Tham gia Phòng ==
-Client -> Gateway: connect(token)
-activate Gateway
-Gateway -> Gateway: Validate JWT Token
-Gateway -> DB: Get User's Threads
-Gateway -> Gateway: joinRoom(threadId)
-Gateway --> Client: connected & joined
-deactivate Gateway
+Caller -> CallerApp: Bấm gọi
+CallerApp -> Controller: GET /chat/call/token?roomName=threadId
+Controller -> Dynamo: verifyUserInThread(userId, threadId)
+Controller -> Postgres: kiểm tra cùng familyId
+Controller --> CallerApp: token + wsUrl
+CallerApp -> Gateway: call_initiate(callId, threadId, callType)
+Gateway -> Postgres: resolve recipients trong gia đình
+Gateway -> Redis: SET call session + busy keys (TTL)
+Gateway --> CalleeApp: call_incoming(trusted caller data)
 
-== 2. Nhắn tin & Kiểm duyệt AI ==
-Client -> Gateway: emit("send_message", payload)
-activate Gateway
-Gateway -> Service: createMessage(payload)
-activate Service
+Callee -> CalleeApp: Chấp nhận
+CalleeApp -> Controller: GET LiveKit token
+Controller --> CalleeApp: token + wsUrl
+CalleeApp -> Gateway: call_accept(callId)
+Gateway -> Redis: status = CONNECTED
+Gateway --> CallerApp: call_accepted
+Gateway --> CalleeApp: call_accepted
+CallerApp -> LiveKit: connect + publish audio/video
+CalleeApp -> LiveKit: connect + publish audio/video
+LiveKit --> CallerApp: remote tracks
+LiveKit --> CalleeApp: remote tracks
 
-' Check Bedtime Mode
-Service -> Service: checkBedtimeMode(userId)
-alt Is Bedtime Mode (Giờ giới nghiêm)
-    Service --> Gateway: return Exception("Đến giờ đi ngủ!")
-    Gateway --> Client: emit("error", "Đã đến giờ đi ngủ, mai nói chuyện tiếp nhé!")
-else Normal Hours
-    ' AI Moderation
-    Service -> AI: gRPC: moderateText(payload.content)
-    activate AI
-    AI --> Service: return (isSafe: true/false, blurredContent)
-    deactivate AI
-    
-    alt isSafe == false
-        Service -> Service: content = "*** (Nội dung không phù hợp)"
-    end
-    
-    ' Save to DynamoDB
-    Service -> DB: putItem(PK: THREAD#id, SK: MSG#timestamp)
-    Service -> DB: updateItem(PK: THREAD#id, SK: META#, lastMessage)
-    
-    Service --> Gateway: return savedMessage
-    deactivate Service
-    
-    Gateway -> Gateway: broadcastToRoom("new_message", savedMessage)
-    Gateway --> Client: emit("new_message", savedMessage)
-end
-deactivate Gateway
-
-== 3. AI Task Extraction (Nhận diện Công việc) ==
-Gateway -> AI: gRPC: extractTaskIntent(content)
-activate AI
-AI --> Gateway: return Intent(taskName="Dọn phòng", suggestedStars=5)
-deactivate AI
-
-alt Has Task Intent
-    Gateway --> Client: emit("suggest_task", Intent)
-    note right of Client: Hiển thị bong bóng:\n"Tạo Nhiệm vụ: Dọn phòng?"
-end
-
-== 4. Xin cấp Token LiveKit (WebRTC) - Zero Trust ==
-Client -> CallController: GET /chat/call/token?roomName=...
-activate CallController
-
-CallController -> Service: verifyUserInThread(userId, threadId)
-activate Service
-Service -> DB: get(pk, sk)
-DB --> Service: record exists
-Service --> CallController: return true
-deactivate Service
-
-CallController -> Prisma: findUnique(targetUserId)
-activate Prisma
-Prisma --> CallController: targetUser { familyId }
-deactivate Prisma
-
-CallController -> CallController: Validate targetUser.familyId == user.familyId
-
-CallController -> CallService: generateToken(roomName, userName, userId)
-activate CallService
-CallService -> LiveKit: new AccessToken(apiKey, apiSecret)
-activate LiveKit
-LiveKit -> LiveKit: addGrant(roomJoin, canPublish, canSubscribe)
-LiveKit --> CallService: return Token object
-deactivate LiveKit
-CallService -> CallService: toJwt()
-CallService --> CallController: return token (JWT)
-deactivate CallService
-CallController --> Client: { token, wsUrl }
-
-Client -> LiveKit: connect(token)
-activate LiveKit
-LiveKit --> Client: WebRTC Stream Connected
-deactivate LiveKit
-
+Caller -> CallerApp: Cúp máy
+CallerApp -> Gateway: call_end(callId)
+Gateway -> Redis: DEL call session + busy keys
+Gateway --> CalleeApp: call_ended
+CallerApp -> LiveKit: disconnect
+CalleeApp -> LiveKit: disconnect
 @enduml
