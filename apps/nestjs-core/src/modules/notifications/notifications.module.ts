@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
 import { NotificationService } from './notification.service';
+import { NotificationsController } from './notifications.controller';
 
 @Module({
   imports: [
@@ -10,6 +11,7 @@ import { NotificationService } from './notification.service';
     }),
   ],
   providers: [NotificationService],
+  controllers: [NotificationsController],
   exports: [NotificationService], // Export để các module khác xài
 })
 export class NotificationsModule {}

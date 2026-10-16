@@ -12,6 +12,10 @@ describe('EventsGateway call signaling', () => {
       findUnique: jest.fn(),
       findFirst: jest.fn(),
     },
+    callLog: {
+      create: jest.fn().mockResolvedValue({}),
+      update: jest.fn().mockResolvedValue({}),
+    },
   };
   const redis = {
     get: jest.fn((key: string) =>
@@ -37,6 +41,7 @@ describe('EventsGateway call signaling', () => {
     prisma as never,
     {} as never,
     redis as never,
+    { queuePush: jest.fn().mockResolvedValue(undefined) } as never,
   );
 
   const createSocket = (userId: string) =>
@@ -184,6 +189,31 @@ describe('EventsGateway call signaling', () => {
     expect(roomEmit).toHaveBeenCalledWith(
       'call_rejected',
       expect.objectContaining({ callId: payload.callId, isFinal: true }),
+    );
+  });
+
+  it('refreshes a connected call with an authenticated heartbeat', async () => {
+    const callerSocket = createSocket('parent-1');
+    const receiverSocket = createSocket('kid-1');
+    const payload = {
+      callId: 'call-heartbeat-12345678',
+      threadId: 'FAMILY_family-1',
+      roomName: 'FAMILY_family-1',
+      callType: 'AUDIO' as const,
+    };
+    await gateway.handleCallInitiate(payload, callerSocket);
+    await gateway.handleCallAccept({ callId: payload.callId }, receiverSocket);
+
+    await gateway.handleCallHeartbeat({ callId: payload.callId }, callerSocket);
+
+    expect(callerSocket.emit).toHaveBeenCalledWith(
+      'call_heartbeat_ack',
+      expect.objectContaining({ callId: payload.callId }),
+    );
+    expect(redis.setEx).toHaveBeenCalledWith(
+      'call:active:user:parent-1',
+      90,
+      payload.callId,
     );
   });
 });

@@ -35,3 +35,10 @@
 - **ĐÃ XONG (Mới nhất) - Redis Call State**: Lưu `call:session:<callId>` và `call:active:user:<userId>` có TTL để chống gọi trùng, xử lý busy, người nhận đầu tiên trong group call và cleanup sau khi kết thúc.
 - **ĐÃ XONG - Atomic Call Locks**: `RedisService.setIfAbsent` dùng lệnh `SET EX NX` để khóa caller/recipient và quyền accept trên toàn cụm server. Các lượt từ chối group call được lưu thành key độc lập theo user, tránh lost update khi nhiều thành viên phản hồi đồng thời.
 - **Rào chắn trạng thái**: Chỉ cho phép accept/reject/cancel khi session còn `RINGING`; packet đến trễ không thể làm hỏng phiên `CONNECTED`.
+
+## Call production readiness (2026-10-17)
+
+- Phiên gọi được lưu tại `call:session:<callId>`. Khi `CONNECTED`, client gửi `call_heartbeat`; mỗi heartbeat gia hạn phiên và busy lock 90 giây, nhờ đó tiến trình crash sẽ tự được Redis dọn dẹp.
+- Gateway xếp hàng push `INCOMING_CALL`, `CALL_ANSWERED_ELSEWHERE`, `CALL_CANCELLED` và `CALL_ENDED`. Token thiết bị được đăng ký qua `POST /notifications/device-token` và giới hạn 10 token gần nhất mỗi user.
+- `CallLog` lưu trạng thái và thời lượng cuộc gọi trong PostgreSQL. Việc ghi lịch sử là best-effort để lỗi database không chặn signaling; API `GET /chat/call/history` chỉ trả bản ghi thuộc family và có user hiện tại tham gia.
+- `GET /chat/call/session/:callId` phục vụ khôi phục notification/deep link và luôn kiểm tra quyền participant. LiveKit webhook vẫn là hạng mục tiếp theo để đối soát với trạng thái phòng ở tầng hạ tầng.

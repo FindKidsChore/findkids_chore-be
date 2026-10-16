@@ -34,6 +34,43 @@ model Family {
   transactions   Transaction[]
   shopItems      ShopItem[]
   insights       Insight[]
+  callLogs       CallLog[]
+}
+
+enum CallMediaType {
+  AUDIO
+  VIDEO
+}
+
+enum CallLogStatus {
+  RINGING
+  CONNECTED
+  REJECTED
+  MISSED
+  CANCELLED
+  ENDED
+  FAILED
+}
+
+model CallLog {
+  id            String        @id @default(uuid())
+  callId        String        @unique
+  familyId      String
+  family        Family        @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  threadId      String
+  callerId      String
+  targetUserIds String[]
+  acceptedBy    String?
+  callType      CallMediaType
+  status        CallLogStatus @default(RINGING)
+  startedAt     DateTime      @default(now())
+  connectedAt   DateTime?
+  endedAt       DateTime?
+  durationSeconds Int?
+  endReason     String?
+
+  @@index([familyId, startedAt])
+  @@index([callerId, startedAt])
 }
 
 model User {

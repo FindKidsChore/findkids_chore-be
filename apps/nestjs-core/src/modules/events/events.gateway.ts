@@ -14,6 +14,7 @@ import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
 import { RedisService } from '../../shared/redis/redis.service';
+import { NotificationService } from '../notifications/notification.service';
 
 type CallType = 'AUDIO' | 'VIDEO';
 type CallStatus = 'RINGING' | 'CONNECTED';
@@ -34,10 +35,12 @@ interface ActiveCallRecord extends CallSignalPayload {
   rejectedUserIds: string[];
   status: CallStatus;
   createdAt: string;
+  lastHeartbeatAt?: string;
+  connectedAt?: string;
 }
 
 const CALL_TTL_SECONDS = 120;
-const CONNECTED_CALL_TTL_SECONDS = 14_400;
+const CONNECTED_CALL_TTL_SECONDS = 90;
 
 /**
  * Gateway quản lý kết nối WebSocket cho toàn bộ hệ thống FINDKIDS CHORE.
@@ -62,6 +65,7 @@ export class EventsGateway
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
     private readonly redisService: RedisService,
+    private readonly notificationService: NotificationService,
   ) {}
 
   /**
@@ -238,9 +242,43 @@ export class EventsGateway
     };
 
     await this.saveCallRecord(record, CALL_TTL_SECONDS);
+    await this.persistCallLog('create', record.callId, () =>
+      this.prisma.callLog.create({
+        data: {
+          callId: record.callId,
+          familyId: record.familyId,
+          threadId: record.threadId,
+          callerId: record.callerId,
+          targetUserIds: record.targetUserIds,
+          callType: record.callType,
+        },
+      }),
+    );
     availableTargetIds.forEach((userId) => {
       this.server.to(`USER#${userId}`).emit('call_incoming', record);
     });
+    await Promise.allSettled(
+      availableTargetIds.map((userId) =>
+        this.notificationService.queuePush({
+          userId,
+          title: `${record.callerName} đang gọi`,
+          body:
+            record.callType === 'VIDEO'
+              ? 'Cuộc gọi video gia đình đang chờ bạn.'
+              : 'Cuộc gọi thoại gia đình đang chờ bạn.',
+          data: {
+            type: 'INCOMING_CALL',
+            callId: record.callId,
+            threadId: record.threadId,
+            roomName: record.roomName,
+            callType: record.callType,
+            callerId: record.callerId,
+            callerName: record.callerName,
+            callerAvatarUrl: record.callerAvatarUrl || '',
+          },
+        }),
+      ),
+    );
     client.emit('call_ringing', record);
   }
 
@@ -277,6 +315,9 @@ export class EventsGateway
       (targetId) => targetId !== user.sub,
     );
     call.status = 'CONNECTED';
+    call.lastHeartbeatAt = new Date().toISOString();
+    call.connectedAt = call.lastHeartbeatAt;
+    const connectedAt = new Date(call.connectedAt);
     call.targetUserIds = [user.sub];
     await this.saveCallRecord(call, CONNECTED_CALL_TTL_SECONDS);
     await Promise.all([
@@ -294,6 +335,16 @@ export class EventsGateway
         this.redisService.del(`call:active:user:${targetId}`),
       ),
     ]);
+    await this.persistCallLog('connect', call.callId, () =>
+      this.prisma.callLog.update({
+        where: { callId: call.callId },
+        data: {
+          status: 'CONNECTED',
+          acceptedBy: user.sub,
+          connectedAt,
+        },
+      }),
+    );
 
     this.emitToCallParticipants(call, 'call_accepted', {
       ...call,
@@ -304,6 +355,47 @@ export class EventsGateway
         callId: call.callId,
         reason: 'ANSWERED_ELSEWHERE',
       });
+    });
+    await this.queueCallStatePush(
+      unansweredTargetIds,
+      call,
+      'CALL_ANSWERED_ELSEWHERE',
+      'Cuộc gọi đã được nhận',
+      'Một thiết bị hoặc thành viên khác đã nhận cuộc gọi.',
+    );
+  }
+
+  /** Gia hạn session khi participant vẫn còn ở trong phòng LiveKit. */
+  @SubscribeMessage('call_heartbeat')
+  async handleCallHeartbeat(
+    @MessageBody() payload: { callId: string },
+    @ConnectedSocket() client: Socket,
+  ) {
+    const user = this.getAuthenticatedCallUser(client);
+    const call = user ? await this.getCallRecord(payload?.callId) : null;
+    const participantIds = call ? [call.callerId, ...call.targetUserIds] : [];
+    if (
+      !user ||
+      !call ||
+      call.status !== 'CONNECTED' ||
+      !participantIds.includes(user.sub)
+    )
+      return;
+
+    call.lastHeartbeatAt = new Date().toISOString();
+    await this.saveCallRecord(call, CONNECTED_CALL_TTL_SECONDS);
+    await Promise.all(
+      participantIds.map((userId) =>
+        this.redisService.setEx(
+          `call:active:user:${userId}`,
+          CONNECTED_CALL_TTL_SECONDS,
+          call.callId,
+        ),
+      ),
+    );
+    client.emit('call_heartbeat_ack', {
+      callId: call.callId,
+      expiresInSeconds: CONNECTED_CALL_TTL_SECONDS,
     });
   }
 
@@ -349,14 +441,25 @@ export class EventsGateway
       rejectedBy: user.sub,
       isFinal: everyoneRejected,
     });
-    if (everyoneRejected) await this.clearCallRecord(call);
-    else await this.saveCallRecord(call, CALL_TTL_SECONDS);
+    if (everyoneRejected) {
+      await this.persistCallLog('reject', call.callId, () =>
+        this.prisma.callLog.update({
+          where: { callId: call.callId },
+          data: {
+            status: 'REJECTED',
+            endedAt: new Date(),
+            endReason: 'ALL_RECIPIENTS_REJECTED',
+          },
+        }),
+      );
+      await this.clearCallRecord(call);
+    } else await this.saveCallRecord(call, CALL_TTL_SECONDS);
   }
 
   /** Caller hủy khi cuộc gọi vẫn đang đổ chuông. */
   @SubscribeMessage('call_cancel')
   async handleCallCancel(
-    @MessageBody() payload: { callId: string },
+    @MessageBody() payload: { callId: string; reason?: 'MISSED' },
     @ConnectedSocket() client: Socket,
   ) {
     const user = this.getAuthenticatedCallUser(client);
@@ -372,6 +475,23 @@ export class EventsGateway
     this.emitToCallParticipants(call, 'call_cancelled', {
       callId: call.callId,
     });
+    await this.queueCallStatePush(
+      call.targetUserIds,
+      call,
+      'CALL_CANCELLED',
+      'Cuộc gọi đã kết thúc',
+      'Người gọi đã hủy cuộc gọi.',
+    );
+    await this.persistCallLog('cancel', call.callId, () =>
+      this.prisma.callLog.update({
+        where: { callId: call.callId },
+        data: {
+          status: payload.reason === 'MISSED' ? 'MISSED' : 'CANCELLED',
+          endedAt: new Date(),
+          endReason: payload.reason || 'CALLER_CANCELLED',
+        },
+      }),
+    );
     await this.clearCallRecord(call);
   }
 
@@ -390,6 +510,31 @@ export class EventsGateway
       callId: call.callId,
       endedBy: user.sub,
     });
+    await this.queueCallStatePush(
+      participantIds.filter((participantId) => participantId !== user.sub),
+      call,
+      'CALL_ENDED',
+      'Cuộc gọi đã kết thúc',
+      'Cuộc gọi gia đình vừa kết thúc.',
+    );
+    const endedAt = new Date();
+    const connectedAt = call.connectedAt ? new Date(call.connectedAt) : null;
+    await this.persistCallLog('end', call.callId, () =>
+      this.prisma.callLog.update({
+        where: { callId: call.callId },
+        data: {
+          status: 'ENDED',
+          endedAt,
+          durationSeconds: connectedAt
+            ? Math.max(
+                0,
+                Math.floor((endedAt.getTime() - connectedAt.getTime()) / 1000),
+              )
+            : 0,
+          endReason: `ENDED_BY:${user.sub}`,
+        },
+      }),
+    );
     await this.clearCallRecord(call);
   }
 
@@ -483,6 +628,40 @@ export class EventsGateway
         (userId) => `call:rejected:${call.callId}:${userId}`,
       ),
     ]);
+  }
+
+  private async queueCallStatePush(
+    userIds: string[],
+    call: ActiveCallRecord,
+    type: string,
+    title: string,
+    body: string,
+  ): Promise<void> {
+    await Promise.allSettled(
+      userIds.map((userId) =>
+        this.notificationService.queuePush({
+          userId,
+          title,
+          body,
+          data: { type, callId: call.callId },
+        }),
+      ),
+    );
+  }
+
+  private async persistCallLog(
+    operation: string,
+    callId: string,
+    write: () => Promise<unknown>,
+  ): Promise<void> {
+    try {
+      await write();
+    } catch (error) {
+      this.logger.error(
+        `Call history ${operation} failed for ${callId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
   }
 
   // =========================================================================

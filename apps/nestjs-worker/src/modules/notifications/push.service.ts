@@ -97,6 +97,21 @@ export class PushService implements OnModuleInit {
           body: payload.body,
         },
         data: payload.data || {},
+        android: {
+          priority: 'high',
+          notification: {
+            channelId:
+              payload.data?.type === 'INCOMING_CALL'
+                ? 'incoming-calls'
+                : 'default',
+            priority: 'max',
+            tag: payload.data?.callId,
+          },
+        },
+        apns: {
+          headers: { 'apns-priority': '10' },
+          payload: { aps: { sound: 'default', contentAvailable: true } },
+        },
       };
 
       if (!this.isFirebaseInitialized) {

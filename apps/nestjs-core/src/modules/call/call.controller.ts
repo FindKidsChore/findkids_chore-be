@@ -6,6 +6,8 @@ import {
   Req,
   BadRequestException,
   ForbiddenException,
+  NotFoundException,
+  Param,
 } from '@nestjs/common';
 import { CallService } from './call.service';
 import { ChatService } from '../chat/chat.service';
@@ -19,6 +21,7 @@ import {
 } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../shared/prisma/prisma.service';
+import { RedisService } from '../../shared/redis/redis.service';
 
 /**
  * CallController
@@ -35,7 +38,54 @@ export class CallController {
     private readonly chatService: ChatService,
     private readonly configService: ConfigService,
     private readonly prisma: PrismaService,
+    private readonly redis: RedisService,
   ) {}
+
+  @Get('session/:callId')
+  @ApiOperation({ summary: 'Khôi phục trạng thái một phiên cuộc gọi' })
+  async getSession(@Req() req: any, @Param('callId') callId: string) {
+    const raw = await this.redis.get(`call:session:${callId}`);
+    if (!raw) throw new NotFoundException('Cuộc gọi đã kết thúc hoặc hết hạn');
+
+    const call = JSON.parse(raw) as {
+      callId: string;
+      threadId: string;
+      roomName: string;
+      callerId: string;
+      callerName: string;
+      callerAvatarUrl?: string;
+      targetUserIds: string[];
+      callType: 'AUDIO' | 'VIDEO';
+      status: 'RINGING' | 'CONNECTED';
+      createdAt: string;
+    };
+    const participantId = req.user.sub || req.user.id;
+    if (
+      call.callerId !== participantId &&
+      !call.targetUserIds.includes(participantId)
+    ) {
+      throw new ForbiddenException('Bạn không thuộc phiên cuộc gọi này');
+    }
+    return call;
+  }
+
+  @Get('history')
+  @ApiOperation({ summary: 'Lấy lịch sử cuộc gọi của người dùng hiện tại' })
+  async getHistory(@Req() req: any, @Query('limit') limit?: string) {
+    const participantId = req.user.sub || req.user.id;
+    const take = Math.min(Math.max(Number(limit) || 30, 1), 100);
+    return this.prisma.callLog.findMany({
+      where: {
+        familyId: req.user.familyId,
+        OR: [
+          { callerId: participantId },
+          { targetUserIds: { has: participantId } },
+        ],
+      },
+      orderBy: { startedAt: 'desc' },
+      take,
+    });
+  }
 
   /**
    * API Endpoint: GET /chat/call/token
