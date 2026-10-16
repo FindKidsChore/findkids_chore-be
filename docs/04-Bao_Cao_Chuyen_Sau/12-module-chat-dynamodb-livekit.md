@@ -147,9 +147,10 @@ Tính năng không chỉ giải quyết triệt để vấn đề thông báo (c
 
 ### Phần 1: File đã tạo/chỉnh sửa
 
-- [MODIFY] `events.gateway.ts`: signaling an toàn, Redis TTL/busy state và cleanup.
+- [MODIFY] `events.gateway.ts`: signaling an toàn, Redis TTL/busy state, distributed lock và cleanup.
+- [MODIFY] `redis.service.ts`: bổ sung primitive `SET EX NX` cho atomic lock đa instance.
 - [MODIFY] `call.controller.ts`: đồng bộ định dạng thread `FAMILY_<id>`.
-- [NEW] `events.gateway.spec.ts`: kiểm thử happy path, cross-family và group accept.
+- [NEW] `events.gateway.spec.ts`: kiểm thử happy path, cross-family, group accept/reject đồng thời.
 - [MODIFY] Mobile `call.tsx`, `IncomingCallBanner.tsx`, `useCallStore.ts`: native media lifecycle và state machine.
 
 ### Phần 2: Luồng kiến trúc
@@ -165,10 +166,10 @@ sequenceDiagram
 
     Caller->>CallerApp: Chọn Audio/Video
     CallerApp->>Gateway: call_initiate(callId, threadId)
-    Gateway->>Redis: Lưu session và busy keys có TTL
+    Gateway->>Redis: Atomic lock session và busy keys có TTL
     Gateway-->>CalleeApp: call_incoming
     CalleeApp->>Gateway: call_accept(callId)
-    Gateway->>Redis: Cập nhật CONNECTED
+    Gateway->>Redis: SET NX quyền accept, cập nhật CONNECTED
     Gateway-->>CallerApp: call_accepted
     CallerApp->>LiveKit: Publish media
     CalleeApp->>LiveKit: Publish media
@@ -182,6 +183,6 @@ sequenceDiagram
 
 **Giải pháp:** Hệ thống tách signaling sang Socket.IO, cấp quyền media qua REST/LiveKit token và lưu lifecycle ngắn hạn trong Redis. Caller identity luôn lấy từ JWT đã xác thực, còn mọi recipient đều được kiểm tra theo `familyId`.
 
-**Điểm nhấn:** Kiến trúc này tách Control Plane (NestJS + Socket.IO + Redis) khỏi Media Plane (LiveKit SFU), hỗ trợ scale ngang, giảm tải NestJS và giữ hình ảnh trẻ em trong phạm vi gia đình.
+**Điểm nhấn:** Kiến trúc này tách Control Plane (NestJS + Socket.IO + Redis) khỏi Media Plane (LiveKit SFU), hỗ trợ scale ngang, giảm tải NestJS và giữ hình ảnh trẻ em trong phạm vi gia đình. Redis `SET EX NX` bảo đảm chỉ một recipient thắng group call ngay cả khi hai request accept đến hai NestJS instance cùng lúc; rejection key theo từng user tránh lost update khi cả nhóm từ chối đồng thời.
 
 **Kết quả:** Hai thiết bị có thể gọi, nhận, từ chối, báo bận, timeout và cúp máy đồng bộ; mobile chủ động quản lý quyền, audio session và cleanup media native.

@@ -21,6 +21,11 @@ describe('EventsGateway call signaling', () => {
       redisValues.set(key, value);
       return Promise.resolve('OK');
     }),
+    setIfAbsent: jest.fn((key: string, _seconds: number, value: string) => {
+      if (redisValues.has(key)) return Promise.resolve(false);
+      redisValues.set(key, value);
+      return Promise.resolve(true);
+    }),
     del: jest.fn((keys: string | string[]) => {
       const targets = Array.isArray(keys) ? keys : [keys];
       targets.forEach((key) => redisValues.delete(key));
@@ -123,6 +128,62 @@ describe('EventsGateway call signaling', () => {
     expect(roomEmit).toHaveBeenCalledWith(
       'call_accepted',
       expect.objectContaining({ acceptedBy: 'kid-1' }),
+    );
+  });
+
+  it('atomically allows only one recipient to accept a group call', async () => {
+    prisma.user.findMany.mockResolvedValue([{ id: 'kid-1' }, { id: 'kid-2' }]);
+    const callerSocket = createSocket('parent-1');
+    const firstReceiver = createSocket('kid-1');
+    const secondReceiver = createSocket('kid-2');
+    const payload = {
+      callId: 'call-race-12345678',
+      threadId: 'FAMILY_family-1',
+      roomName: 'FAMILY_family-1',
+      callType: 'VIDEO' as const,
+    };
+    await gateway.handleCallInitiate(payload, callerSocket);
+    roomEmit.mockClear();
+
+    await Promise.all([
+      gateway.handleCallAccept({ callId: payload.callId }, firstReceiver),
+      gateway.handleCallAccept({ callId: payload.callId }, secondReceiver),
+    ]);
+
+    const acceptedEvents = roomEmit.mock.calls.filter(
+      ([event]) => event === 'call_accepted',
+    );
+    expect(acceptedEvents).toHaveLength(2);
+    expect(
+      [firstReceiver, secondReceiver].filter((socket) =>
+        (socket.emit as jest.Mock).mock.calls.some(
+          ([event]) => event === 'call_cancelled',
+        ),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('finishes a group call when recipients reject concurrently', async () => {
+    prisma.user.findMany.mockResolvedValue([{ id: 'kid-1' }, { id: 'kid-2' }]);
+    const callerSocket = createSocket('parent-1');
+    const payload = {
+      callId: 'call-reject-12345678',
+      threadId: 'FAMILY_family-1',
+      roomName: 'FAMILY_family-1',
+      callType: 'AUDIO' as const,
+    };
+    await gateway.handleCallInitiate(payload, callerSocket);
+    roomEmit.mockClear();
+
+    await Promise.all([
+      gateway.handleCallReject(payload, createSocket('kid-1')),
+      gateway.handleCallReject(payload, createSocket('kid-2')),
+    ]);
+
+    expect(redisValues.has(`call:session:${payload.callId}`)).toBe(false);
+    expect(roomEmit).toHaveBeenCalledWith(
+      'call_rejected',
+      expect.objectContaining({ callId: payload.callId, isFinal: true }),
     );
   });
 });

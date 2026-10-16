@@ -34,3 +34,9 @@
 - Người nhận đang bận: trả `call_busy`.
 - Không phản hồi trong 30 giây: Mobile phát `call_cancel` và chuyển `MISSED`.
 - Mất kết nối LiveKit hoặc lỗi media device: FE chuyển `FAILED`, cleanup và hiển thị thông báo thân thiện.
+
+## Bảo vệ cạnh tranh
+
+- Caller, recipient và quyền accept được khóa bằng Redis `SET EX NX`, nên nhiều NestJS instance vẫn chỉ cho một phiên chiếm trạng thái busy và một người thắng group call.
+- Mỗi lượt từ chối dùng key riêng theo `callId/userId`, tránh lost update khi nhiều thành viên từ chối đồng thời.
+- Accept, reject và cancel chỉ hợp lệ khi session còn `RINGING`; packet đến trễ không thể ghi đè phiên đã `CONNECTED`.

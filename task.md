@@ -7,3 +7,11 @@
 - [x] Chạy lint mục tiêu, build và test phù hợp.
 - [ ] Kiểm thử tích hợp cuộc gọi trên hai thiết bị thật với LiveKit đang chạy.
 - [x] Tổng kết thay đổi; không commit/push khi chưa được yêu cầu.
+
+## Audit hoàn thiện tính năng
+
+- [x] Rà soát lifecycle và race condition signaling.
+- [x] Bổ sung Redis atomic lock cho initiate/accept.
+- [x] Bổ sung test tranh chấp cuộc gọi.
+- [x] Chạy lint, build và test mục tiêu.
+- [x] Cập nhật context/tài liệu kỹ thuật.

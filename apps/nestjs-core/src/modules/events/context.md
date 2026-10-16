@@ -33,3 +33,5 @@
 - **ĐÃ XONG**: Thiết lập hệ thống `RedisService.setPresence` theo dõi online/offline.
 - **ĐÃ XONG (Mới nhất) - Call Signaling**: Bổ sung lifecycle `call_initiate`, `call_accept`, `call_reject`, `call_cancel`, `call_end` và các event phản hồi tương ứng. Gateway lấy caller identity từ JWT socket, xác minh target cùng gia đình và chỉ phát vào room cá nhân `USER#<userId>`.
 - **ĐÃ XONG (Mới nhất) - Redis Call State**: Lưu `call:session:<callId>` và `call:active:user:<userId>` có TTL để chống gọi trùng, xử lý busy, người nhận đầu tiên trong group call và cleanup sau khi kết thúc.
+- **ĐÃ XONG - Atomic Call Locks**: `RedisService.setIfAbsent` dùng lệnh `SET EX NX` để khóa caller/recipient và quyền accept trên toàn cụm server. Các lượt từ chối group call được lưu thành key độc lập theo user, tránh lost update khi nhiều thành viên phản hồi đồng thời.
+- **Rào chắn trạng thái**: Chỉ cho phép accept/reject/cancel khi session còn `RINGING`; packet đến trễ không thể làm hỏng phiên `CONNECTED`.

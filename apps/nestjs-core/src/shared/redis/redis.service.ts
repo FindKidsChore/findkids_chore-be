@@ -36,6 +36,16 @@ export class RedisService implements OnModuleDestroy {
     return this.redisClient.setex(key, seconds, value);
   }
 
+  /** Chỉ ghi key khi chưa tồn tại, dùng làm distributed lock có TTL. */
+  async setIfAbsent(
+    key: string,
+    seconds: number,
+    value: string,
+  ): Promise<boolean> {
+    const result = await this.redisClient.set(key, value, 'EX', seconds, 'NX');
+    return result === 'OK';
+  }
+
   /**
    * Get the value of a key from Redis
    */

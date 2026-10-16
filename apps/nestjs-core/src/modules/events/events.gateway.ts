@@ -192,28 +192,35 @@ export class EventsGateway
       return;
     }
 
-    const callerBusy = await this.redisService.get(
-      `call:active:user:${caller.sub}`,
+    const callerLockKey = `call:active:user:${caller.sub}`;
+    const callerLockAcquired = await this.redisService.setIfAbsent(
+      callerLockKey,
+      CALL_TTL_SECONDS,
+      payload.callId,
     );
-    const busyTargetIds = (
-      await Promise.all(
-        targetUserIds.map(async (userId) => ({
-          userId,
-          activeCallId: await this.redisService.get(
-            `call:active:user:${userId}`,
-          ),
-        })),
-      )
-    ).filter(({ activeCallId }) => Boolean(activeCallId));
-
-    if (callerBusy || busyTargetIds.length === targetUserIds.length) {
+    if (!callerLockAcquired) {
       client.emit('call_busy', { callId: payload.callId });
       return;
     }
 
-    const availableTargetIds = targetUserIds.filter(
-      (userId) => !busyTargetIds.some((target) => target.userId === userId),
+    const targetLockResults = await Promise.all(
+      targetUserIds.map(async (userId) => ({
+        userId,
+        acquired: await this.redisService.setIfAbsent(
+          `call:active:user:${userId}`,
+          CALL_TTL_SECONDS,
+          payload.callId,
+        ),
+      })),
     );
+    const availableTargetIds = targetLockResults
+      .filter(({ acquired }) => acquired)
+      .map(({ userId }) => userId);
+    if (availableTargetIds.length === 0) {
+      await this.redisService.del(callerLockKey);
+      client.emit('call_busy', { callId: payload.callId });
+      return;
+    }
     const user = await this.prisma.user.findUnique({
       where: { id: caller.sub },
       select: { name: true, avatarUrl: true },
@@ -231,21 +238,6 @@ export class EventsGateway
     };
 
     await this.saveCallRecord(record, CALL_TTL_SECONDS);
-    await this.redisService.setEx(
-      `call:active:user:${caller.sub}`,
-      CALL_TTL_SECONDS,
-      payload.callId,
-    );
-    await Promise.all(
-      availableTargetIds.map((userId) =>
-        this.redisService.setEx(
-          `call:active:user:${userId}`,
-          CALL_TTL_SECONDS,
-          payload.callId,
-        ),
-      ),
-    );
-
     availableTargetIds.forEach((userId) => {
       this.server.to(`USER#${userId}`).emit('call_incoming', record);
     });
@@ -260,7 +252,26 @@ export class EventsGateway
   ) {
     const user = this.getAuthenticatedCallUser(client);
     const call = user ? await this.getCallRecord(payload?.callId) : null;
-    if (!user || !call || !call.targetUserIds.includes(user.sub)) return;
+    if (
+      !user ||
+      !call ||
+      call.status !== 'RINGING' ||
+      !call.targetUserIds.includes(user.sub)
+    )
+      return;
+
+    const accepted = await this.redisService.setIfAbsent(
+      `call:accepted:${call.callId}`,
+      CONNECTED_CALL_TTL_SECONDS,
+      user.sub,
+    );
+    if (!accepted) {
+      client.emit('call_cancelled', {
+        callId: call.callId,
+        reason: 'ANSWERED_ELSEWHERE',
+      });
+      return;
+    }
 
     const unansweredTargetIds = call.targetUserIds.filter(
       (targetId) => targetId !== user.sub,
@@ -304,15 +315,34 @@ export class EventsGateway
   ) {
     const user = this.getAuthenticatedCallUser(client);
     const call = user ? await this.getCallRecord(payload?.callId) : null;
-    if (!user || !call || !call.targetUserIds.includes(user.sub)) return;
+    if (
+      !user ||
+      !call ||
+      call.status !== 'RINGING' ||
+      !call.targetUserIds.includes(user.sub)
+    )
+      return;
 
-    call.rejectedUserIds = Array.from(
-      new Set([...call.rejectedUserIds, user.sub]),
+    await this.redisService.setEx(
+      `call:rejected:${call.callId}:${user.sub}`,
+      CALL_TTL_SECONDS,
+      '1',
     );
     await this.redisService.del(`call:active:user:${user.sub}`);
-    const everyoneRejected = call.targetUserIds.every((targetId) =>
-      call.rejectedUserIds.includes(targetId),
+    const rejectionStates = await Promise.all(
+      call.targetUserIds.map(async (targetId) => ({
+        targetId,
+        rejected: Boolean(
+          await this.redisService.get(
+            `call:rejected:${call.callId}:${targetId}`,
+          ),
+        ),
+      })),
     );
+    call.rejectedUserIds = rejectionStates
+      .filter(({ rejected }) => rejected)
+      .map(({ targetId }) => targetId);
+    const everyoneRejected = rejectionStates.every(({ rejected }) => rejected);
 
     this.server.to(`USER#${call.callerId}`).emit('call_rejected', {
       callId: call.callId,
@@ -331,7 +361,13 @@ export class EventsGateway
   ) {
     const user = this.getAuthenticatedCallUser(client);
     const call = user ? await this.getCallRecord(payload?.callId) : null;
-    if (!user || !call || call.callerId !== user.sub) return;
+    if (
+      !user ||
+      !call ||
+      call.status !== 'RINGING' ||
+      call.callerId !== user.sub
+    )
+      return;
 
     this.emitToCallParticipants(call, 'call_cancelled', {
       callId: call.callId,
@@ -440,8 +476,12 @@ export class EventsGateway
   private async clearCallRecord(call: ActiveCallRecord): Promise<void> {
     await this.redisService.del([
       `call:session:${call.callId}`,
+      `call:accepted:${call.callId}`,
       `call:active:user:${call.callerId}`,
       ...call.targetUserIds.map((userId) => `call:active:user:${userId}`),
+      ...call.targetUserIds.map(
+        (userId) => `call:rejected:${call.callId}:${userId}`,
+      ),
     ]);
   }
 
