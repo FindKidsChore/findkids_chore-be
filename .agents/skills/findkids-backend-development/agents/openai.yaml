@@ -1,0 +1,4 @@
+interface:
+  display_name: "FindKids Backend"
+  short_description: "Build and verify FindKids NestJS services"
+  default_prompt: "Use $findkids-backend-development to implement and verify this backend change."
