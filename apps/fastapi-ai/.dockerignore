@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+.venv
+venv
+__pycache__
+**/__pycache__
+app/logs
+yolov8n.pt
+tests

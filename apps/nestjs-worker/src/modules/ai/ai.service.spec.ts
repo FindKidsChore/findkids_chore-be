@@ -1,75 +1,31 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
+import { of, throwError, NEVER } from 'rxjs';
 import { AiService } from './ai.service';
-import { of, throwError } from 'rxjs';
 
-describe('AiService', () => {
+describe('AI gRPC client', () => {
+  const rpc = { analyzeImage: jest.fn() };
   let service: AiService;
-
-  const mockGrpcClient = {
-    analyzeImage: jest.fn(),
-  };
-
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        AiService,
-        {
-          provide: 'AI_PACKAGE',
-          useValue: {
-            getService: () => mockGrpcClient,
-          },
-        },
-      ],
-    }).compile();
-
-    service = module.get<AiService>(AiService);
-    // Force onModuleInit to hook up the mock client
+  beforeEach(() => {
+    jest.resetAllMocks();
+    service = new AiService({ getService: () => rpc } as any,
+      new ConfigService({ AI_REQUEST_TIMEOUT_MS: 20, AI_APPROVAL_THRESHOLD: .8 }));
     service.onModuleInit();
   });
-
-  afterEach(() => {
-    jest.clearAllMocks();
+  it('preserves normalized confidence and model metadata', async () => {
+    rpc.analyzeImage.mockReturnValue(of({ isApproved: true, confidence: .9, message: 'AI_APPROVED',
+      detectedLabel: 'bed_made', modelVersion: 'findkids-chore-v1' }));
+    expect((await service.analyzeChoreImage('https://cdn.example/a', 'MAKE_BED')).confidence).toBe(.9);
   });
-
-  describe('analyzeChoreImage', () => {
-    // Kịch bản 1: AI (gRPC) trả về kết quả phân tích thành công
-    // Kỳ vọng: Hàm phân tích parse được JSON, trả về object chứa isApproved và confidence.
-    it('should successfully analyze base64 image and parse JSON', async () => {
-      const mockGrpcResponse = {
-        isApproved: true,
-        confidence: 90,
-        message: 'Good job',
-      };
-
-      mockGrpcClient.analyzeImage.mockReturnValue(of(mockGrpcResponse));
-
-      const result = await service.analyzeChoreImage(
-        'data:image/jpeg;base64,mockdata',
-        'Clean room',
-      );
-
-      expect(mockGrpcClient.analyzeImage).toHaveBeenCalledWith({
-        imageUrl: 'data:image/jpeg;base64,mockdata',
-        choreType: 'Clean room',
-      });
-      expect(result.isApproved).toBe(true);
-      expect(result.confidence).toBe(90);
-    });
-
-    // Kịch bản 2: Khi server gRPC AI bị sập hoặc gặp lỗi mạng (throwError).
-    // Kỳ vọng: Hệ thống không bị crash mà sẽ trả về một kết quả mặc định (Fallback).
-    // Kết quả Fallback luôn từ chối (isApproved: false) và yêu cầu duyệt thủ công.
-    it('should return fallback response if gRPC call fails', async () => {
-      mockGrpcClient.analyzeImage.mockReturnValue(
-        throwError(() => new Error('gRPC error')),
-      );
-
-      const result = await service.analyzeChoreImage(
-        'data:image/png;base64,mockdata',
-        'Clean room',
-      );
-      expect(result.isApproved).toBe(false);
-      expect(result.message).toContain('unavailable');
-    });
+  it.each([90, -1, NaN])('fails closed for malformed confidence %s', async confidence => {
+    rpc.analyzeImage.mockReturnValue(of({ isApproved: true, confidence }));
+    expect((await service.analyzeChoreImage('https://cdn.example/a', 'MAKE_BED')).isApproved).toBe(false);
+  });
+  it('falls back when the service fails', async () => {
+    rpc.analyzeImage.mockReturnValue(throwError(() => new Error('offline')));
+    expect((await service.analyzeChoreImage('https://cdn.example/a', 'MAKE_BED')).message).toBe('AI_SERVICE_UNAVAILABLE');
+  });
+  it('bounds the wait when the service never responds', async () => {
+    rpc.analyzeImage.mockReturnValue(NEVER);
+    expect((await service.analyzeChoreImage('https://cdn.example/a', 'MAKE_BED')).isApproved).toBe(false);
   });
 });

@@ -1,194 +1,132 @@
-import { Test, TestingModule } from '@nestjs/testing';
 import { ChoreService } from './chore.service';
+import { AiService } from '../ai/ai.service';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { EventsGateway } from '../events/events.gateway';
-import { AiService } from '../ai/ai.service';
-import { ChoreStatus, TransactionType } from '@prisma/client';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { NotificationService } from '../notifications/notification.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 
-describe('ChoreService - AI Integration', () => {
+describe('Chore AI review and atomic award', () => {
   let service: ChoreService;
-  let prisma: PrismaService;
-  let aiService: AiService;
-  let eventsGateway: EventsGateway;
-
-  const mockPrisma = {
-    assignedChore: {
-      findFirst: jest.fn(),
-      update: jest.fn(),
-    },
-    user: {
-      update: jest.fn(),
-    },
-    transaction: {
-      create: jest.fn(),
-    },
-    $transaction: jest.fn(async (cb) => cb(mockPrisma)),
+  let record: any;
+  const prisma = {
+    assignedChore: { findFirst: jest.fn(), updateMany: jest.fn(), findUniqueOrThrow: jest.fn() },
+    user: { findUnique: jest.fn(), update: jest.fn(), findFirst: jest.fn() },
+    transaction: { create: jest.fn() },
+    $transaction: jest.fn(),
   };
+  const ai = { analyzeChoreImage: jest.fn(), approvalThreshold: .8 };
+  const events = { emitToFamily: jest.fn() };
+  const notifications = { queuePush: jest.fn() };
+  const emitter = { emit: jest.fn() };
+  const good = { isApproved: true, confidence: .95, message: 'AI_APPROVED',
+    detectedLabel: 'bed_made', modelVersion: 'findkids-chore-v1' };
+  const proof = { proofImageUrl: 'https://cdn.example.com/proof.jpg' };
 
-  const mockAiService = {
-    analyzeChoreImage: jest.fn(),
-  };
-
-  const mockEventsGateway = {
-    emitToFamily: jest.fn(),
-  };
-
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        ChoreService,
-        { provide: PrismaService, useValue: mockPrisma },
-        { provide: AiService, useValue: mockAiService },
-        { provide: EventsGateway, useValue: mockEventsGateway },
-      ],
-    }).compile();
-
-    service = module.get<ChoreService>(ChoreService);
-    prisma = module.get<PrismaService>(PrismaService);
-    aiService = module.get<AiService>(AiService);
-    eventsGateway = module.get<EventsGateway>(EventsGateway);
+  beforeEach(() => {
+    jest.resetAllMocks();
+    record = { id: 'c1', familyId: 'f1', kidId: 'k1', parentId: 'p1', title: 'Custom title',
+      status: 'PENDING', requireProof: true, aiReview: true, aiChoreType: 'MAKE_BED',
+      starsReward: 5, updatedAt: new Date('2026-11-19'), repeatSchedule: null };
+    prisma.assignedChore.findFirst.mockImplementation(async () => ({ ...record }));
+    prisma.assignedChore.findUniqueOrThrow.mockImplementation(async () => ({ ...record }));
+    prisma.assignedChore.updateMany.mockImplementation(async ({ where, data }) => {
+      if (record.status !== where.status || record.updatedAt.getTime() !== where.updatedAt.getTime())
+        return { count: 0 };
+      Object.assign(record, data, { updatedAt: new Date(record.updatedAt.getTime() + 1) });
+      return { count: 1 };
+    });
+    prisma.user.findUnique.mockResolvedValue({ name: 'Kid' });
+    prisma.user.findFirst.mockResolvedValue({ id: 'p1' });
+    prisma.$transaction.mockImplementation(async (fn) => fn(prisma));
+    ai.analyzeChoreImage.mockResolvedValue(good);
+    service = new ChoreService(prisma as unknown as PrismaService, ai as unknown as AiService,
+      events as unknown as EventsGateway, notifications as unknown as NotificationService,
+      emitter as unknown as EventEmitter2);
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
+  it('approves the stable type and saves evidence with a single award', async () => {
+    const result = await service.submitChore('k1', 'f1', 'c1', proof);
+    expect(ai.analyzeChoreImage).toHaveBeenCalledWith(proof.proofImageUrl, 'MAKE_BED');
+    expect(result).toMatchObject({ status: 'APPROVED', reviewSource: 'AI', aiConfidence: .95,
+      aiDetectedLabel: 'bed_made', aiModelVersion: 'findkids-chore-v1' });
+    expect(prisma.user.update).toHaveBeenCalledTimes(1);
+    expect(prisma.transaction.create).toHaveBeenCalledWith({ data: expect.objectContaining({ amount: 5, referenceId: 'c1' }) });
   });
 
-  describe('submitChore with AI', () => {
-    const kidId = 'kid-1';
-    const familyId = 'family-1';
-    const choreId = 'chore-1';
-    const dto = { proofImageUrl: 'http://example.com/image.jpg' };
+  it.each([
+    { ...good, isApproved: false, confidence: .99, message: 'AI_NOT_COMPLETED' },
+    { ...good, confidence: .79 }, { ...good, confidence: 90 }, { ...good, confidence: NaN },
+    { ...good, detectedLabel: 'washed_dishes' }, { ...good, modelVersion: '' },
+    { ...good, message: 'AI_CONFLICTING_EVIDENCE' },
+  ])('requires parent review for unsafe AI result %#', async response => {
+    ai.analyzeChoreImage.mockResolvedValue(response);
+    const result = await service.submitChore('k1', 'f1', 'c1', proof);
+    expect(result.status).toBe('WAITING_APPROVAL');
+    expect(result.reviewSource).toBeNull();
+    expect(prisma.transaction.create).not.toHaveBeenCalled();
+  });
 
-    const mockChore = {
-      id: choreId,
-      familyId,
-      kidId,
-      title: 'Wash Dishes',
-      status: ChoreStatus.PENDING,
-      requireProof: true,
-      aiReview: true,
-      starsReward: 10,
-    };
+  it('accepts the exact approval threshold', async () => {
+    ai.analyzeChoreImage.mockResolvedValue({ ...good, confidence: .8 });
+    expect((await service.submitChore('k1', 'f1', 'c1', proof)).status).toBe('APPROVED');
+  });
 
-    // Kịch bản 1: Gửi bằng chứng hoàn thành cho một công việc không tồn tại.
-    // Kỳ vọng: Hệ thống báo lỗi NotFoundException.
-    it('should throw NotFoundException if chore not found', async () => {
-      mockPrisma.assignedChore.findFirst.mockResolvedValueOnce(null);
-      await expect(
-        service.submitChore(kidId, familyId, choreId, dto),
-      ).rejects.toThrow(NotFoundException);
+  it('falls back on transport errors', async () => {
+    ai.analyzeChoreImage.mockRejectedValue(new Error('offline'));
+    expect((await service.submitChore('k1', 'f1', 'c1', proof)).status).toBe('WAITING_APPROVAL');
+  });
+
+  it('keeps legacy unmapped chores and no-proof chores manual', async () => {
+    record.aiChoreType = null;
+    expect((await service.submitChore('k1', 'f1', 'c1', proof)).status).toBe('WAITING_APPROVAL');
+    expect(ai.analyzeChoreImage).not.toHaveBeenCalled();
+  });
+
+  it('does not award twice for simultaneous submissions', async () => {
+    const results = await Promise.allSettled([
+      service.submitChore('k1', 'f1', 'c1', proof),
+      service.submitChore('k1', 'f1', 'c1', proof),
+    ]);
+    expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+    expect(prisma.user.update).toHaveBeenCalledTimes(1);
+    expect(prisma.transaction.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not approve stale evidence after an edit while AI is running', async () => {
+    ai.analyzeChoreImage.mockImplementation(async () => {
+      record.updatedAt = new Date(record.updatedAt.getTime() + 1);
+      return good;
     });
+    await expect(service.submitChore('k1', 'f1', 'c1', proof)).rejects.toThrow(ConflictException);
+    expect(prisma.transaction.create).not.toHaveBeenCalled();
+    expect(events.emitToFamily).not.toHaveBeenCalled();
+  });
 
-    // Kịch bản 2 (HAPPY PATH): Bức ảnh được AI tự động phân tích và tự động duyệt thành công.
-    // Kỳ vọng: Công việc chuyển sang trạng thái APPROVED, trẻ được cộng sao ngay lập tức, và bắn event.
-    it('HAPPY PATH: should auto approve if AI returns isApproved = true', async () => {
-      mockPrisma.assignedChore.findFirst.mockResolvedValueOnce(mockChore);
-      mockAiService.analyzeChoreImage.mockResolvedValueOnce({
-        isApproved: true,
-        confidence: 0.95,
-        message: 'Looks good',
-      });
-      mockPrisma.assignedChore.update.mockResolvedValueOnce({
-        id: choreId,
-        status: ChoreStatus.APPROVED,
-      });
+  it('rolls back by propagating DB failure without switching to manual review', async () => {
+    prisma.transaction.create.mockRejectedValue(new Error('DB failure'));
+    await expect(service.submitChore('k1', 'f1', 'c1', proof)).rejects.toThrow('DB failure');
+    expect(prisma.assignedChore.updateMany).toHaveBeenCalledTimes(1);
+    expect(emitter.emit).not.toHaveBeenCalled();
+  });
 
-      const result = await service.submitChore(kidId, familyId, choreId, dto);
+  it('rejects missing proof and foreign chore', async () => {
+    await expect(service.submitChore('k1', 'f1', 'c1', {})).rejects.toThrow(BadRequestException);
+    prisma.assignedChore.findFirst.mockResolvedValue(null);
+    await expect(service.submitChore('k1', 'f1', 'c1', proof)).rejects.toThrow(NotFoundException);
+    expect(prisma.assignedChore.findFirst).toHaveBeenCalledWith({ where: { id: 'c1', familyId: 'f1', kidId: 'k1' } });
+  });
 
-      expect(aiService.analyzeChoreImage).toHaveBeenCalledWith(
-        dto.proofImageUrl,
-        mockChore.title,
-      );
-      expect(prisma.assignedChore.update).toHaveBeenCalledWith({
-        where: { id: choreId },
-        data: { proofImageUrl: dto.proofImageUrl },
-      });
-      expect(prisma.assignedChore.update).toHaveBeenCalledWith({
-        where: { id: choreId },
-        data: { status: ChoreStatus.APPROVED },
-      });
-      expect(prisma.user.update).toHaveBeenCalledWith({
-        where: { id: kidId },
-        data: {
-          starBalance: { increment: mockChore.starsReward },
-          totalStarsEarned: { increment: mockChore.starsReward },
-        },
-      });
-      expect(eventsGateway.emitToFamily).toHaveBeenCalledWith(
-        familyId,
-        'chore_submitted',
-        expect.objectContaining({
-          status: ChoreStatus.APPROVED,
-        }),
-      );
-    });
+  it('retains parent source for manual approval and prevents concurrent rejection', async () => {
+    record.status = 'WAITING_APPROVAL';
+    const result = await service.reviewChore('p1', 'f1', 'c1', { status: 'APPROVED' });
+    expect(result.reviewSource).toBe('PARENT');
+    await expect(service.reviewChore('p1', 'f1', 'c1', { status: 'REJECTED' })).rejects.toThrow(BadRequestException);
+    expect(record.status).toBe('APPROVED');
+  });
 
-    // Kịch bản 3 (SAD PATH 1): AI không chắc chắn (độ tin cậy thấp).
-    // Kỳ vọng: Công việc chuyển sang trạng thái WAITING_APPROVAL, yêu cầu phụ huynh kiểm tra thủ công.
-    it('SAD PATH: should fallback to WAITING_APPROVAL if AI confidence is low', async () => {
-      mockPrisma.assignedChore.findFirst.mockResolvedValueOnce(mockChore);
-      mockAiService.analyzeChoreImage.mockResolvedValueOnce({
-        isApproved: false,
-        confidence: 0.35,
-        message: 'Not sure',
-      });
-      mockPrisma.assignedChore.update.mockResolvedValueOnce({
-        id: choreId,
-        status: ChoreStatus.WAITING_APPROVAL,
-      });
-
-      const result = await service.submitChore(kidId, familyId, choreId, dto);
-
-      expect(prisma.assignedChore.update).toHaveBeenCalledWith({
-        where: { id: choreId },
-        data: {
-          status: ChoreStatus.WAITING_APPROVAL,
-          proofImageUrl: dto.proofImageUrl,
-          parentFeedback:
-            'Hệ thống AI không thể tự động duyệt, vui lòng kiểm tra thủ công.',
-        },
-      });
-      expect(eventsGateway.emitToFamily).toHaveBeenCalledWith(
-        familyId,
-        'chore_submitted',
-        expect.objectContaining({
-          status: ChoreStatus.WAITING_APPROVAL,
-        }),
-      );
-    });
-
-    // Kịch bản 4 (SAD PATH 2): AI tự động từ chối.
-    // Kỳ vọng: Công việc bị chuyển sang trạng thái REJECTED (Ví dụ: chụp ảnh không liên quan, chụp linh tinh).
-    it('SAD PATH: should reject if AI returns definitely not approved', async () => {
-      mockPrisma.assignedChore.findFirst.mockResolvedValueOnce(mockChore);
-      mockAiService.analyzeChoreImage.mockResolvedValueOnce({
-        isApproved: false,
-        confidence: 0.8,
-        message: 'No dishes detected',
-      });
-      mockPrisma.assignedChore.update.mockResolvedValueOnce({
-        id: choreId,
-        status: ChoreStatus.REJECTED,
-      });
-
-      const result = await service.submitChore(kidId, familyId, choreId, dto);
-
-      expect(prisma.assignedChore.update).toHaveBeenCalledWith({
-        where: { id: choreId },
-        data: {
-          status: ChoreStatus.REJECTED,
-          parentFeedback: 'No dishes detected',
-          proofImageUrl: dto.proofImageUrl,
-        },
-      });
-      expect(eventsGateway.emitToFamily).toHaveBeenCalledWith(
-        familyId,
-        'chore_submitted',
-        expect.objectContaining({
-          status: ChoreStatus.REJECTED,
-        }),
-      );
-    });
+  it('requires a supported AI type and proof when creating a chore', async () => {
+    await expect(service.createChore('p1', 'f1', { aiReview: true, requireProof: false } as any))
+      .rejects.toThrow('AI_REVIEW_REQUIRES_PROOF_AND_SUPPORTED_TYPE');
   });
 });

@@ -3,6 +3,11 @@ import { z } from 'zod';
 // TimeOfDay matches Prisma enum
 export const TimeOfDayEnum = z.enum(['MORNING', 'AFTERNOON', 'EVENING', 'ANYTIME']);
 
+export const AiChoreTypeEnum = z.enum([
+  'MAKE_BED', 'CLEAN_ROOM', 'FOLD_CLOTHES', 'CLEAN_DESK',
+  'FEED_PET', 'WASH_DISHES', 'TAKE_OUT_TRASH',
+]);
+
 export const CreateChoreSchema = z.object({
   title: z.string().min(2, 'Title is required'),
   kidId: z.string().uuid('kidId must be a valid UUID'),
@@ -13,6 +18,7 @@ export const CreateChoreSchema = z.object({
   reminderOffset: z.number().int().optional().default(10),
   requireProof: z.boolean().optional().default(false),
   aiReview: z.boolean().optional().default(false),
+  aiChoreType: AiChoreTypeEnum.nullable().optional(),
   repeatSchedule: z
     .array(z.enum(['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']))
     .optional(),

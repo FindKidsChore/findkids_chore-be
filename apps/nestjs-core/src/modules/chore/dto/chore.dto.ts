@@ -1,3 +1,4 @@
+import { AiChoreType, ReviewSource } from '@prisma/client';
 import { createZodDto } from 'nestjs-zod';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
@@ -13,6 +14,29 @@ export class SubmitChoreDto extends createZodDto(SubmitChoreSchema) {}
 export class ReviewChoreDto extends createZodDto(ReviewChoreSchema) {}
 
 export class ChoreDto {
+  @ApiPropertyOptional({ enum: AiChoreType, enumName: 'AiChoreType', nullable: true })
+  aiChoreType?: AiChoreType | null;
+  @ApiPropertyOptional({ enum: ReviewSource, enumName: 'ReviewSource', nullable: true })
+  reviewSource?: ReviewSource | null;
+  @ApiPropertyOptional({ type: Number, minimum: 0, maximum: 1, nullable: true })
+  aiConfidence?: number | null;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  aiDetectedLabel?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  aiModelVersion?: string | null;
+  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
+  aiReviewedAt?: string | null;
+  @ApiProperty() requireProof: boolean;
+  @ApiProperty() aiReview: boolean;
+  @ApiPropertyOptional({ type: String, nullable: true }) proofImageUrl?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) parentFeedback?: string | null;
+  @ApiProperty({ format: 'date-time' }) dueDate: string;
+  @ApiProperty() kidId: string;
+  @ApiPropertyOptional({ type: String, nullable: true }) baseChoreId?: string | null;
+  @ApiPropertyOptional({ type: [String], nullable: true }) repeatSchedule?: string[] | null;
+  @ApiPropertyOptional() timeOfDay?: string;
+  @ApiPropertyOptional({ type: String, nullable: true }) alarmTime?: string | null;
+
   @ApiProperty({ example: 'uuid' })
   id: string;
   @ApiProperty({ example: 'Lau nhà' })

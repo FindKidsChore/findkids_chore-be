@@ -10,8 +10,6 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { BullModule } from '@nestjs/bullmq';
 import { BullBoardModule } from '@bull-board/nestjs';
 import { ExpressAdapter } from '@bull-board/express';
-import { ClientsModule, Transport } from '@nestjs/microservices';
-import { AI_PROTO_PATH, AI_PACKAGE_NAME } from '@findkids/grpc-protos';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { APP_FILTER } from '@nestjs/core';
@@ -75,19 +73,6 @@ import { DynamooseModule } from 'nestjs-dynamoose';
       route: '/api/queues',
       adapter: ExpressAdapter,
     }),
-
-    // 4. gRPC Client (FastAPI)
-    ClientsModule.register([
-      {
-        name: 'AI_SERVICE',
-        transport: Transport.GRPC,
-        options: {
-          package: AI_PACKAGE_NAME,
-          protoPath: AI_PROTO_PATH,
-          url: 'localhost:50051', // Địa chỉ của FastAPI gRPC server
-        },
-      },
-    ]),
 
     // 5. DynamoDB Setup
     DynamooseModule.forRootAsync({

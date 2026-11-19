@@ -1,8 +1,11 @@
-fastapi
+fastapi==0.138.2
 uvicorn
-grpcio
-grpcio-tools
-pydantic-settings
+grpcio==1.81.1
+grpcio-tools==1.81.1
+pydantic-settings==2.14.2
 loguru
-gunicorn
-ultralytics
+ultralytics==8.4.83
+torch==2.12.1
+httpx==0.28.1
+Pillow==12.2.0
+google-genai

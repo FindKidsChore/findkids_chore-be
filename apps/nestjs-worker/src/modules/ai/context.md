@@ -1,28 +1,7 @@
-# CONTEXT: AI Module (gRPC Client)
+# NestJS Worker AI client context
 
-## 1. Mô tả Module
+Worker dùng gRPC client chung theo `packages/grpc-protos/src/ai.proto`, `AI_GRPC_URL` và `AI_REQUEST_TIMEOUT_MS`. Client có `analyzeChoreImage`, `generateDashboardInsights` và `detectPromiseIntent`; chỉ `ChoreService` ở Core quyết định duyệt ảnh, cập nhật sao và Ledger. Worker không có quyền tự cộng sao từ kết quả AI.
 
-`AiModule` đóng vai trò là "cầu nối" (Client) gRPC để giao tiếp với hệ thống Trí tuệ Nhân tạo (`fastapi-ai`). Nhiệm vụ chính là gửi hình ảnh minh chứng việc nhà sang cho mô hình Computer Vision (YOLOv8) để phân tích, sau đó nhận về kết quả (Đạt/Không đạt, Độ tin cậy) để quyết định cộng sao tự động.
+Response phân tích ảnh có confidence trong khoảng 0–1; giá trị không hợp lệ, timeout hoặc lỗi service được chuẩn hóa thành `AI_SERVICE_UNAVAILABLE`, không tự duyệt. Không log presigned image URL. `GenerateInsights` hiện có RPC/stub nhưng phía FastAPI trả `[]`, chưa được coi là AI insights hoàn chỉnh. Luồng intent của chat là nghiệp vụ độc lập với duyệt ảnh việc nhà.
 
-## 2. Luồng Dữ liệu (Data Flow)
-
-- **AI Chấm điểm (Computer Vision):** `ChoreService` gọi `AiService.analyzeChoreImage(url, type)`.
-- **AI Phân tích Insights (LLM):** Cron Job gọi `AiService.generateDashboardInsights(data)`.
-- **AI Nhận diện Lời hứa (Intent):** `IntentProcessor` (BullMQ `ai-intent`) nhận job từ Chat, gọi `AiService.detectPromiseIntent(content)` để dùng LLM (Gemini 2.5 Flash) bắt bài ý định tạo phần thưởng. Trả về `isPromise`, `reward`, `targetStars`. Nếu có, gọi HTTP POST về `nestjs-core` để gửi tin nhắn gợi ý.
-- **Truyền tải (Transport):** `AiService` sử dụng `ClientGrpc` (của NestJS Microservices) truyền request dưới dạng Protobuf (`ai.proto`) qua TCP Port 50051 tới `fastapi-ai`.
-
-## 3. Những lưu ý kỹ thuật (Gotchas/Security)
-
-- **Protocol Buffers:** File `ai.proto` là hợp đồng giao tiếp duy nhất giữa NestJS và FastAPI. Khi có bất kỳ thay đổi nào về input/output, phải cập nhật file `.proto` này và build lại code Python.
-- **Tính Không đồng bộ (Async/Await):** Quá trình phân tích ảnh bằng YOLO có thể mất từ 100ms - 2s tùy hệ thống. NestJS sử dụng `firstValueFrom` hoặc `lastValueFrom` của RxJS để chuyển đổi Observable thành Promise.
-- **Cơ chế Fallback:** Đây là nguyên tắc quan trọng. Nếu FastAPI chết, hoặc AI phân tích trả về confidence thấp (<0.8), hệ thống **BẮT BUỘC** phải rẽ nhánh (fallback) trạng thái Chore về `WAITING_APPROVAL` để phụ huynh duyệt thủ công. Không được để lỗi AI làm gián đoạn luồng nghiệp vụ của người dùng.
-
-## 4. Tình trạng (TODOs)
-
-- Hiện tại đã hoàn thành luồng gRPC và fallback.
-- Cần tối ưu thời gian timeout cho gRPC request để tránh gián đoạn connection của Client nếu model load chậm.
-
-## Tiêu chuẩn Code (JSDoc)
-
-- Bắt buộc phải có bình luận JSDoc cho tất cả các Controller và Service.
-- Chú thích rõ ràng tham số (@param), kết quả trả về (@returns) và ngoại lệ (@throws) để đảm bảo chất lượng tài liệu nội bộ và quá trình sinh Swagger tự động.
+Sửa gRPC contract ở `packages/grpc-protos/src/ai.proto` rồi đồng bộ mirror `proto/ai.proto` và tái tạo Python stubs. Mọi ca AI không chắc chắn trong nghiệp vụ việc nhà phải được Core chuyển sang phụ huynh duyệt, không tự từ chối.

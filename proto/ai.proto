@@ -3,6 +3,8 @@ syntax = "proto3";
 package ai;
 
 service AIService {
+  rpc HealthCheck (HealthCheckRequest) returns (HealthCheckResponse);
+  rpc GenerateInsights (GenerateInsightsRequest) returns (GenerateInsightsResponse);
   rpc AnalyzeImage (AnalyzeImageRequest) returns (AnalyzeImageResponse);
   rpc GenerateFamilyRecap (GenerateFamilyRecapRequest) returns (GenerateFamilyRecapResponse);
   rpc DetectPromiseIntent (DetectPromiseIntentRequest) returns (DetectPromiseIntentResponse);
@@ -17,6 +19,8 @@ message AnalyzeImageResponse {
   bool isApproved = 1;
   float confidence = 2;
   string message = 3;
+  string detectedLabel = 4;
+  string modelVersion = 5;
 }
 
 message GenerateFamilyRecapRequest {
@@ -38,3 +42,9 @@ message DetectPromiseIntentResponse {
   string reward = 2;
   int32 targetStars = 3;
 }
+
+
+message HealthCheckRequest {}
+message HealthCheckResponse { bool healthy = 1; string modelVersion = 2; }
+message GenerateInsightsRequest { string data = 1; }
+message GenerateInsightsResponse { string insightsJson = 1; }

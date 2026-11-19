@@ -9,6 +9,7 @@ import {
   Param,
   Query,
   UseGuards,
+  UsePipes,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -18,6 +19,7 @@ import {
   ApiResponse,
 } from '@nestjs/swagger';
 import { ChoreService } from './chore.service';
+import { ZodValidationPipe } from 'nestjs-zod';
 import {
   CreateChoreDto,
   UpdateChoreDto,
@@ -33,6 +35,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 @ApiTags('Chores Management')
 @Controller('api/v1/chores')
 @UseGuards(JwtAuthGuard)
+@UsePipes(ZodValidationPipe)
 @ApiBearerAuth()
 export class ChoreController {
   constructor(private readonly choreService: ChoreService) {}
@@ -130,7 +133,7 @@ export class ChoreController {
   @ApiOperation({ summary: 'Kid submits a chore (Kid only)' })
   @ApiResponse({
     status: 200,
-    type: SuccessResponseDto,
+    type: ChoreDto,
     description:
       'Chore submitted successfully (Waiting for approval or auto-approved)',
   })
@@ -139,6 +142,7 @@ export class ChoreController {
     description: 'Bad Request (e.g., proof required but missing)',
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 409, description: 'Chore changed concurrently; reload before retry' })
   @ApiResponse({ status: 404, description: 'Chore not found' })
   async submitChore(
     @CurrentUser() user: any,
@@ -152,11 +156,12 @@ export class ChoreController {
   @ApiOperation({ summary: 'Parent reviews a chore (Parent only)' })
   @ApiResponse({
     status: 200,
-    type: SuccessResponseDto,
+    type: ChoreDto,
     description: 'Chore reviewed successfully (Stars awarded if approved)',
   })
   @ApiResponse({ status: 400, description: 'Bad Request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 409, description: 'Chore changed concurrently; reload before retry' })
   @ApiResponse({ status: 404, description: 'Chore not found' })
   async reviewChore(
     @CurrentUser() user: any,
@@ -175,6 +180,7 @@ export class ChoreController {
   })
   @ApiResponse({ status: 400, description: 'Bad Request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 409, description: 'Chore changed concurrently; reload before retry' })
   @ApiResponse({ status: 404, description: 'Chore not found' })
   async updateChore(
     @CurrentUser() user: any,
@@ -192,6 +198,7 @@ export class ChoreController {
     description: 'Chore deleted successfully',
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 409, description: 'Chore changed concurrently; reload before retry' })
   @ApiResponse({ status: 404, description: 'Chore not found' })
   async deleteChore(@CurrentUser() user: any, @Param('id') choreId: string) {
     return this.choreService.deleteChore(user.id, user.familyId, choreId);

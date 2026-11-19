@@ -5,6 +5,7 @@
 `ChoreCronModule` là module background service chạy định kỳ trong tiến trình `nestjs-worker` nhằm quản lý tự động các chu kỳ của việc nhà (Chore):
 
 - **Sinh nhiệm vụ mới (`handleRecurringChores`):** Quét các mẫu công việc (`Chore Template`) mỗi phút để tự động sao chép (`clone`) thành công việc thực tế cho Trẻ thực hiện trong ngày dựa theo lịch lặp (`repeatSchedule`).
+- Instance phải sao chép cả `aiChoreType` của Template; không suy ra loại việc AI từ tiêu đề hiển thị và không tự bật AI cho dữ liệu cũ không có mã.
 - **Nhắc nhở nhiệm vụ khi đến giờ (`handleChoreReminders`):** Quét các việc nhà đang ở trạng thái `PENDING` có cài giờ nhắc nhở `alarmTime` (HH:mm) trùng với giờ hệ thống hiện tại để gửi thông báo Push qua Firebase và phát sự kiện Realtime.
 
 ## 2. Kiến trúc & Tích hợp BullMQ Queue

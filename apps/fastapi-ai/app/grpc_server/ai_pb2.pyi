@@ -13,14 +13,18 @@ class AnalyzeImageRequest(_message.Message):
     def __init__(self, imageUrl: _Optional[str] = ..., choreType: _Optional[str] = ...) -> None: ...
 
 class AnalyzeImageResponse(_message.Message):
-    __slots__ = ("isApproved", "confidence", "message")
+    __slots__ = ("isApproved", "confidence", "message", "detectedLabel", "modelVersion")
     ISAPPROVED_FIELD_NUMBER: _ClassVar[int]
     CONFIDENCE_FIELD_NUMBER: _ClassVar[int]
     MESSAGE_FIELD_NUMBER: _ClassVar[int]
+    DETECTEDLABEL_FIELD_NUMBER: _ClassVar[int]
+    MODELVERSION_FIELD_NUMBER: _ClassVar[int]
     isApproved: bool
     confidence: float
     message: str
-    def __init__(self, isApproved: _Optional[bool] = ..., confidence: _Optional[float] = ..., message: _Optional[str] = ...) -> None: ...
+    detectedLabel: str
+    modelVersion: str
+    def __init__(self, isApproved: _Optional[bool] = ..., confidence: _Optional[float] = ..., message: _Optional[str] = ..., detectedLabel: _Optional[str] = ..., modelVersion: _Optional[str] = ...) -> None: ...
 
 class GenerateFamilyRecapRequest(_message.Message):
     __slots__ = ("familyId", "completedChoresCount", "totalStarsEarned")
@@ -37,3 +41,43 @@ class GenerateFamilyRecapResponse(_message.Message):
     RECAPMESSAGE_FIELD_NUMBER: _ClassVar[int]
     recapMessage: str
     def __init__(self, recapMessage: _Optional[str] = ...) -> None: ...
+
+class DetectPromiseIntentRequest(_message.Message):
+    __slots__ = ("content",)
+    CONTENT_FIELD_NUMBER: _ClassVar[int]
+    content: str
+    def __init__(self, content: _Optional[str] = ...) -> None: ...
+
+class DetectPromiseIntentResponse(_message.Message):
+    __slots__ = ("isPromise", "reward", "targetStars")
+    ISPROMISE_FIELD_NUMBER: _ClassVar[int]
+    REWARD_FIELD_NUMBER: _ClassVar[int]
+    TARGETSTARS_FIELD_NUMBER: _ClassVar[int]
+    isPromise: bool
+    reward: str
+    targetStars: int
+    def __init__(self, isPromise: _Optional[bool] = ..., reward: _Optional[str] = ..., targetStars: _Optional[int] = ...) -> None: ...
+
+class HealthCheckRequest(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class HealthCheckResponse(_message.Message):
+    __slots__ = ("healthy", "modelVersion")
+    HEALTHY_FIELD_NUMBER: _ClassVar[int]
+    MODELVERSION_FIELD_NUMBER: _ClassVar[int]
+    healthy: bool
+    modelVersion: str
+    def __init__(self, healthy: _Optional[bool] = ..., modelVersion: _Optional[str] = ...) -> None: ...
+
+class GenerateInsightsRequest(_message.Message):
+    __slots__ = ("data",)
+    DATA_FIELD_NUMBER: _ClassVar[int]
+    data: str
+    def __init__(self, data: _Optional[str] = ...) -> None: ...
+
+class GenerateInsightsResponse(_message.Message):
+    __slots__ = ("insightsJson",)
+    INSIGHTSJSON_FIELD_NUMBER: _ClassVar[int]
+    insightsJson: str
+    def __init__(self, insightsJson: _Optional[str] = ...) -> None: ...

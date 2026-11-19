@@ -1,14 +1,35 @@
-import os
-from pydantic_settings import BaseSettings
+from pathlib import Path
+from pydantic import Field, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ROOT = Path(__file__).resolve().parents[2]
+
 
 class Settings(BaseSettings):
     ENV: str = "dev"
-    AI_API_KEY: str
+    AI_API_KEY: str = ""
     REDIS_HOST: str = "localhost"
     REDIS_PORT: int = 6379
+    YOLO_MODEL_PATH: str = "models/findkids-chore-v1.pt"
+    YOLO_DEVICE: str = "cpu"
+    YOLO_DETECTION_THRESHOLD: float = Field(0.5, gt=0, le=1)
+    AI_APPROVAL_THRESHOLD: float = Field(0.8, gt=0, le=1)
+    AI_GRPC_PORT: int = Field(50051, ge=1, le=65535)
+    ALLOWED_IMAGE_HOSTS: str = ""
+    MAX_IMAGE_SIZE_MB: int = Field(10, ge=1, le=20)
+    MAX_IMAGE_PIXELS: int = Field(20000000, ge=1, le=40000000)
+    IMAGE_DOWNLOAD_TIMEOUT_SECONDS: float = Field(5, gt=0, le=30)
+    AI_ANALYSIS_TIMEOUT_SECONDS: float = Field(10, gt=0, le=60)
 
-    class Config:
-        # Pydantic sẽ tự động nạp biến môi trường từ .env nếu chạy local
-        env_file = [".env", "../../.env"]
+    model_config = SettingsConfigDict(
+        env_file=(ROOT.parents[1] / ".env", ROOT / ".env"), extra="ignore"
+    )
+
+    @model_validator(mode="after")
+    def thresholds(self):
+        if self.YOLO_DETECTION_THRESHOLD > self.AI_APPROVAL_THRESHOLD:
+            raise ValueError("Detection threshold must not exceed approval threshold")
+        return self
+
 
 settings = Settings()

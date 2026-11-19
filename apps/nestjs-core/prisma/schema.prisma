@@ -177,6 +177,21 @@ enum ChoreStatus {
   REJECTED // Bị từ chối, yêu cầu làm lại
 }
 
+enum AiChoreType {
+  MAKE_BED
+  CLEAN_ROOM
+  FOLD_CLOTHES
+  CLEAN_DESK
+  FEED_PET
+  WASH_DISHES
+  TAKE_OUT_TRASH
+}
+
+enum ReviewSource {
+  PARENT
+  AI
+}
+
 enum TimeOfDay {
   MORNING // Buổi sáng
   AFTERNOON // Buổi chiều
@@ -217,6 +232,12 @@ model AssignedChore {
   dueDate        DateTime // Hạn chót hoàn thành
   requireProof   Boolean     @default(false) // Bắt buộc bé phải chụp hình minh chứng khi nộp
   aiReview       Boolean     @default(false) // Có dùng AI để tự động duyệt hình minh chứng không
+  aiChoreType    AiChoreType?
+  reviewSource   ReviewSource?
+  aiConfidence   Float?
+  aiDetectedLabel String?
+  aiModelVersion String?
+  aiReviewedAt   DateTime?
   proofImageUrl  String? // Đường dẫn ảnh minh chứng bé đã chụp
   repeatSchedule Json? // Cấu hình chu kỳ lặp lại (Hàng ngày, T2-T4-T6...)
   baseChoreId    String? // ID của AssignedChore gốc nếu đây là bản sao sinh ra từ Cronjob

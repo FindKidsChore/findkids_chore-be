@@ -97,6 +97,7 @@ export class ChoreCronService {
               streakTarget: template.streakTarget,
               requireProof: template.requireProof,
               aiReview: template.aiReview,
+              aiChoreType: template.aiChoreType,
               repeatSchedule: Prisma.DbNull, // Clone thì không lặp lại nữa
               baseChoreId: template.id, // Liên kết lại với template gốc
               dueDate: endOfToday, // Hạn chót là cuối ngày hôm nay

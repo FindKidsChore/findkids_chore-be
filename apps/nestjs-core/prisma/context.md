@@ -14,8 +14,8 @@ Thư mục này chứa cấu trúc cơ sở dữ liệu (Database Schema) cốt 
 - `User`: Chứa cả Phụ huynh (`PARENT`) và Trẻ em (`KID`). Trẻ em không cần tài khoản riêng (không email/password), đăng nhập thông qua mã invite của gia đình hoặc Profile Selector. Bổ sung trường `isVoiceOver` (Boolean) để lưu cài đặt đọc lồng tiếng bằng giọng nói khi bé làm việc nhà.
 
 ### B. Chore (Quản lý việc nhà)
-- `AssignedChore`: Ghi nhận việc nhà mà `PARENT` giao cho `KID`. Lưu cấu hình liên quan đến Proof (Minh chứng) và AI Review (Duyệt tự động).
-- **Lưu ý**: Việc nhà có tính năng hoàn thành tự động (không cần proof) hoặc duyệt qua nhiều bước (Pending -> Waiting -> Approved/Rejected).
+- `AssignedChore`: Ghi nhận việc nhà mà `PARENT` giao cho `KID`. Lưu `requireProof`, `aiReview`, `aiChoreType` (mã loại việc tùy chọn), `reviewSource` (`AI`/`PARENT`) cùng `aiConfidence`, `aiDetectedLabel`, `aiModelVersion`, `aiReviewedAt` để truy vết quyết định.
+- Migration `20261119090000_ai_chore_review` bổ sung các trường này. Bản ghi cũ có `aiChoreType = null` nên tiếp tục duyệt thủ công; không tự suy ra mã từ title. AI chỉ tự duyệt kết quả đạt ngưỡng, không tự từ chối.
 
 ### C. Gamification (Hệ thống phần thưởng)
 - **Star Balance**: Bé làm việc nhà nhận được Sao (`starBalance`) lưu trực tiếp trong bảng `User`.
@@ -29,7 +29,7 @@ Thư mục này chứa cấu trúc cơ sở dữ liệu (Database Schema) cốt 
 ## 4. Những lưu ý kỹ thuật (Gotchas/Security)
 1. **Lệnh Migration**: 
    - Không được dùng `prisma migrate dev` nếu có cảnh báo dữ liệu (trên môi trường non-interactive).
-   - Trong quá trình code tính năng mới chưa ổn định, hãy dùng `npx prisma db push`.
+   - Dùng migration có version cho thay đổi schema cần chia sẻ; không dùng `db push` thay cho migration của tính năng này. Chạy `prisma migrate deploy` ở môi trường triển khai sau khi kiểm tra kế hoạch dữ liệu/backup.
    - Bất cứ khi nào đổi file `schema.prisma` (VD: thêm trường `lastLocation`), **BẮT BUỘC** phải chạy lệnh `npx prisma generate` và Restart TypeScript Server trên IDE để tránh lỗi Type Definition (Ví dụ lỗi: `Object literal may only specify known properties, and 'lastLocation' does not exist in type UserUpdateInput`).
 2. **ACID Transactions**:
    - Khi cộng/trừ Sao cho bé, LUÔN LUÔN phải dùng Prisma Transaction (`$transaction`) bọc lại cả thao tác update `User.starBalance` và `Transaction.create`. Không bao giờ ghi dữ liệu một cách rời rạc.
