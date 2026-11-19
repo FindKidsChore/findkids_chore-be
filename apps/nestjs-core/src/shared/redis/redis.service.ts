@@ -64,6 +64,28 @@ export class RedisService implements OnModuleDestroy {
     return this.redisClient.del(key);
   }
 
+  /** Thêm thành viên vào Redis Set và gia hạn TTL cho toàn bộ tập. */
+  async addSetMember(
+    key: string,
+    member: string,
+    seconds: number,
+  ): Promise<boolean> {
+    const results = await this.redisClient
+      .multi()
+      .sadd(key, member)
+      .expire(key, seconds)
+      .exec();
+    return Number(results?.[0]?.[1] ?? 0) === 1;
+  }
+
+  async getSetMembers(key: string): Promise<string[]> {
+    return this.redisClient.smembers(key);
+  }
+
+  async removeSetMember(key: string, member: string): Promise<number> {
+    return this.redisClient.srem(key, member);
+  }
+
   /**
    * Find keys matching a pattern in Redis
    */

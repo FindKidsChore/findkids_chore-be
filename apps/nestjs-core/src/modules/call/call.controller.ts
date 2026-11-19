@@ -56,6 +56,7 @@ export class CallController {
       callerAvatarUrl?: string;
       targetUserIds: string[];
       callType: 'AUDIO' | 'VIDEO';
+      callMode: 'DIRECT' | 'GROUP';
       status: 'RINGING' | 'CONNECTED';
       createdAt: string;
     };

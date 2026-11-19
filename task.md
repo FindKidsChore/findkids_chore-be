@@ -23,5 +23,14 @@
 - [x] Phát push incoming/cancel/end và quản lý device token.
 - [x] Lưu call history/missed call bền vững.
 - [x] Xử lý timeout/cleanup bằng heartbeat TTL.
-- [ ] Bổ sung webhook LiveKit để đối soát trạng thái phòng từ hạ tầng.
+- [x] Bổ sung webhook LiveKit để đối soát trạng thái phòng từ hạ tầng.
 - [x] Bổ sung unit test mục tiêu và cập nhật tài liệu kỹ thuật.
+
+## Group Call Conference
+
+- [x] Phân biệt cuộc gọi `DIRECT` và `GROUP`.
+- [x] Dùng Redis Set quản lý participant join/leave an toàn đa instance.
+- [x] Giữ single-winner lock cho direct call, cho phép multi-accept với group call.
+- [x] Lưu participant list và call mode trong CallLog.
+- [x] Bổ sung migration và test direct/group concurrency.
+- [ ] Cấu hình URL `/webhooks/livekit` trên LiveKit deployment và test webhook thật.

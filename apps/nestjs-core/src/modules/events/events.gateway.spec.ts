@@ -4,6 +4,7 @@ import { EventsGateway } from './events.gateway';
 
 describe('EventsGateway call signaling', () => {
   const redisValues = new Map<string, string>();
+  const redisSets = new Map<string, Set<string>>();
   const roomEmit = jest.fn();
   const to = jest.fn(() => ({ emit: roomEmit }));
   const prisma = {
@@ -33,7 +34,22 @@ describe('EventsGateway call signaling', () => {
     del: jest.fn((keys: string | string[]) => {
       const targets = Array.isArray(keys) ? keys : [keys];
       targets.forEach((key) => redisValues.delete(key));
+      targets.forEach((key) => redisSets.delete(key));
       return Promise.resolve(targets.length);
+    }),
+    addSetMember: jest.fn((key: string, member: string) => {
+      const members = redisSets.get(key) || new Set<string>();
+      const sizeBefore = members.size;
+      members.add(member);
+      redisSets.set(key, members);
+      return Promise.resolve(members.size > sizeBefore);
+    }),
+    getSetMembers: jest.fn((key: string) =>
+      Promise.resolve(Array.from(redisSets.get(key) || [])),
+    ),
+    removeSetMember: jest.fn((key: string, member: string) => {
+      const removed = redisSets.get(key)?.delete(member) ? 1 : 0;
+      return Promise.resolve(removed);
     }),
   };
   const gateway = new EventsGateway(
@@ -53,6 +69,7 @@ describe('EventsGateway call signaling', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     redisValues.clear();
+    redisSets.clear();
     gateway.server = { to } as never;
     prisma.user.findMany.mockResolvedValue([{ id: 'kid-1' }]);
     prisma.user.findUnique.mockResolvedValue({
@@ -109,7 +126,7 @@ describe('EventsGateway call signaling', () => {
     expect(roomEmit).not.toHaveBeenCalled();
   });
 
-  it('connects the first valid recipient and releases unanswered users', async () => {
+  it('connects a group recipient while keeping other invitees eligible', async () => {
     prisma.user.findMany.mockResolvedValue([{ id: 'kid-1' }, { id: 'kid-2' }]);
     const callerSocket = createSocket('parent-1');
     const receiverSocket = createSocket('kid-1');
@@ -126,17 +143,22 @@ describe('EventsGateway call signaling', () => {
 
     const storedCall = JSON.parse(
       redisValues.get(`call:session:${payload.callId}`) || '{}',
-    ) as { status?: string; targetUserIds?: string[] };
+    ) as {
+      status?: string;
+      targetUserIds?: string[];
+      participantUserIds?: string[];
+    };
     expect(storedCall.status).toBe('CONNECTED');
-    expect(storedCall.targetUserIds).toEqual(['kid-1']);
-    expect(redisValues.has('call:active:user:kid-2')).toBe(false);
+    expect(storedCall.targetUserIds).toEqual(['kid-1', 'kid-2']);
+    expect(storedCall.participantUserIds).toEqual(['parent-1', 'kid-1']);
+    expect(redisValues.has('call:active:user:kid-2')).toBe(true);
     expect(roomEmit).toHaveBeenCalledWith(
       'call_accepted',
       expect.objectContaining({ acceptedBy: 'kid-1' }),
     );
   });
 
-  it('atomically allows only one recipient to accept a group call', async () => {
+  it('allows multiple recipients to join a group conference', async () => {
     prisma.user.findMany.mockResolvedValue([{ id: 'kid-1' }, { id: 'kid-2' }]);
     const callerSocket = createSocket('parent-1');
     const firstReceiver = createSocket('kid-1');
@@ -158,14 +180,64 @@ describe('EventsGateway call signaling', () => {
     const acceptedEvents = roomEmit.mock.calls.filter(
       ([event]) => event === 'call_accepted',
     );
-    expect(acceptedEvents).toHaveLength(2);
+    expect(acceptedEvents).toHaveLength(6);
     expect(
       [firstReceiver, secondReceiver].filter((socket) =>
         (socket.emit as jest.Mock).mock.calls.some(
           ([event]) => event === 'call_cancelled',
         ),
       ),
+    ).toHaveLength(0);
+  });
+
+  it('keeps direct calls single-winner across two devices', async () => {
+    prisma.user.findFirst.mockResolvedValue({ id: 'kid-1' });
+    const callerSocket = createSocket('parent-1');
+    const firstDevice = createSocket('kid-1');
+    const secondDevice = createSocket('kid-1');
+    const payload = {
+      callId: 'call-direct-12345678',
+      threadId: 'parent-1_kid-1',
+      roomName: 'parent-1_kid-1',
+      callType: 'AUDIO' as const,
+    };
+    await gateway.handleCallInitiate(payload, callerSocket);
+
+    await Promise.all([
+      gateway.handleCallAccept({ callId: payload.callId }, firstDevice),
+      gateway.handleCallAccept({ callId: payload.callId }, secondDevice),
+    ]);
+
+    expect(
+      [firstDevice, secondDevice].filter((socket) =>
+        (socket.emit as jest.Mock).mock.calls.some(
+          ([event]) => event === 'call_cancelled',
+        ),
+      ),
     ).toHaveLength(1);
+  });
+
+  it('lets one participant leave without ending a group conference', async () => {
+    prisma.user.findMany.mockResolvedValue([{ id: 'kid-1' }, { id: 'kid-2' }]);
+    const callerSocket = createSocket('parent-1');
+    const firstReceiver = createSocket('kid-1');
+    const secondReceiver = createSocket('kid-2');
+    const payload = {
+      callId: 'call-leave-12345678',
+      threadId: 'FAMILY_family-1',
+      roomName: 'FAMILY_family-1',
+      callType: 'VIDEO' as const,
+    };
+    await gateway.handleCallInitiate(payload, callerSocket);
+    await gateway.handleCallAccept({ callId: payload.callId }, firstReceiver);
+    await gateway.handleCallAccept({ callId: payload.callId }, secondReceiver);
+
+    await gateway.handleCallLeave({ callId: payload.callId }, firstReceiver);
+
+    expect(redisValues.has(`call:session:${payload.callId}`)).toBe(true);
+    expect(
+      Array.from(redisSets.get(`call:participants:${payload.callId}`) || []),
+    ).toEqual(['parent-1', 'kid-2']);
   });
 
   it('finishes a group call when recipients reject concurrently', async () => {

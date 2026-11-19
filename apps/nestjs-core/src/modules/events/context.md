@@ -41,4 +41,10 @@
 - Phiên gọi được lưu tại `call:session:<callId>`. Khi `CONNECTED`, client gửi `call_heartbeat`; mỗi heartbeat gia hạn phiên và busy lock 90 giây, nhờ đó tiến trình crash sẽ tự được Redis dọn dẹp.
 - Gateway xếp hàng push `INCOMING_CALL`, `CALL_ANSWERED_ELSEWHERE`, `CALL_CANCELLED` và `CALL_ENDED`. Token thiết bị được đăng ký qua `POST /notifications/device-token` và giới hạn 10 token gần nhất mỗi user.
 - `CallLog` lưu trạng thái và thời lượng cuộc gọi trong PostgreSQL. Việc ghi lịch sử là best-effort để lỗi database không chặn signaling; API `GET /chat/call/history` chỉ trả bản ghi thuộc family và có user hiện tại tham gia.
-- `GET /chat/call/session/:callId` phục vụ khôi phục notification/deep link và luôn kiểm tra quyền participant. LiveKit webhook vẫn là hạng mục tiếp theo để đối soát với trạng thái phòng ở tầng hạ tầng.
+- `GET /chat/call/session/:callId` phục vụ khôi phục notification/deep link và luôn kiểm tra quyền participant.
+
+## Group conference và LiveKit webhook (2026-10-17)
+
+- Phiên gọi phân biệt `DIRECT` và `GROUP`. Direct call tiếp tục dùng atomic accepted lock; group call dùng Redis Set `call:participants:<callId>` để nhiều thành viên join/leave độc lập.
+- `POST /webhooks/livekit` xác minh authorization/checksum bằng `WebhookReceiver`. Các event participant join/leave và room finished cập nhật CallLog, duration và cleanup Redis theo hướng idempotent.
+- Mapping `call:room:<roomName>` liên kết webhook LiveKit với call session và được gia hạn theo heartbeat.
