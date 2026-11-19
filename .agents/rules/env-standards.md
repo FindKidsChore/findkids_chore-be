@@ -1,19 +1,8 @@
-# QUY TẮC QUẢN LÝ BIẾN MÔI TRƯỜNG (ENVIRONMENT VARIABLES STANDARDS)
+# Environment and Secrets
 
-Việc quản lý cấu hình tập trung và an toàn là cực kỳ quan trọng trong môi trường Microservices phân tán. AI và Lập trình viên **BẮT BUỘC** tuân thủ các quy tắc sau:
-
-## 1. Luôn Cập nhật file `.env.example`
-
-- BẤT CỨ KHI NÀO thêm, sửa hoặc xóa một biến môi trường trong các file `.env` (như `.env`, `.env.dev`, `.env.prod`), **BẮT BUỘC** phải đồng bộ thay đổi đó (chỉ thêm key, bỏ value thật) vào file `.env.example`.
-- File `.env.example` đóng vai trò là tài liệu để các lập trình viên khác (hoặc luồng CI/CD) biết hệ thống cần cung cấp những cấu hình gì để chạy được.
-
-## 2. Validation Cấu hình (Config Validation)
-
-- Tuyệt đối không sử dụng trực tiếp `process.env.VAR_NAME` rải rác ở khắp nơi trong mã nguồn.
-- Mọi biến môi trường phải được định nghĩa và validate (kiểm tra kiểu dữ liệu, bắt buộc hay không) thông qua **Zod schema** kết hợp với `@nestjs/config`.
-- Nếu một biến môi trường bắt buộc bị thiếu, app phải báo lỗi và **Crash ngay từ lúc khởi động** (Bootstrapping) thay vì lỗi ngầm khi đang chạy.
-
-## 3. Bảo mật Thông tin Nhạy cảm (Secrets Security)
-
-- Không bao giờ được dùng lệnh `console.log()` để in trực tiếp cấu hình hay biến môi trường nhạy cảm ra màn hình.
-- Các biến nhạy cảm (như Secret Keys JWT, Mật khẩu Database DB_PASSWORD, API Keys) tuyệt đối không được ghi cứng (hard-code) vào code hay commit lên Git.
+- Khi thêm/xóa/đổi biến môi trường, cập nhật schema trong `apps/nestjs-core/src/config/env.config.ts` và key mẫu phù hợp trong `.env.example`.
+- Đọc cấu hình qua `ConfigService` hoặc module config hiện có; tránh rải `process.env` trong nghiệp vụ.
+- Biến bắt buộc phải fail fast khi bootstrap; biến optional cần default và ý nghĩa rõ ràng.
+- Không commit `.env`, private key, Firebase service account, database credential, JWT/LiveKit/S3 secret hoặc dữ liệu production.
+- Không in toàn bộ config vào log. Nếu cần chẩn đoán, chỉ log trạng thái có/không hoặc giá trị đã redact.
+- Phân biệt config local/test/staging/production; không dùng fallback development làm giảm an toàn production.
