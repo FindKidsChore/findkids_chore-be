@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, patch
 from types import SimpleNamespace
 import grpc
 import httpx
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 from app.core.config import Settings
 from app.inference.chore_mapping import CHORE_CLASS_MAP
 from app.inference.chore_inference import evaluate, Evaluation
@@ -57,6 +57,17 @@ class ImageTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(images[0].size, (16, 16))
         for image in images:
             image.close()
+
+    async def test_missing_content_type_requires_valid_image(self):
+        image = await self.loader(httpx.Response(200, content=self.png)).download(
+            "https://cdn.example.com/proof.png"
+        )
+        self.assertEqual(image.size, (16, 16))
+        image.close()
+        with self.assertRaises(UnidentifiedImageError):
+            await self.loader(httpx.Response(200, content=b"not an image")).download(
+                "https://cdn.example.com/proof.png"
+            )
 
     async def test_invalid_urls(self):
         for url in ["http://cdn.example.com/a", "https://evil.example/a", "https://cdn.example.com.evil/a",

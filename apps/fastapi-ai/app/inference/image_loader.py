@@ -41,7 +41,9 @@ class ImageLoader:
                 if response.status_code != 200:
                     raise InvalidImage("Image download failed")
                 mime = response.headers.get("content-type", "").split(";")[0].lower()
-                if mime not in ("image/jpeg", "image/png", "image/webp"):
+                # Some trusted CDN objects omit Content-Type; decode() still verifies
+                # the actual image format, dimensions, and frame count below.
+                if mime and mime not in ("image/jpeg", "image/png", "image/webp"):
                     raise InvalidImage("Unsupported image content type")
                 if int(response.headers.get("content-length", "0")) > max_bytes:
                     raise InvalidImage("Image too large")

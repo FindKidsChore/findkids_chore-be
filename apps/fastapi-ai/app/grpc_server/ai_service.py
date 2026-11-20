@@ -1,5 +1,6 @@
 import asyncio
 import random
+from time import perf_counter
 from loguru import logger
 from app.grpc_server import ai_pb2, ai_pb2_grpc
 from app.inference.chore_mapping import CHORE_CLASS_MAP
@@ -16,32 +17,51 @@ class AiServiceServicer(ai_pb2_grpc.AIServiceServicer):
         return ai_pb2.AnalyzeImageResponse(modelVersion="findkids-chore-v1", **kwargs)
 
     async def _analyze(self, request):
-        image = await self.image_loader.download(request.imageUrl)
         try:
-            result = await asyncio.to_thread(self.engine.analyze, image, request.choreType)
+            image = await self.image_loader.download(request.imageUrl)
+        except Exception as error:
+            logger.warning("AI review stage=download error_type={}", type(error).__name__)
+            raise
+        try:
+            try:
+                result = await asyncio.to_thread(self.engine.analyze, image, request.choreType)
+            except Exception as error:
+                logger.warning("AI review stage=inference error_type={}", type(error).__name__)
+                raise
             return self.response(isApproved=result.is_approved, confidence=result.confidence,
                                  detectedLabel=result.detected_label, message=result.message)
         finally:
             image.close()
 
     async def AnalyzeImage(self, request, context):
-        if request.choreType not in CHORE_CLASS_MAP:
-            return self.response(message="UNSUPPORTED_CHORE_TYPE")
-        if not self.engine.ready:
-            return self.response(message="AI_SERVICE_UNAVAILABLE")
-        # Bounded admission: a timed-out/cancelled request keeps its slot until inference finishes.
-        if self.active is not None and not self.active.done():
-            return self.response(message="AI_BUSY")
-        self.active = asyncio.create_task(self._analyze(request))
-        self.active.add_done_callback(lambda task: task.exception() if not task.cancelled() else None)
+        started = perf_counter()
+        response = None
+        chore_type = request.choreType if request.choreType in CHORE_CLASS_MAP else "UNSUPPORTED"
         try:
-            return await asyncio.wait_for(asyncio.shield(self.active),
-                                          self.settings.AI_ANALYSIS_TIMEOUT_SECONDS)
-        except asyncio.TimeoutError:
-            return self.response(message="AI_TIMEOUT")
-        except Exception:
-            logger.warning("AI image analysis failed; manual review required")
-            return self.response(message="AI_SERVICE_UNAVAILABLE")
+            if chore_type == "UNSUPPORTED":
+                response = self.response(message="UNSUPPORTED_CHORE_TYPE")
+            elif not self.engine.ready:
+                response = self.response(message="AI_SERVICE_UNAVAILABLE")
+            # Bounded admission: a timed-out request keeps its slot until inference finishes.
+            elif self.active is not None and not self.active.done():
+                response = self.response(message="AI_BUSY")
+            else:
+                self.active = asyncio.create_task(self._analyze(request))
+                self.active.add_done_callback(lambda task: task.exception() if not task.cancelled() else None)
+                try:
+                    response = await asyncio.wait_for(asyncio.shield(self.active),
+                                                      self.settings.AI_ANALYSIS_TIMEOUT_SECONDS)
+                except asyncio.TimeoutError:
+                    response = self.response(message="AI_TIMEOUT")
+                except Exception:
+                    response = self.response(message="AI_SERVICE_UNAVAILABLE")
+            return response
+        finally:
+            logger.info("AI review chore_type={} result={} approved={} confidence={:.3f} duration_ms={:.0f}",
+                        chore_type, response.message if response else "CANCELLED",
+                        response.isApproved if response else False,
+                        response.confidence if response else 0,
+                        (perf_counter() - started) * 1000)
 
     async def HealthCheck(self, request, context):
         return ai_pb2.HealthCheckResponse(healthy=self.engine.ready, modelVersion="findkids-chore-v1")
