@@ -4,7 +4,7 @@ from threading import Lock
 import math
 from loguru import logger
 
-from app.inference.chore_mapping import CHORE_CLASS_MAP
+from app.inference.chore_mapping import CHORE_CLASS_MAP, MODEL_CLASS_LABELS
 
 
 @dataclass(frozen=True)
@@ -52,7 +52,7 @@ class ChoreInferenceEngine:
         if not path.is_file():
             raise FileNotFoundError("Configured model artifact is missing")
         model = YOLO(str(path))
-        expected = {label for pair in CHORE_CLASS_MAP.values() for label in pair}
+        expected = MODEL_CLASS_LABELS
         if model.task != "detect" or set(model.names.values()) != expected:
             raise ValueError("Model task/classes do not match the chore contract")
         # Warm up before reporting readiness; do not download demo inputs.

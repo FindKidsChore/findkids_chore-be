@@ -7,20 +7,68 @@ from PIL import Image
 import httpx
 from pydantic import ValidationError
 
+from app.inference.chore_mapping import CHORE_CLASS_MAP, MODEL_CLASS_LABELS
 from app.inference.two_tier import Box, Policy, POLICIES, TwoTierEngine, Verdict, gate, roi_bounds
 
 
 class VisionTests(unittest.TestCase):
-    def test_boundaries_and_overlap(self):
-        p = Policy(("bed",), ("book",), "", presence_only=True)
-        for score, expected in [(.399, "FAST_REJECT"), (.4, "VLM"), (.849, "VLM"), (.85, "FAST_APPROVE")]:
-            self.assertEqual(gate(p, [Box("bed", score, (0, 0, 10, 10))])[0], expected)
-        bed = Box("bed", .99, (0, 0, 10, 10))
-        self.assertEqual(gate(p, [bed, Box("book", .9, (4, 4, 20, 20))])[0], "VLM")
-        self.assertEqual(gate(p, [bed, Box("book", .9, (11, 11, 20, 20))])[0], "FAST_APPROVE")
-        self.assertEqual(gate(POLICIES["MAKE_BED"], [bed])[0], "VLM")
-        self.assertEqual(gate(p, [Box("person", .99, bed.xyxy)])[0], "FAST_REJECT")
-        self.assertTrue(all(not v.presence_only for v in POLICIES.values()))
+    def test_coco_routes_only_three_chores_to_gemini(self):
+        e = TwoTierEngine(SimpleNamespace(YOLO_DEVICE="cpu", AI_APPROVAL_THRESHOLD=.8))
+        e.detector_kind = "coco"
+        e.model = Mock(names={0: "bed", 1: "dining table", 2: "bowl", 3: "cup", 4: "sink"})
+        xyxy = Mock()
+        xyxy.tolist.return_value = (10, 20, 30, 60)
+        with Image.new("RGB", (100, 200)) as image, patch.object(e, "judge") as judge:
+            judge.return_value = Verdict(is_approved=True, confidence_score=.9,
+                state_analysis="Đã xong.", feedback="Con làm tốt lắm.")
+            for kind, index in (("MAKE_BED", 0), ("CLEAN_DESK", 1), ("WASH_DISHES", 2)):
+                box = SimpleNamespace(cls=[index], conf=[.9], xyxy=[xyxy])
+                e.model.predict.return_value = [SimpleNamespace(boxes=[box])]
+                result = e.analyze(image, kind)
+                self.assertEqual((result.route, result.message), ("VLM", "AI_APPROVED"))
+            self.assertEqual(judge.call_count, 3)
+            self.assertEqual(judge.call_args.args[0].size, image.size)
+            for kind in ("FOLD_CLOTHES", "TAKE_OUT_TRASH", "CLEAN_ROOM", "FEED_PET"):
+                self.assertEqual(e.analyze(image, kind).route, "MANUAL")
+            e.model.predict.return_value = [SimpleNamespace(boxes=[])]
+            self.assertEqual(e.analyze(image, "MAKE_BED").route, "NO_TARGET")
+
+    def test_paused_types_skip_detector_and_vlm_but_keep_checkpoint_labels(self):
+        self.assertEqual(len(CHORE_CLASS_MAP), 5)
+        self.assertEqual(len(MODEL_CLASS_LABELS), 14)
+        e = TwoTierEngine(SimpleNamespace())
+        e.model = Mock()
+        with Image.new("RGB", (100, 100)) as image, patch.object(e, "judge") as judge:
+            for kind in ("CLEAN_ROOM", "FEED_PET"):
+                self.assertNotIn(kind, CHORE_CLASS_MAP)
+                result = e.analyze(image, kind)
+                self.assertEqual((result.message, result.route), ("UNSUPPORTED_CHORE_TYPE", "MANUAL"))
+            e.model.predict.assert_not_called()
+            judge.assert_not_called()
+
+    def test_trained_state_labels_gate_vlm_without_fast_verdicts(self):
+        self.assertEqual(set(POLICIES), set(CHORE_CLASS_MAP))
+        for chore_type, (positive, negative) in CHORE_CLASS_MAP.items():
+            policy = POLICIES[chore_type]
+            self.assertEqual((policy.positive_label, policy.negative_label), (positive, negative))
+            pos = Box(positive, .9, (0, 0, 20, 20))
+            neg = Box(negative, .9, (0, 0, 20, 20))
+            self.assertEqual(gate(policy, [pos])[0], "VLM")
+            self.assertEqual(gate(policy, [neg])[0], "VLM")
+            self.assertEqual(gate(policy, [pos, neg])[0], "CONFLICT")
+            self.assertEqual(gate(policy, [Box(positive, .49, pos.xyxy)])[0], "NO_TARGET")
+            self.assertEqual(gate(policy, [Box("person", .99, pos.xyxy)])[0], "NO_TARGET")
+
+        e = TwoTierEngine(SimpleNamespace(YOLO_DEVICE="cpu", AI_APPROVAL_THRESHOLD=.8))
+        e.model = Mock(names={0: "dog"})
+        xyxy = Mock()
+        xyxy.tolist.return_value = (0, 0, 20, 20)
+        box = SimpleNamespace(cls=[0], conf=[.99], xyxy=[xyxy])
+        e.model.predict.return_value = [SimpleNamespace(boxes=[box])]
+        with Image.new("RGB", (100, 100)) as image, patch.object(e, "judge") as judge:
+            result = e.analyze(image, "FOLD_CLOTHES")
+        self.assertEqual((result.message, result.route), ("AI_UNCERTAIN", "NO_TARGET"))
+        judge.assert_not_called()
 
     def test_padded_crop_is_clamped_and_invalid_boxes_fail(self):
         self.assertEqual(roi_bounds((10, 20, 30, 60), (100, 200)), (8, 16, 32, 64))
@@ -37,18 +85,19 @@ class VisionTests(unittest.TestCase):
 
     def test_pipeline_calls_judge_only_with_crop_and_only_when_required(self):
         e = TwoTierEngine(SimpleNamespace(YOLO_DEVICE="cpu", AI_APPROVAL_THRESHOLD=.8))
-        e.model = Mock(names={0: "bed"})
+        e.model = Mock(names={0: "bed_made", 1: "bed_unmade"})
         xyxy = Mock()
         xyxy.tolist.return_value = (10, 20, 30, 60)
         box = SimpleNamespace(cls=[0], conf=[.99], xyxy=[xyxy])
+        negative_box = SimpleNamespace(cls=[1], conf=[.99], xyxy=[xyxy])
         with Image.new("RGB", (100, 200)) as im, patch.object(e, "judge") as judge:
             e.model.predict.return_value = [SimpleNamespace(boxes=[])]
-            self.assertEqual(e.analyze(im, "MAKE_BED").route, "FAST_REJECT")
+            self.assertEqual(e.analyze(im, "MAKE_BED").route, "NO_TARGET")
+            judge.assert_not_called()
+            e.model.predict.return_value = [SimpleNamespace(boxes=[box, negative_box])]
+            self.assertEqual(e.analyze(im, "MAKE_BED").route, "CONFLICT")
             judge.assert_not_called()
             e.model.predict.return_value = [SimpleNamespace(boxes=[box])]
-            with patch.dict(POLICIES, {"TEST": Policy(("bed",), (), "", True)}):
-                self.assertTrue(e.analyze(im, "TEST").is_approved)
-            judge.assert_not_called()
             def verdict(crop, code, rubric):
                 self.assertEqual(crop.size, (24, 48))
                 self.assertEqual(code, "MAKE_BED")
@@ -57,6 +106,9 @@ class VisionTests(unittest.TestCase):
             self.assertEqual(e.analyze(im, "MAKE_BED").message, "AI_NOT_COMPLETED")
             judge.side_effect = None
             judge.return_value = Verdict(is_approved=True, confidence_score=.4, state_analysis="Không rõ", feedback="Con chụp lại nhé.")
+            self.assertEqual(e.analyze(im, "MAKE_BED").message, "AI_UNCERTAIN")
+            e.model.predict.return_value = [SimpleNamespace(boxes=[negative_box])]
+            judge.return_value = Verdict(is_approved=True, confidence_score=.9, state_analysis="Gọn", feedback="Con làm tốt rồi.")
             self.assertEqual(e.analyze(im, "MAKE_BED").message, "AI_UNCERTAIN")
 
     def test_local_vlm_wire_format_and_malformed_reply(self):
@@ -99,6 +151,8 @@ class VisionTests(unittest.TestCase):
         self.assertIn("MAKE_BED", kwargs["contents"][0])
         self.assertEqual(kwargs["contents"][1].inline_data.mime_type, "image/jpeg")
         self.assertEqual(kwargs["config"].response_mime_type, "application/json")
+        self.assertEqual(kwargs["config"].response_schema["properties"]["feedback"], {"type": "STRING"})
+        self.assertNotIn("additionalProperties", kwargs["config"].response_schema)
         response.text = "not JSON"
         with patch("google.genai.Client", return_value=client), Image.new("RGB", (24, 48)) as crop:
             with self.assertRaises(ValidationError):

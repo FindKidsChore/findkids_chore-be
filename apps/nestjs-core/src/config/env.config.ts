@@ -6,8 +6,13 @@ export const envSchema = z.object({
     .default('development'),
   AI_GRPC_URL: z.string().default('localhost:50051'),
   TWO_TIER_VISION: z.enum(['true', 'false']).default('false'),
-  TWO_TIER_CHORE_TYPES: z.string().default('MAKE_BED'),
-  AI_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(100).max(60000).default(10000),
+  TWO_TIER_CHORE_TYPES: z.string().default('MAKE_BED,CLEAN_DESK,WASH_DISHES'),
+  AI_REQUEST_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(100)
+    .max(60000)
+    .default(10000),
   AI_APPROVAL_THRESHOLD: z.coerce.number().gt(0).max(1).default(0.8),
   DATABASE_URL: z.string().url(),
   MONGO_URI: z

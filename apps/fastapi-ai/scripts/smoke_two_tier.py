@@ -32,7 +32,7 @@ def main():
         result = engine.analyze(image, args.chore)
         print(f"version={engine.version} route={result.route} result={result.message} "
               f"confidence={result.confidence:.3f} duration_ms={(perf_counter()-start)*1000:.0f}")
-    if not args.image and result.route != "FAST_REJECT":
+    if not args.image and result.route != "NO_TARGET":
         sys.exit("Blank image incorrectly routed.")
     if args.image and result.route != "VLM":
         sys.exit("Detector did not select a target; this was NOT a VLM smoke test.")

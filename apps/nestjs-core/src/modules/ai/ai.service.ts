@@ -3,6 +3,18 @@ import type { ClientGrpc } from '@nestjs/microservices';
 import { Observable, lastValueFrom, timeout } from 'rxjs';
 import { ConfigService } from '@nestjs/config';
 
+export const PAUSED_AI_CHORE_TYPES = new Set([
+  'CLEAN_ROOM',
+  'FEED_PET',
+  'FOLD_CLOTHES',
+  'TAKE_OUT_TRASH',
+]);
+export const COCO_TARGET_LABELS: Record<string, readonly string[]> = {
+  MAKE_BED: ['bed'],
+  CLEAN_DESK: ['dining table'],
+  WASH_DISHES: ['bowl', 'cup', 'sink'],
+};
+
 export interface AnalyzeImageRequest {
   submissionId?: string;
   imageUrl: string;
@@ -59,17 +71,35 @@ export class AiService implements OnModuleInit {
   private readonly logger = new Logger(AiService.name);
   private aiGrpcService: AiGrpcService;
 
-  constructor(@Inject('AI_PACKAGE') private client: ClientGrpc, private config: ConfigService) {}
+  constructor(
+    @Inject('AI_PACKAGE') private client: ClientGrpc,
+    private config: ConfigService,
+  ) {}
 
-  get approvalThreshold(): number { return this.config.get<number>('AI_APPROVAL_THRESHOLD', 0.8); }
-  get twoTierEnabled(): boolean { return String(this.config.get('TWO_TIER_VISION', 'false')).toLowerCase() === 'true'; }
+  get approvalThreshold(): number {
+    return this.config.get<number>('AI_APPROVAL_THRESHOLD', 0.8);
+  }
+  get twoTierEnabled(): boolean {
+    return (
+      String(this.config.get('TWO_TIER_VISION', 'false')).toLowerCase() ===
+      'true'
+    );
+  }
   isTwoTierTypeEnabled(type: string): boolean {
-    return this.config.get<string>('TWO_TIER_CHORE_TYPES', 'MAKE_BED').split(',').some(t => t.trim() === type);
+    return (
+      !PAUSED_AI_CHORE_TYPES.has(type) &&
+      this.config
+        .get<string>('TWO_TIER_CHORE_TYPES', 'MAKE_BED,CLEAN_DESK,WASH_DISHES')
+        .split(',')
+        .some((t) => t.trim() === type)
+    );
   }
   private failures = 0;
   private retryAt = 0;
   private probing = false;
-  private get requestTimeout(): number { return this.config.get<number>('AI_REQUEST_TIMEOUT_MS', 10000); }
+  private get requestTimeout(): number {
+    return this.config.get<number>('AI_REQUEST_TIMEOUT_MS', 10000);
+  }
 
   /**
    * Khởi tạo kết nối gRPC tới AI Service khi module được load.
@@ -91,27 +121,45 @@ export class AiService implements OnModuleInit {
     choreType: string,
     submissionId?: string,
   ): Promise<AnalyzeImageResponse> {
-    const unavailable = { isApproved: false, confidence: 0, message: 'AI_SERVICE_UNAVAILABLE' };
+    if (PAUSED_AI_CHORE_TYPES.has(choreType)) {
+      return {
+        isApproved: false,
+        confidence: 0,
+        message: 'UNSUPPORTED_CHORE_TYPE',
+      };
+    }
+    const unavailable = {
+      isApproved: false,
+      confidence: 0,
+      message: 'AI_SERVICE_UNAVAILABLE',
+    };
     if (this.retryAt > Date.now() || this.probing) return unavailable;
     if (this.retryAt) this.probing = true;
     try {
-      this.logger.debug("Sending chore proof for AI analysis");
+      this.logger.debug('Sending chore proof for AI analysis');
       const result = await lastValueFrom(
-        this.aiGrpcService.analyzeImage({ imageUrl, choreType, submissionId }).pipe(timeout(this.requestTimeout)),
+        this.aiGrpcService
+          .analyzeImage({ imageUrl, choreType, submissionId })
+          .pipe(timeout(this.requestTimeout)),
       );
       this.logger.log(
         `AI Result: Approved=${result.isApproved}, Confidence=${result.confidence}`,
       );
-      if (!Number.isFinite(result.confidence) || result.confidence < 0 || result.confidence > 1) {
+      if (
+        !Number.isFinite(result.confidence) ||
+        result.confidence < 0 ||
+        result.confidence > 1
+      ) {
         throw new Error('Invalid AI confidence');
       }
-      if (['AI_TIMEOUT', 'AI_SERVICE_UNAVAILABLE'].includes(result.message)) throw new Error('AI unavailable');
+      if (['AI_TIMEOUT', 'AI_SERVICE_UNAVAILABLE'].includes(result.message))
+        throw new Error('AI unavailable');
       this.failures = 0;
       this.retryAt = 0;
       return result;
-    } catch (error) {
+    } catch {
       if (++this.failures >= 3) this.retryAt = Date.now() + 15000;
-      this.logger.warn("AI analysis unavailable; manual review required");
+      this.logger.warn('AI analysis unavailable; manual review required');
       // Fallback response if AI is down
       return {
         isApproved: false,
@@ -134,7 +182,9 @@ export class AiService implements OnModuleInit {
     try {
       this.logger.log(`Sending dashboard data to AI for insights generation`);
       const result = await lastValueFrom(
-        this.aiGrpcService.generateInsights({ data: promptData }).pipe(timeout(this.requestTimeout)),
+        this.aiGrpcService
+          .generateInsights({ data: promptData })
+          .pipe(timeout(this.requestTimeout)),
       );
       this.logger.log(`AI Insights generated successfully`);
       return result.insightsJson;
@@ -161,11 +211,13 @@ export class AiService implements OnModuleInit {
     try {
       this.logger.log(`Requesting Family Recap for family ${familyId}`);
       const result = await lastValueFrom(
-        this.aiGrpcService.generateFamilyRecap({
-          familyId,
-          completedChoresCount,
-          totalStarsEarned,
-        }).pipe(timeout(this.requestTimeout)),
+        this.aiGrpcService
+          .generateFamilyRecap({
+            familyId,
+            completedChoresCount,
+            totalStarsEarned,
+          })
+          .pipe(timeout(this.requestTimeout)),
       );
       return result.recapMessage;
     } catch (error) {

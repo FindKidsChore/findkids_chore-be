@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     YOLO_MODEL_PATH: str = "models/findkids-chore-v1.pt"
     YOLO_DEVICE: str = "cpu"
     TWO_TIER_VISION: bool = False
-    OBJECT_MODEL_PATH: str = "yolov8n.pt"
+    OBJECT_MODEL_PATH: str = "models/findkids-chore-v1.pt"
     VLM_PROVIDER: str = "gemini"
     GEMINI_VLM_MODEL: str = "gemini-2.5-flash-lite"
     GEMINI_RECAP_MODEL: str = "gemini-3.5-flash-lite"

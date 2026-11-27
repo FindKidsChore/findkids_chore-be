@@ -15,7 +15,7 @@ from app.grpc_server.ai_service import AiServiceServicer
 
 
 class EvaluationTests(unittest.TestCase):
-    def test_all_seven_pairs(self):
+    def test_all_active_pairs(self):
         for kind, (positive, negative) in CHORE_CLASS_MAP.items():
             with self.subTest(kind=kind):
                 self.assertTrue(evaluate(kind, [(positive, .9)]).is_approved)
@@ -23,6 +23,12 @@ class EvaluationTests(unittest.TestCase):
                 self.assertFalse(evaluate(kind, [(positive, .99), (negative, .5)]).is_approved)
                 self.assertFalse(evaluate(kind, [(positive, .79)]).is_approved)
                 self.assertTrue(evaluate(kind, [(positive, .8)]).is_approved)
+
+    def test_paused_types_cannot_approve(self):
+        for kind, label in [("CLEAN_ROOM", "tidy_room"), ("FEED_PET", "pet_bowl_full")]:
+            result = evaluate(kind, [(label, .99)])
+            self.assertFalse(result.is_approved)
+            self.assertEqual(result.message, "UNSUPPORTED_CHORE_TYPE")
 
     def test_unrelated_stronger_box_does_not_hide_relevant_evidence(self):
         result = evaluate("MAKE_BED", [("tidy_desk", .99), ("bed_made", .9)])
@@ -169,6 +175,20 @@ class GrpcTests(unittest.IsolatedAsyncioTestCase):
         self.servicer.engine.ready = False
         health = await self.stub.HealthCheck(ai_pb2.HealthCheckRequest())
         self.assertFalse(health.healthy)
+
+    async def test_final_grpc_error_logs_type_without_exception_payload(self):
+        # Covers failures after inference too, such as a malformed gRPC response.
+        self.servicer.engine.analyze = lambda image, kind: SimpleNamespace(
+            is_approved=False, confidence=0, detected_label="", message="AI_UNCERTAIN",
+            feedback=object(), route="VLM")
+        request = ai_pb2.AnalyzeImageRequest(choreType="MAKE_BED", submissionId="6d1370cc-e40a-4d77-8c57-e018b922d308")
+        with patch("app.grpc_server.ai_service.logger.warning") as warning:
+            result = await self.stub.AnalyzeImage(request)
+        self.assertEqual(result.message, "AI_SERVICE_UNAVAILABLE")
+        lines = [template.format(*args) for template, *args in (call.args for call in warning.call_args_list)]
+        self.assertTrue(any("stage=grpc_wait" in line and "error_type=TypeError" in line
+                            and request.submissionId in line for line in lines))
+        self.assertFalse(any("https://" in line or "secret" in line for line in lines))
 
     async def test_timeout_keeps_slot_until_work_finishes(self):
         async def slow(url):

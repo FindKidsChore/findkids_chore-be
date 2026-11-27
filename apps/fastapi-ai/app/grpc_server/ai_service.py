@@ -48,6 +48,10 @@ class AiServiceServicer(ai_pb2_grpc.AIServiceServicer):
         response = None
         chore_type = request.choreType if request.choreType in CHORE_CLASS_MAP else "UNSUPPORTED"
         try:
+            correlation = str(UUID(request.submissionId))
+        except (ValueError, AttributeError, TypeError):
+            correlation = "-"
+        try:
             if chore_type == "UNSUPPORTED":
                 response = self.response(message="UNSUPPORTED_CHORE_TYPE")
             elif not self.engine.ready:
@@ -62,15 +66,15 @@ class AiServiceServicer(ai_pb2_grpc.AIServiceServicer):
                     response = await asyncio.wait_for(asyncio.shield(self.active),
                                                       self.settings.AI_ANALYSIS_TIMEOUT_SECONDS)
                 except asyncio.TimeoutError:
+                    logger.warning("AI review stage=grpc_wait submission={} chore_type={} result=AI_TIMEOUT", correlation, chore_type)
                     response = self.response(message="AI_TIMEOUT")
-                except Exception:
+                except Exception as error:
+                    # Exception messages may contain provider payloads or signed URLs.
+                    logger.warning("AI review stage=grpc_wait submission={} chore_type={} error_type={} result=AI_SERVICE_UNAVAILABLE",
+                                   correlation, chore_type, type(error).__name__)
                     response = self.response(message="AI_SERVICE_UNAVAILABLE")
             return response
         finally:
-            try:
-                correlation = str(UUID(request.submissionId))
-            except (ValueError, AttributeError, TypeError):
-                correlation = "-"
             logger.info("AI review submission={} version={} route={} chore_type={} result={} approved={} confidence={:.3f} duration_ms={:.0f}",
                         correlation, response.modelVersion if response else "-", response.route if response else "-",
                         chore_type, response.message if response else "CANCELLED",

@@ -10,21 +10,48 @@ import httpx
 from loguru import logger
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from app.inference.chore_mapping import CHORE_CLASS_MAP, MODEL_CLASS_LABELS
 
 
 @dataclass(frozen=True)
 class Policy:
-    targets: tuple
-    clutter: tuple
+    positive_label: str
+    negative_label: str
     rubric: str
-    presence_only: bool = False
 
 
 POLICIES = {
-    "MAKE_BED": Policy(("bed",), ("bottle", "backpack", "book"),
+    "MAKE_BED": Policy(*CHORE_CLASS_MAP["MAKE_BED"],
                        "Đạt: chăn phẳng hoặc gấp gọn, gối ngay ngắn. Chưa đạt: chăn còn cuộn, đồ vương trên giường."),
-    "CLEAN_DESK": Policy(("dining table",), ("bottle", "backpack"),
+    # CLEAN_ROOM tạm tắt; giữ mẫu việc để phụ huynh duyệt.
+    # "CLEAN_ROOM": Policy(*CHORE_CLASS_MAP["CLEAN_ROOM"],
+    #                      "Đạt: sàn và khu vực nhìn thấy được dọn gọn, đồ dùng để đúng chỗ. "
+    #                      "Chưa đạt: đồ vương vãi hoặc sàn còn bừa bộn. Nếu ảnh chỉ cho thấy một góc nhỏ, đặt confidence_score=0."),
+    "FOLD_CLOTHES": Policy(*CHORE_CLASS_MAP["FOLD_CLOTHES"],
+                           "Đạt: quần áo đã gấp gọn, các nếp xếp rõ ràng. "
+                           "Chưa đạt: quần áo còn trải hoặc cuộn lộn xộn. Nếu không thấy rõ quần áo, đặt confidence_score=0."),
+    "CLEAN_DESK": Policy(*CHORE_CLASS_MAP["CLEAN_DESK"],
                          "Đạt: đồ học tập xếp gọn, mặt bàn có chỗ trống. Chưa đạt: đồ nằm lộn xộn."),
+    # FEED_PET tạm tắt; giữ mẫu việc để phụ huynh duyệt.
+    # "FEED_PET": Policy(*CHORE_CLASS_MAP["FEED_PET"],
+    #                    "Đạt chỉ khi thấy thức ăn trong bát dành cho thú cưng và bát đã được đặt sẵn cho ăn. "
+    #                    "Bát rỗng hoặc chỉ thấy thú cưng thì chưa đạt. Nếu không rõ bát có thức ăn, "
+    #                    "không suy đoán bé đã cho ăn; đặt confidence_score=0."),
+    "WASH_DISHES": Policy(*CHORE_CLASS_MAP["WASH_DISHES"],
+                          "Đạt chỉ khi thấy chén, bát hoặc ly đã sạch, không còn thức ăn hay vết bẩn, "
+                          "được đặt gọn. Bát hoặc ly rỗng không tự chứng minh đã rửa. "
+                          "Nếu không nhìn rõ độ sạch của chén bát, đặt confidence_score=0."),
+    "TAKE_OUT_TRASH": Policy(*CHORE_CLASS_MAP["TAKE_OUT_TRASH"],
+                             "Chỉ đánh giá trạng thái nhìn thấy: thùng rác đã trống và khu vực quanh thùng sạch. "
+                             "Thùng còn đầy hoặc rác bên cạnh là chưa đạt. Một thùng có nắp đóng không chứng minh đã đổ rác; "
+                             "nếu không thấy rõ bên trong, đặt confidence_score=0."),
+}
+
+# COCO detects context objects, not whether a chore is complete. Gemini alone judges state.
+COCO_TARGETS = {
+    "MAKE_BED": ("bed",),
+    "CLEAN_DESK": ("dining table",),
+    "WASH_DISHES": ("bowl", "cup", "sink"),
 }
 
 
@@ -35,16 +62,13 @@ class Box:
     xyxy: tuple
 
 
-def overlaps(a, b):
-    return min(a[2], b[2]) > max(a[0], b[0]) and min(a[3], b[3]) > max(a[1], b[1])
-
-
 def gate(policy, boxes):
-    target = max((b for b in boxes if b.label in policy.targets), key=lambda b: b.score, default=None)
-    if target is None or target.score < .40:
-        return "FAST_REJECT", target
-    conflict = any(b.label in policy.clutter and overlaps(b.xyxy, target.xyxy) for b in boxes)
-    return ("FAST_APPROVE" if policy.presence_only and target.score >= .85 and not conflict else "VLM"), target
+    positive = max((b for b in boxes if b.label == policy.positive_label), key=lambda b: b.score, default=None)
+    negative = max((b for b in boxes if b.label == policy.negative_label), key=lambda b: b.score, default=None)
+    if positive and negative and positive.score >= .5 and negative.score >= .5:
+        return "CONFLICT", None
+    target = max((b for b in (positive, negative) if b is not None), key=lambda b: b.score, default=None)
+    return ("VLM" if target and target.score >= .5 else "NO_TARGET"), target
 
 
 def roi_bounds(coords, size):
@@ -72,6 +96,18 @@ class Verdict(BaseModel):
         return value
 
 
+def clean_schema_for_gemini(schema: dict) -> dict:
+    # Gemini accepts only a subset of JSON Schema. Keep strict validation locally.
+    return {
+        "type": "OBJECT",
+        "properties": {
+            name: {"type": {"boolean": "BOOLEAN", "number": "NUMBER", "string": "STRING"}[field["type"]]}
+            for name, field in schema["properties"].items()
+        },
+        "required": schema["required"],
+    }
+
+
 @dataclass(frozen=True)
 class Decision:
     message: str
@@ -85,11 +121,12 @@ class Decision:
 
 class TwoTierEngine:
     version = "findkids-vision-v2"
-    rubric_version = "household-state-v1"
+    rubric_version = "household-state-v2"
 
     def __init__(self, settings):
         self.settings = settings
         self.model = None
+        self.detector_kind = "trained"
         self.lock = Lock()
 
     @property
@@ -110,13 +147,21 @@ class TwoTierEngine:
 
     def load(self):
         from ultralytics import YOLO
-        path = Path(__file__).resolve().parents[2] / self.settings.OBJECT_MODEL_PATH
+        path = Path(self.settings.OBJECT_MODEL_PATH)
+        if not path.is_absolute():
+            path = Path(__file__).resolve().parents[2] / path
         if not path.is_file():
-            raise FileNotFoundError("Object detector missing")
+            raise FileNotFoundError("Trained chore detector missing")
         model = YOLO(str(path))
-        required = {v for p in POLICIES.values() for v in p.targets + p.clutter}
-        if model.task != "detect" or not required.issubset(model.names.values()):
-            raise ValueError("Object detector labels do not match")
+        names = set(model.names.values())
+        if model.task != "detect":
+            raise ValueError("Detector must be an object detector")
+        if names == MODEL_CLASS_LABELS:
+            self.detector_kind = "trained"
+        elif {"bed", "dining table", "bowl", "cup", "sink"} <= names and len(names) == 80:
+            self.detector_kind = "coco"
+        else:
+            raise ValueError("Trained chore detector labels do not match")
         with Image.new("RGB", (640, 640)) as blank:
             model.predict(blank, imgsz=640, device=self.settings.YOLO_DEVICE, verbose=False)
         self.model = model
@@ -148,45 +193,60 @@ class TwoTierEngine:
         from google.genai import types
 
         # Keep the key and ROI on the server. Never send the original image URL.
-        with genai.Client(
-            api_key=self.settings.AI_API_KEY,
-            http_options=types.HttpOptions(timeout=int(self.settings.AI_ANALYSIS_TIMEOUT_SECONDS * 1000)),
-        ) as client:
-            response = client.models.generate_content(
-                model=self.settings.GEMINI_VLM_MODEL,
-                contents=[prompt, types.Part.from_bytes(data=jpeg, mime_type="image/jpeg")],
-                config=types.GenerateContentConfig(
-                    temperature=0,
-                    max_output_tokens=320,
-                    response_mime_type="application/json",
-                    response_schema=Verdict,
-                ),
-            )
+        gemini_schema = clean_schema_for_gemini(Verdict.model_json_schema())
+        try:
+            with genai.Client(
+                api_key=self.settings.AI_API_KEY,
+                http_options=types.HttpOptions(timeout=int(self.settings.AI_ANALYSIS_TIMEOUT_SECONDS * 1000)),
+            ) as client:
+                response = client.models.generate_content(
+                    model=self.settings.GEMINI_VLM_MODEL,
+                    contents=[prompt, types.Part.from_bytes(data=jpeg, mime_type="image/jpeg")],
+                    config=types.GenerateContentConfig(
+                        temperature=0,
+                        max_output_tokens=320,
+                        response_mime_type="application/json",
+                        response_schema=gemini_schema,
+                        automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+                    ),
+                )
+        except Exception as exc:
+            code = getattr(exc, "code", None)
+            status = getattr(exc, "status", None)
+            logger.warning("Gemini VLM call failed: error_type={} http_code={} status={}",
+                           type(exc).__name__, code if isinstance(code, int) else "unknown",
+                           status if isinstance(status, str) and status.replace("_", "").isupper() else "unknown")
+            raise
         if not response.text:
             raise ValueError("Gemini returned no verdict")
         return Verdict.model_validate_json(response.text)
 
     def analyze(self, image, chore_type):
         policy = POLICIES.get(chore_type)
-        if not policy:
+        if not policy or (self.detector_kind == "coco" and chore_type not in COCO_TARGETS):
             return Decision("UNSUPPORTED_CHORE_TYPE", "MANUAL")
         with self.lock:
             result = self.model.predict(image, imgsz=640, rect=False, conf=.25,
                                         device=self.settings.YOLO_DEVICE, verbose=False)[0]
             boxes = [Box(self.model.names[int(b.cls[0])], float(b.conf[0]), b.xyxy[0].tolist())
                      for b in result.boxes]
-        route, target = gate(policy, boxes)
-        logger.info("AI vision v2 chore={} route={} top_detections={}", chore_type, route,
+        if self.detector_kind == "coco":
+            target = max((b for b in boxes if b.label in COCO_TARGETS[chore_type] and b.score >= .5),
+                         key=lambda b: b.score, default=None)
+            route = "VLM" if target else "NO_TARGET"
+        else:
+            route, target = gate(policy, boxes)
+        logger.info("AI vision v2 chore={} detector={} route={} top_detections={}", chore_type, self.detector_kind, route,
                     [(b.label, round(b.score, 3)) for b in sorted(boxes, key=lambda b: -b.score)[:5]])
-        if route == "FAST_REJECT":
-            return Decision("AI_NOT_COMPLETED", route, confidence=target.score if target else 0,
-                            detected_label=target.label if target else "",
-                            feedback="Bé chụp lại toàn bộ khu vực cần dọn, ở chỗ đủ sáng nhé.")
-        if route == "FAST_APPROVE":
-            return Decision("AI_APPROVED", route, True, target.score, target.label)
-        with image.crop(roi_bounds(target.xyxy, image.size)) as crop:
+        if route in ("NO_TARGET", "CONFLICT"):
+            return Decision("AI_UNCERTAIN", route)
+        # COCO object boxes may omit the surrounding mess; give Gemini the full scene.
+        bounds = (0, 0, *image.size) if self.detector_kind == "coco" else roi_bounds(target.xyxy, image.size)
+        with image.crop(bounds) as crop:
             verdict = self.judge(crop, chore_type, policy.rubric)
         if verdict.confidence_score < self.settings.AI_APPROVAL_THRESHOLD:
+            return Decision("AI_UNCERTAIN", route)
+        if self.detector_kind == "trained" and verdict.is_approved and target.label != policy.positive_label:
             return Decision("AI_UNCERTAIN", route)
         return Decision("AI_APPROVED" if verdict.is_approved else "AI_NOT_COMPLETED", route,
                         verdict.is_approved, verdict.confidence_score, target.label,

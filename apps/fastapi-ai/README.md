@@ -2,10 +2,10 @@
 
 ## Bật thử AI Vision hai tầng (chưa bật mặc định)
 
-Cho phép theo loại việc ở Core bằng `TWO_TIER_CHORE_TYPES`. Khi bật cờ tổng, mặc định chỉ cho `MAKE_BED`; sau khi kiểm tra bàn học thật mới thêm `CLEAN_DESK` (danh sách cách nhau bằng dấu phẩy). Việc không nằm trong danh sách sẽ không tiêu lượt AI.
+Cho phép theo loại việc ở Core bằng `TWO_TIER_CHORE_TYPES`. Pilot hiện chỉ bật `MAKE_BED,CLEAN_DESK,WASH_DISHES`; `CLEAN_ROOM`, `FEED_PET`, `FOLD_CLOTHES`, `TAKE_OUT_TRASH` để phụ huynh duyệt, kể cả nhiệm vụ AI đã tạo. Không tiêu lượt AI cho việc tạm tắt.
 
-1. Tầng 1 dùng checkpoint COCO `yolov8n.pt` trong service (SHA-256 `f59b3d833e2ff32e194b5bb8e08d211dc7c5bdf144b90d2c8412c47ccfc83b36`), không dùng model 14 nhãn trạng thái thay thế. **Dọn giường** dùng lớp `bed`; **Dọn bàn** thử với `dining table` (không bao phủ mọi kiểu bàn học). Dọn phòng, gấp quần áo, cho thú cưng ăn, rửa chén, đổ rác chuyển phụ huynh: chưa có lớp/rubric đã xác nhận. Cả hai việc được hỗ trợ đều cần VLM, kể cả YOLO thấy vật thể rất rõ.
-2. Để trình bày khóa luận, chọn `VLM_PROVIDER=gemini` (mặc định của pipeline v2), đặt `GEMINI_VLM_MODEL` theo model đã chọn và `AI_API_KEY` **chỉ ở server** (dùng chung với recap/ý định chat). FastAPI gửi ảnh ROI JPEG cùng rubric tới Gemini; không gửi ảnh gốc, URL ảnh, tên hoặc ID bé. Cần mạng tới Gemini, quota và quyền sử dụng ảnh phù hợp. **Không gửi ảnh thật của trẻ qua Free Tier khi chưa giải quyết quyền riêng tư/đồng ý**; theo [bảng giá Gemini](https://ai.google.dev/gemini-api/docs/pricing), dữ liệu Free Tier có thể dùng để cải thiện sản phẩm, khác Paid Tier. Không ghi key hoặc ảnh vào log.
+1. Tầng 1 hiện dùng `yolov8n.pt` tìm vật thể COCO: `bed` cho dọn giường, `dining table` cho dọn bàn, `bowl/cup/sink` cho rửa chén bát. Chỉ khi có vật thể liên quan đủ tin cậy mới gửi ảnh đầy đủ sang Gemini; YOLO không xác nhận việc hoàn thành. Gemini đánh giá trạng thái theo rubric, Core chỉ duyệt khi verdict đủ ngưỡng. Không thấy vật thể trả `NO_TARGET` và không tiêu lượt. Checkpoint tự train `models/findkids-chore-v1.pt` vẫn giữ nguyên, có thể chọn lại bằng `OBJECT_MODEL_PATH` sau khi kiểm thử.
+2. Để trình bày khóa luận, chọn `VLM_PROVIDER=gemini` (mặc định của pipeline v2), đặt `GEMINI_VLM_MODEL` theo model đã chọn và `AI_API_KEY` **chỉ ở server** (dùng chung với recap/ý định chat). Với YOLOv8n, FastAPI gửi ảnh JPEG toàn khung cùng rubric tới Gemini để nhìn được bối cảnh xung quanh vật thể; không gửi URL ảnh, tên hoặc ID bé. Cần tránh ảnh lộ thông tin riêng tư trong khung hình. Cần mạng tới Gemini, quota và quyền sử dụng ảnh phù hợp. **Không gửi ảnh thật của trẻ qua Free Tier khi chưa giải quyết quyền riêng tư/đồng ý**; theo [bảng giá Gemini](https://ai.google.dev/gemini-api/docs/pricing), dữ liệu Free Tier có thể dùng để cải thiện sản phẩm, khác Paid Tier. Không ghi key hoặc ảnh vào log.
    Adapter cục bộ vẫn giữ nguyên: đặt `VLM_PROVIDER=local`, chạy VLM ở cùng network namespace với FastAPI. Ví dụ trên máy tương thích có [vLLM](https://docs.vllm.ai/en/stable/cli/serve/) và đã tải [Qwen2-VL-2B-Instruct](https://huggingface.co/Qwen/Qwen2-VL-2B-Instruct): `vllm serve /models/Qwen2-VL-2B-Instruct --host 127.0.0.1 --port 8080 --served-model-name Qwen2-VL-2B-Instruct`. Không tự động chuyển sang Gemini/local khi provider kia lỗi; lỗi không tiêu lượt AI.
 3. Chạy smoke tại `apps/fastapi-ai`: `python scripts/smoke_two_tier.py` kiểm tra ảnh trắng, không cần VLM. Tiếp theo dùng hai ảnh **được phép dùng**, lần lượt `python scripts/smoke_two_tier.py --chore MAKE_BED --image <anh-dat.jpg> --expect AI_APPROVED` và ảnh chưa đạt với `--expect AI_NOT_COMPLETED`. Có ảnh mà không đi qua VLM thì script **không** báo smoke VLM thành công. Đối chiếu phản hồi tiếng Việt trên điện thoại trước khi thử với bé.
 4. Triển khai migration mới của Core lên **DB thử nghiệm được chọn rõ ràng** trước khi chạy binary mới (kể cả khi tắt cờ); cập nhật Prisma Client, Core/Worker và Mobile. Test DB tạm độc lập từ root BE: `node apps/nestjs-core/scripts/smoke-ai-attempts.cjs` (cần Docker image postgres:15-alpine, đã build Core). Không chạy reset DB. Khi hai smoke đạt, đặt `TWO_TIER_VISION=true` ở **cả FastAPI và Core**, cấu hình host ảnh như bên dưới, khởi động lại. Ví dụ ngân sách: FastAPI `AI_ANALYSIS_TIMEOUT_SECONDS=30`, Core `AI_REQUEST_TIMEOUT_MS=35000`, Mobile submit 45s; đây là cấu hình thử, không phải số đo. HTTP 200 ở `/health/ready` của v2 nghĩa là YOLO đã nạp và provider được cấu hình; với Gemini, **không** bảo đảm API key hợp lệ, mạng ổn hay còn quota. Chỉ smoke với ảnh được phép dùng mới xác nhận request Gemini thật.
@@ -13,7 +13,7 @@ Cho phép theo loại việc ở Core bằng `TWO_TIER_CHORE_TYPES`. Khi bật c
 
 ## Chế độ cũ (mặc định)
 
-Service này nạp mô hình YOLO đã huấn luyện tại `models/findkids-chore-v1.pt`, mở HTTP readiness ở cổng 8000 và gRPC `AIService` ở cổng 50051. Chạy **một** Uvicorn worker để tránh nạp nhiều bản mô hình và tranh chấp cổng gRPC.
+Chế độ cũ vẫn nạp `YOLO_MODEL_PATH=models/findkids-chore-v1.pt`, chỉ dùng YOLO, không hỏi VLM. Chế độ hai tầng nạp `OBJECT_MODEL_PATH` (hiện là `yolov8n.pt`); chỉ một engine được nạp mỗi lần khởi động. Service mở HTTP readiness ở cổng 8000 và gRPC ở cổng 50051. Chạy **một** Uvicorn worker để tránh nạp nhiều model và tranh chấp cổng gRPC.
 
 ## Cấu hình và chạy
 
@@ -27,7 +27,7 @@ Backend NestJS cần `AI_GRPC_URL`, `AI_REQUEST_TIMEOUT_MS` và `AI_APPROVAL_THR
 
 ## Quy tắc duyệt
 
-Chỉ bảy mã `MAKE_BED`, `CLEAN_ROOM`, `FOLD_CLOTHES`, `CLEAN_DESK`, `FEED_PET`, `WASH_DISHES`, `TAKE_OUT_TRASH` có ánh xạ nhãn của mô hình. Nhiệm vụ phải có ảnh và bật AI review. Chỉ tự duyệt khi thấy nhãn hoàn thành đúng mã nhiệm vụ, vượt ngưỡng và không có nhãn đối nghịch; mọi lỗi tải ảnh, mô hình, timeout hoặc kết quả mơ hồ đều chờ phụ huynh. Hệ thống không tự từ chối hay trừ sao.
+Hiện chỉ ba mã `MAKE_BED`, `CLEAN_DESK`, `WASH_DISHES` dùng AI hai tầng với YOLOv8n. Bốn mã còn lại chuyển phụ huynh duyệt; không xóa enum hoặc dữ liệu cũ. Ảnh phải có vật thể liên quan và Gemini phải trả verdict hợp lệ đủ ngưỡng. YOLOv8n không tự chứng minh việc hoàn thành; kết quả mơ hồ không tiêu lượt. Hệ thống không tự từ chối hay trừ sao.
 
 Model là bộ phân loại chứng cứ hình ảnh, không chứng minh tuyệt đối trẻ đã làm việc; cần thử trên ảnh thực của từng lớp trước khi bật rộng rãi. Tên nhiệm vụ có thể sửa và không được dùng để suy ra nhãn.
 

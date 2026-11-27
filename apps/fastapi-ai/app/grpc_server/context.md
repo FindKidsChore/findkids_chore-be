@@ -1,6 +1,6 @@
 # FastAPI AI gRPC context
 
-Khi `TWO_TIER_VISION=true`, `TwoTierEngine` thay cho engine v1 mô tả bên dưới. `VLM_PROVIDER=gemini` cho demo khóa luận; `local` giữ adapter cũ. RPC trả thêm route/feedback/stateAnalysis, log UUID lần gửi (không log URL); readiness kiểm tra detector và cấu hình provider (Gemini chỉ kiểm tra có key, không gọi API). Lỗi kỹ thuật/quota/JSON sai/không chắc không phải kết luận chưa đạt, không tiêu lượt ở Core. Cấu hình, hai mã đang hỗ trợ và smoke test xem README của service.
+Khi `TWO_TIER_VISION=true`, `TwoTierEngine` nạp `OBJECT_MODEL_PATH=yolov8n.pt` cho tầng 1 và dùng Gemini làm tầng 2. Ba loại việc đang bật: `MAKE_BED` (bed), `CLEAN_DESK` (dining table), `WASH_DISHES` (bowl/cup/sink). COCO chỉ phát hiện vật thể liên quan; Gemini nhận ảnh đầy đủ và quyết định trạng thái. Không thấy vật thể trả `NO_TARGET`/`AI_UNCERTAIN` không tiêu lượt. Bốn loại còn lại tạm chuyển phụ huynh. Checkpoint tự train 14 nhãn vẫn được giữ, engine có thể nạp lại khi đổi đường dẫn. Readiness chỉ kiểm tra model và cấu hình provider, không chứng minh Gemini hoạt động hay còn quota.
 
 `main.py` nạp mô hình đã huấn luyện `models/findkids-chore-v1.pt` một lần trong FastAPI lifespan, khởi chạy `grpc.aio.server` trên cổng `AI_GRPC_PORT` (mặc định 50051) và dừng server khi shutdown. Chạy một Uvicorn worker; HTTP `GET /health/ready` chỉ trả 200 khi mô hình đã nạp thành công.
 
