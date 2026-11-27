@@ -29,6 +29,8 @@ export const CreateChoreSchema = z.object({
 export const UpdateChoreSchema = CreateChoreSchema.partial();
 
 export const SubmitChoreSchema = z.object({
+  submissionId: z.string().uuid().optional(),
+  requestParentReview: z.boolean().optional(),
   proofImageUrl: z.string().url().optional(),
 });
 

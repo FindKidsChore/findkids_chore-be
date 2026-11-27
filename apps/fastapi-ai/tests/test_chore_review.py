@@ -8,7 +8,7 @@ import httpx
 from PIL import Image, UnidentifiedImageError
 from app.core.config import Settings
 from app.inference.chore_mapping import CHORE_CLASS_MAP
-from app.inference.chore_inference import evaluate, Evaluation
+from app.inference.chore_inference import evaluate, Evaluation, ChoreInferenceEngine
 from app.inference.image_loader import ImageLoader, InvalidImage
 from app.grpc_server import ai_pb2, ai_pb2_grpc
 from app.grpc_server.ai_service import AiServiceServicer
@@ -35,6 +35,39 @@ class EvaluationTests(unittest.TestCase):
                                  ("MAKE_BED", [("bed_made", float("nan"))]),
                                  ("MAKE_BED", [("bed_made", 90)])]:
             self.assertFalse(evaluate(kind, detections).is_approved)
+
+
+class InferenceLogTests(unittest.TestCase):
+    def test_logs_detected_labels_and_reason_without_image_data(self):
+        engine = ChoreInferenceEngine(Settings(_env_file=None))
+        boxes = [SimpleNamespace(cls=[0], conf=[.87]), SimpleNamespace(cls=[1], conf=[.62])]
+        engine.model = SimpleNamespace(
+            names={0: "bed_made", 1: "bed_unmade"},
+            predict=lambda image, **kwargs: [SimpleNamespace(boxes=boxes)],
+        )
+        with patch("app.inference.chore_inference.logger.info") as log:
+            result = engine.analyze(object(), "MAKE_BED")
+        self.assertEqual(result.message, "AI_CONFLICTING_EVIDENCE")
+        template, *values = log.call_args.args
+        rendered = template.format(*values)
+        self.assertIn("top_detections=bed_made:0.870,bed_unmade:0.620", rendered)
+        self.assertIn("positive=0.870 negative=0.620", rendered)
+        self.assertIn("result=AI_CONFLICTING_EVIDENCE approved=False", rendered)
+        self.assertNotIn("imageUrl", rendered)
+
+    def test_logs_no_detection_without_implying_image_is_wrong(self):
+        engine = ChoreInferenceEngine(Settings(_env_file=None))
+        engine.model = SimpleNamespace(
+            names={0: "bed_made"},
+            predict=lambda image, **kwargs: [SimpleNamespace(boxes=[])],
+        )
+        with patch("app.inference.chore_inference.logger.info") as log:
+            result = engine.analyze(object(), "MAKE_BED")
+        self.assertEqual(result.message, "AI_UNCERTAIN")
+        template, *values = log.call_args.args
+        rendered = template.format(*values)
+        self.assertIn("detections_count=0 top_detections=none", rendered)
+        self.assertIn("result=AI_UNCERTAIN approved=False", rendered)
 
 
 class ImageTests(unittest.IsolatedAsyncioTestCase):

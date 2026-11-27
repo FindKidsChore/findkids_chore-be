@@ -28,4 +28,19 @@ describe('AI gRPC client', () => {
     rpc.analyzeImage.mockReturnValue(NEVER);
     expect((await service.analyzeChoreImage('https://cdn.example/a', 'MAKE_BED')).isApproved).toBe(false);
   });
+  it('opens after three transport failures and probes again after cooldown', async () => {
+    const clock = jest.spyOn(Date, 'now');
+    try {
+      clock.mockReturnValue(1000);
+      rpc.analyzeImage.mockReturnValue(throwError(() => new Error('offline')));
+      const call = () => service.analyzeChoreImage('https://cdn.example/a', 'MAKE_BED');
+      await call(); await call(); await call(); await call();
+      expect(rpc.analyzeImage).toHaveBeenCalledTimes(3);
+      clock.mockReturnValue(16001);
+      rpc.analyzeImage.mockReturnValue(of({ confidence: .9, message: 'AI_APPROVED', isApproved: true }));
+      await Promise.all([call(), call()]);
+      expect(rpc.analyzeImage).toHaveBeenCalledTimes(4);
+      expect((await call()).isApproved).toBe(true);
+    } finally { clock.mockRestore(); }
+  });
 });

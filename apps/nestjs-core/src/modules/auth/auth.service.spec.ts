@@ -10,12 +10,13 @@ import {
 } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { OAuth2Client } from 'google-auth-library';
-import { Resend } from 'resend';
+import { RedisService } from '../../shared/redis/redis.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { FamilyCreatedEvent } from '../chat/dto/chat.events';
 import { NotificationService } from '../notifications/notification.service';
 
 // Mock third-party libraries
 jest.mock('google-auth-library');
-jest.mock('resend');
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -29,10 +30,14 @@ describe('AuthService', () => {
       create: jest.fn(),
       update: jest.fn(),
     },
+    inviteCode: {
+      findUnique: jest.fn(),
+      create: jest.fn(),
+      deleteMany: jest.fn(),
+      delete: jest.fn(),
+    },
     family: {
       create: jest.fn(),
-      findUnique: jest.fn(),
-      update: jest.fn(),
     },
   };
 
@@ -40,10 +45,11 @@ describe('AuthService', () => {
     sign: jest.fn().mockReturnValue('mocked-token'),
   };
 
+  let environment: 'development' | 'production';
   const mockConfigService = {
     get: jest.fn((key) => {
+      if (key === 'NODE_ENV') return environment;
       if (key === 'GOOGLE_CLIENT_ID') return 'google-id';
-      if (key === 'RESEND_API_KEY') return 'resend-key';
       return null;
     }),
   };
@@ -54,17 +60,14 @@ describe('AuthService', () => {
   };
 
   let mockVerifyIdToken: jest.Mock;
-  let mockSendEmail: jest.Mock;
+  const mockRedis = { setEx: jest.fn().mockResolvedValue(undefined) };
+  const mockEvents = { emit: jest.fn() };
 
   beforeEach(async () => {
+    environment = 'production';
     mockVerifyIdToken = jest.fn();
     (OAuth2Client as unknown as jest.Mock).mockImplementation(() => ({
       verifyIdToken: mockVerifyIdToken,
-    }));
-
-    mockSendEmail = jest.fn().mockResolvedValue({ id: 'resend-id' });
-    (Resend as unknown as jest.Mock).mockImplementation(() => ({
-      emails: { send: mockSendEmail },
     }));
 
     const module: TestingModule = await Test.createTestingModule({
@@ -74,6 +77,8 @@ describe('AuthService', () => {
         { provide: JwtService, useValue: mockJwtService },
         { provide: ConfigService, useValue: mockConfigService },
         { provide: NotificationService, useValue: mockNotification },
+        { provide: RedisService, useValue: mockRedis },
+        { provide: EventEmitter2, useValue: mockEvents },
       ],
     }).compile();
 
@@ -104,30 +109,24 @@ describe('AuthService', () => {
 
     // Kịch bản 2: Truyền vào một Google Token giả mạo hoặc hết hạn (Môi trường Production).
     // Kỳ vọng: Trả về lỗi UnauthorizedException.
-    it('should throw UnauthorizedException if token is invalid (and not test token)', async () => {
-      mockVerifyIdToken.mockRejectedValueOnce(new Error('Invalid token'));
-      // Override NODE_ENV just in case
-      const originalEnv = process.env.NODE_ENV;
-      process.env.NODE_ENV = 'production';
-
-      await expect(service.verifyGoogleToken('invalid-token')).rejects.toThrow(
-        UnauthorizedException,
-      );
-
-      process.env.NODE_ENV = originalEnv;
-    });
+    it.each(['invalid-token', 'test-token-123'])(
+      'rejects invalid token %s in production',
+      async (token) => {
+        mockVerifyIdToken.mockRejectedValueOnce(new Error('Invalid token'));
+        await expect(service.verifyGoogleToken(token)).rejects.toThrow(
+          UnauthorizedException,
+        );
+      },
+    );
 
     // Kịch bản 3: Chấp nhận Token giả mạo dành cho mục đích Test (Môi trường Development).
     // Kỳ vọng: Bỏ qua bước kiểm tra của Google, cho phép dùng token bắt đầu bằng "test-token-".
     it('should allow mock test-token in DEV environment', async () => {
-      const originalEnv = process.env.NODE_ENV;
-      process.env.NODE_ENV = 'development';
+      environment = 'development';
 
       mockVerifyIdToken.mockRejectedValueOnce(new Error('Invalid token'));
       const result = await service.verifyGoogleToken('test-token-123');
       expect(result.email).toBe('test-token-123@example.com');
-
-      process.env.NODE_ENV = originalEnv;
     });
   });
 
@@ -165,6 +164,17 @@ describe('AuthService', () => {
       expect(result.user.id).toBe('u1');
       expect(result.user.isNewUser).toBe(false);
       expect(jwtService.sign).toHaveBeenCalled();
+      const { sid } = mockJwtService.sign.mock.calls[0][0];
+      expect(mockRedis.setEx).toHaveBeenCalledWith(
+        `jwt:public_key:u1:${sid}`,
+        2592000,
+        expect.any(String),
+      );
+      expect(mockRedis.setEx).toHaveBeenCalledWith(
+        `jwt:session_meta:u1:${sid}`,
+        2592000,
+        expect.any(String),
+      );
     });
 
     // Kịch bản 6: Đăng nhập bằng Google cho MỘT NGƯỜI DÙNG MỚI (Lần đầu đăng nhập).
@@ -191,7 +201,12 @@ describe('AuthService', () => {
       const result = await service.socialLogin({
         provider: 'GOOGLE',
         token: 'valid-token',
+        birthday: '1990-01-01',
       });
+      expect(mockEvents.emit).toHaveBeenCalledWith(
+        'family.created',
+        expect.any(FamilyCreatedEvent),
+      );
       expect(result.user.isNewUser).toBe(true);
       expect(result.user.familyId).toBe('f2');
     });
@@ -208,8 +223,8 @@ describe('AuthService', () => {
     });
 
     // Kịch bản 8: Gửi OTP thành công cho email hợp lệ.
-    // Kỳ vọng: Hàm gọi Resend API được kích hoạt để gửi email và Prisma update mã OTP vào CSDL.
-    it('sendOtp should update user and send email via Resend', async () => {
+    // OTP được lưu và đưa vào hàng đợi; worker mới gửi email.
+    it('sendOtp should update user and enqueue email', async () => {
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'u1',
         email: 'test@example.com',
@@ -259,24 +274,35 @@ describe('AuthService', () => {
 
   describe('Invite Code & Kid Join', () => {
     // Kịch bản 11: Phụ huynh muốn thêm một bé vào Family.
-    // Kỳ vọng: Tạo ra một mã InviteCode gồm 6 chữ số, tạo mới User bé (KID), gán vào Family.
-    it('createInviteCodeForKid should generate 6-digit code and create kid', async () => {
+    // Mã mới thay thế mã cũ của hồ sơ bé đã thuộc gia đình.
+    it('should replace the existing kid invite with a new six-digit code', async () => {
       mockPrisma.user.findFirst.mockResolvedValueOnce({
         id: 'p1',
         role: Role.PARENT,
       });
-      mockPrisma.family.findUnique.mockResolvedValueOnce({ id: 'f1' });
-      mockPrisma.family.update.mockResolvedValueOnce({});
-      mockPrisma.user.create.mockResolvedValueOnce({ id: 'k1', name: 'Kid' });
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        id: 'k1',
+        familyId: 'f1',
+      });
 
       const result = await service.createInviteCode('p1', 'f1', 'k1');
       expect(result.inviteCode).toMatch(/^[0-9]{6}$/);
+      expect(mockPrisma.inviteCode.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 'k1' },
+      });
+      expect(mockPrisma.inviteCode.create).toHaveBeenCalledWith({
+        data: {
+          code: result.inviteCode,
+          userId: 'k1',
+          expiresAt: result.expiresAt,
+        },
+      });
     });
 
     // Kịch bản 12: Bé cố gắng đăng nhập (joinFamily) bằng một mã số không hợp lệ.
     // Kỳ vọng: Trả về lỗi BadRequestException.
     it('joinFamily should throw BadRequestException if code invalid', async () => {
-      mockPrisma.family.findUnique.mockResolvedValueOnce(null);
+      mockPrisma.inviteCode.findUnique.mockResolvedValueOnce(null);
       await expect(
         service.joinFamily({ inviteCode: '123456' }),
       ).rejects.toThrow(BadRequestException);
@@ -285,15 +311,17 @@ describe('AuthService', () => {
     // Kịch bản 13: Bé đăng nhập thành công bằng mã số hợp lệ (joinFamily).
     // Kỳ vọng: Trả về thông tin User của bé và Access Token.
     it('joinFamily should successfully return tokens for kid', async () => {
-      mockPrisma.family.findUnique.mockResolvedValueOnce({
-        id: 'f1',
-        inviteCode: '123456',
-        inviteCodeExpiresAt: new Date(Date.now() + 100000),
-        users: [{ id: 'k1', role: Role.KID, deviceTokens: [] }],
+      mockPrisma.inviteCode.findUnique.mockResolvedValueOnce({
+        id: 'invite-1',
+        expiresAt: new Date(Date.now() + 100000),
+        user: { id: 'k1', role: Role.KID, familyId: 'f1', deviceTokens: [] },
       });
 
       const result = await service.joinFamily({ inviteCode: '123456' });
       expect(result.user.id).toBe('k1');
+      expect(mockPrisma.inviteCode.delete).toHaveBeenCalledWith({
+        where: { id: 'invite-1' },
+      });
       expect(result.accessToken).toBe('mocked-token');
     });
   });

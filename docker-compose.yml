@@ -47,6 +47,9 @@ services:
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - AI_GRPC_URL=fastapi-ai:50051
+      - TWO_TIER_VISION=${TWO_TIER_VISION:-false}
+      - AI_REQUEST_TIMEOUT_MS=${AI_REQUEST_TIMEOUT_MS:-10000}
+      - TWO_TIER_CHORE_TYPES=${TWO_TIER_CHORE_TYPES:-MAKE_BED}
     depends_on:
       postgres:
         condition: service_healthy
@@ -75,12 +78,20 @@ services:
     build:
       context: apps/fastapi-ai
       dockerfile: Dockerfile
+    env_file:
+      - apps/fastapi-ai/.env
     environment:
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - AI_GRPC_URL=fastapi-ai:50051
       - AI_API_KEY=${AI_API_KEY:-}
       - ALLOWED_IMAGE_HOSTS=${ALLOWED_IMAGE_HOSTS:-}
+      - TWO_TIER_VISION=${TWO_TIER_VISION:-false}
+      - LOCAL_VLM_PORT=${LOCAL_VLM_PORT:-8080}
+      - LOCAL_VLM_MODEL=${LOCAL_VLM_MODEL:-Qwen2-VL-2B-Instruct}
+      - VLM_PROVIDER=${VLM_PROVIDER:-gemini}
+      - GEMINI_VLM_MODEL=${GEMINI_VLM_MODEL:-gemini-2.5-flash-lite}
+      - AI_ANALYSIS_TIMEOUT_SECONDS=${AI_ANALYSIS_TIMEOUT_SECONDS:-8}
       - AI_GRPC_PORT=50051
     expose:
       - "50051"

@@ -1,6 +1,7 @@
 import asyncio
 import random
 from time import perf_counter
+from uuid import UUID
 from loguru import logger
 from app.grpc_server import ai_pb2, ai_pb2_grpc
 from app.inference.chore_mapping import CHORE_CLASS_MAP
@@ -14,22 +15,31 @@ class AiServiceServicer(ai_pb2_grpc.AIServiceServicer):
         self.active = None
 
     def response(self, **kwargs):
-        return ai_pb2.AnalyzeImageResponse(modelVersion="findkids-chore-v1", **kwargs)
+        return ai_pb2.AnalyzeImageResponse(modelVersion=getattr(self.engine, "version", "findkids-chore-v1"), **kwargs)
 
     async def _analyze(self, request):
+        start = perf_counter()
         try:
             image = await self.image_loader.download(request.imageUrl)
         except Exception as error:
             logger.warning("AI review stage=download error_type={}", type(error).__name__)
             raise
+        downloaded = perf_counter()
+        logger.info("AI review stage=download duration_ms={:.0f}", (downloaded - start) * 1000)
         try:
             try:
                 result = await asyncio.to_thread(self.engine.analyze, image, request.choreType)
             except Exception as error:
                 logger.warning("AI review stage=inference error_type={}", type(error).__name__)
                 raise
+            logger.info("AI review stage=inference duration_ms={:.0f}", (perf_counter() - downloaded) * 1000)
             return self.response(isApproved=result.is_approved, confidence=result.confidence,
-                                 detectedLabel=result.detected_label, message=result.message)
+                                 detectedLabel=result.detected_label, message=result.message,
+                                 route=getattr(result, "route", ""), feedback=getattr(result, "feedback", ""),
+                                 stateAnalysis=getattr(result, "analysis", ""),
+                                 rubricVersion=getattr(self.engine, "rubric_version", ""),
+                                 vlmModel=(self.settings.GEMINI_VLM_MODEL if self.settings.VLM_PROVIDER == "gemini"
+                                           else self.settings.LOCAL_VLM_MODEL) if getattr(result, "route", "") == "VLM" else "")
         finally:
             image.close()
 
@@ -57,14 +67,22 @@ class AiServiceServicer(ai_pb2_grpc.AIServiceServicer):
                     response = self.response(message="AI_SERVICE_UNAVAILABLE")
             return response
         finally:
-            logger.info("AI review chore_type={} result={} approved={} confidence={:.3f} duration_ms={:.0f}",
+            try:
+                correlation = str(UUID(request.submissionId))
+            except (ValueError, AttributeError, TypeError):
+                correlation = "-"
+            logger.info("AI review submission={} version={} route={} chore_type={} result={} approved={} confidence={:.3f} duration_ms={:.0f}",
+                        correlation, response.modelVersion if response else "-", response.route if response else "-",
                         chore_type, response.message if response else "CANCELLED",
                         response.isApproved if response else False,
                         response.confidence if response else 0,
                         (perf_counter() - started) * 1000)
 
     async def HealthCheck(self, request, context):
-        return ai_pb2.HealthCheckResponse(healthy=self.engine.ready, modelVersion="findkids-chore-v1")
+        healthy = self.engine.ready
+        if healthy and hasattr(self.engine, "vlm_ready"):
+            healthy = await asyncio.to_thread(self.engine.vlm_ready)
+        return ai_pb2.HealthCheckResponse(healthy=healthy, modelVersion=getattr(self.engine, "version", "findkids-chore-v1"))
 
     async def GenerateInsights(self, request, context):
         # This RPC was referenced by clients but never implemented. Do not fabricate insights.
@@ -93,9 +111,9 @@ class AiServiceServicer(ai_pb2_grpc.AIServiceServicer):
             Hôm nay gia đình đã hoàn thành {request.completedChoresCount} việc nhà và kiếm được {request.totalStarsEarned} Sao lấp lánh!
             """
             
-            logger.info("Calling Gemini 3.5 Flash Lite API...")
+            logger.info("Calling Gemini recap model...")
             response = client.models.generate_content(
-                model='gemini-3.5-flash-lite',
+                model=settings.GEMINI_RECAP_MODEL,
                 contents=prompt,
             )
             
@@ -140,7 +158,7 @@ class AiServiceServicer(ai_pb2_grpc.AIServiceServicer):
             
             # Yêu cầu trả về dạng JSON Structure
             response = client.models.generate_content(
-                model='gemini-2.5-flash',
+                model=settings.GEMINI_CHAT_INTENT_MODEL,
                 contents=prompt,
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",

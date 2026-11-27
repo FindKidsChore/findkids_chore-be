@@ -132,7 +132,7 @@ export class EventsGateway
         client.join(familyId);
 
         // Room riêng cho Thread Chat
-        client.join(`thread:FAMILY#${familyId}`);
+        client.join(this.chatRooms(`FAMILY_${familyId}`)[0]);
         this.logger.log(`Client ${client.id} joined family rooms ${familyId}`);
       }
 
@@ -794,15 +794,13 @@ export class EventsGateway
    * @param threadId - ID của luồng chat (VD: FAMILY#123 hoặc USER#A_USER#B)
    * @param messageData - Toàn bộ dữ liệu của tin nhắn vừa tạo
    */
-  broadcastNewMessage(threadId: string, messageData: any) {
-    this.server.to(`thread:${threadId}`).emit('receive_message', messageData);
+  private chatRooms(threadId: string): string[] {
+    if (threadId.startsWith('FAMILY_')) return [`thread:${threadId}`];
+    return threadId.split('_').map((id) => `USER#${id}`);
+  }
 
-    if (!threadId.startsWith('FAMILY_') && threadId.includes('_')) {
-      const userIds = threadId.split('_');
-      userIds.forEach((uId) => {
-        this.server.to(`USER#${uId}`).emit('receive_message', messageData);
-      });
-    }
+  broadcastNewMessage(threadId: string, messageData: any) {
+    this.server.to(this.chatRooms(threadId)).emit('receive_message', { ...messageData, threadId });
   }
 
   /**
@@ -814,8 +812,8 @@ export class EventsGateway
    */
   broadcastUserTyping(threadId: string, userId: string, isTyping: boolean) {
     this.server
-      .to(`thread:${threadId}`)
-      .emit('user_typing', { userId, isTyping });
+      .to(this.chatRooms(threadId))
+      .emit('user_typing', { threadId, userId, isTyping });
   }
 
   /**
@@ -828,17 +826,8 @@ export class EventsGateway
    */
   broadcastMessageRead(threadId: string, userId: string, messageId: string) {
     this.server
-      .to(`thread:${threadId}`)
-      .emit('message_status_update', { userId, messageId, status: 'READ' });
-
-    if (!threadId.startsWith('FAMILY_') && threadId.includes('_')) {
-      const userIds = threadId.split('_');
-      userIds.forEach((uId) => {
-        this.server
-          .to(`USER#${uId}`)
-          .emit('message_status_update', { userId, messageId, status: 'READ' });
-      });
-    }
+      .to(this.chatRooms(threadId))
+      .emit('message_status_update', { threadId, userId, messageId, status: 'READ' });
   }
 
   /**
@@ -849,8 +838,8 @@ export class EventsGateway
    */
   broadcastMessagePinned(threadId: string, pinnedMessageIds: string[]) {
     this.server
-      .to(`thread:${threadId}`)
-      .emit('message_pinned_update', { pinnedMessageIds });
+      .to(this.chatRooms(threadId))
+      .emit('message_pinned_update', { threadId, pinnedMessageIds });
   }
 
   // =========================================================================
@@ -873,24 +862,13 @@ export class EventsGateway
     if (!payload || typeof payload.threadId !== 'string') return;
     const user = client.data?.user;
     if (!user) return;
-    client.broadcast.to(`thread:${payload.threadId}`).emit('user_typing', {
-      userId: user.sub,
-      isTyping: payload.isTyping,
+    const { threadId } = payload;
+    const direct = threadId.split('_');
+    if (threadId.startsWith('FAMILY_') ? threadId !== `FAMILY_${user.familyId}` :
+      direct.length !== 2 || !direct.includes(user.sub)) return;
+    client.broadcast.to(this.chatRooms(threadId)).emit('user_typing', {
+      threadId, userId: user.sub, isTyping: payload.isTyping,
     });
-    if (
-      !payload.threadId.startsWith('FAMILY_') &&
-      payload.threadId.includes('_')
-    ) {
-      const userIds = payload.threadId.split('_');
-      userIds.forEach((uId) => {
-        if (uId !== user.sub) {
-          client.broadcast.to(`USER#${uId}`).emit('user_typing', {
-            userId: user.sub,
-            isTyping: payload.isTyping,
-          });
-        }
-      });
-    }
   }
 
   /**

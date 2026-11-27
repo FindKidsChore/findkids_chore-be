@@ -1,5 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ShopService } from './shop.service';
+import { EventsGateway } from '../events/events.gateway';
+import { NotificationService } from '../notifications/notification.service';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Role, TransactionType, ItemType } from '@prisma/client';
@@ -8,9 +10,13 @@ describe('ShopService', () => {
   let service: ShopService;
   let prisma: PrismaService;
 
+  const mockNotifications = { queuePush: jest.fn() };
+  const mockEvents = { emitToFamily: jest.fn() };
   const mockPrisma = {
+    $queryRaw: jest.fn(),
     user: {
       findFirst: jest.fn(),
+      findMany: jest.fn(),
       update: jest.fn(),
     },
     shopItem: {
@@ -34,6 +40,8 @@ describe('ShopService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ShopService,
+        { provide: NotificationService, useValue: mockNotifications },
+        { provide: EventsGateway, useValue: mockEvents },
         { provide: PrismaService, useValue: mockPrisma },
       ],
     }).compile();
@@ -56,6 +64,7 @@ describe('ShopService', () => {
       familyId,
       role: Role.KID,
       level: 2,
+      name: 'An',
       starBalance: 100,
     };
 
@@ -113,6 +122,21 @@ describe('ShopService', () => {
       );
     });
 
+    it('rejects a purchase if the locked balance is no longer sufficient', async () => {
+      mockPrisma.user.findFirst.mockResolvedValueOnce(mockKid);
+      mockPrisma.shopItem.findFirst.mockResolvedValueOnce(mockItem);
+      mockPrisma.$queryRaw.mockResolvedValueOnce([{ starBalance: 10 }]);
+
+      await expect(service.buyItem(kidId, familyId, itemId)).rejects.toThrow(
+        'BAD_REQUEST_NOT_ENOUGH_STARS_CONCURRENCY',
+      );
+      expect(mockPrisma.user.update).not.toHaveBeenCalled();
+      expect(mockPrisma.transaction.create).not.toHaveBeenCalled();
+      expect(mockPrisma.inventory.create).not.toHaveBeenCalled();
+      expect(mockEvents.emitToFamily).not.toHaveBeenCalled();
+      expect(mockNotifications.queuePush).not.toHaveBeenCalled();
+    });
+
     // Kịch bản 5 (HAPPY PATH): Mua đồ thành công.
     // Kỳ vọng: Trừ sao của bé, thêm vật phẩm vào kho đồ, và ghi nhận Transaction loại SPEND.
     it('HAPPY PATH: should successfully deduct stars and add item to inventory', async () => {
@@ -120,6 +144,10 @@ describe('ShopService', () => {
       mockPrisma.shopItem.findFirst.mockResolvedValueOnce(mockItem);
 
       const mockUpdatedKid = { ...mockKid, starBalance: 50 };
+      mockPrisma.$queryRaw.mockResolvedValueOnce([{ starBalance: 100 }]);
+      mockPrisma.user.findMany.mockResolvedValueOnce([{ id: 'parent-1' }]);
+      const transaction = { id: 'txn-1', amount: -50 };
+      mockPrisma.transaction.create.mockResolvedValueOnce(transaction);
       mockPrisma.user.update.mockResolvedValueOnce(mockUpdatedKid);
 
       const mockInventory = { id: 'inv-1', userId: kidId, itemId };
@@ -141,13 +169,24 @@ describe('ShopService', () => {
           familyId,
           userId: kidId,
           type: TransactionType.SPEND,
-          amount: 50,
+          amount: -50,
           description: `Bought item: Magic Hat`,
           referenceId: itemId,
         },
       });
 
-      expect(result).toEqual(mockInventory);
+      expect(result).toEqual({ inventory: mockInventory, transaction });
+      expect(mockNotifications.queuePush).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 'parent-1',
+          data: { type: 'REWARD_REDEEMED' },
+        }),
+      );
+      expect(mockEvents.emitToFamily).toHaveBeenCalledWith(
+        familyId,
+        'reward_redeemed',
+        expect.objectContaining({ kidId, itemId }),
+      );
     });
   });
 
@@ -176,7 +215,7 @@ describe('ShopService', () => {
         isEquipped: true,
       });
 
-      const result = await service.equipItem(kidId, inventoryId, {
+      await service.equipItem(kidId, inventoryId, {
         isEquipped: true,
       });
 

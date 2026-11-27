@@ -24,7 +24,7 @@ export class ChoreCronService {
    *
    * @returns {Promise<void>}
    */
-  @Cron(CronExpression.EVERY_MINUTE)
+  @Cron(CronExpression.EVERY_MINUTE, { waitForCompletion: true })
   async handleRecurringChores() {
     try {
       const now = new Date();
@@ -61,30 +61,18 @@ export class ChoreCronService {
       const endOfToday = new Date(now);
       endOfToday.setHours(23, 59, 59, 999);
 
-      for (const template of templates) {
-        try {
-          // Kiểm tra xem lịch lặp lại có bao gồm thứ hôm nay không
-          const schedule = template.repeatSchedule as string[];
-          if (!Array.isArray(schedule) || !schedule.includes(currentDayStr)) {
-            continue;
-          }
-
-          // Kiểm tra xem đã tạo clone cho chore này trong ngày hôm nay chưa (tránh duplicate nếu bị chạy đè)
-          const existingClone = await this.prisma.assignedChore.findFirst({
-            where: {
-              baseChoreId: template.id,
-              createdAt: {
-                gte: startOfToday,
-                lte: endOfToday,
-              },
-            },
+      const todaysTemplates = templates.filter(t => Array.isArray(t.repeatSchedule) && t.repeatSchedule.includes(currentDayStr));
+      for (let i = 0; i < todaysTemplates.length; i += 250) {
+        const batch = todaysTemplates.slice(i, i + 250);
+        await this.prisma.$transaction(async tx => {
+          // Serialize the check + insert across recurring workers; the lock is released on rollback too.
+          await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(18492, 73001)`;
+          const existing = await tx.assignedChore.findMany({
+            where: { baseChoreId: {in: batch.map(t => t.id)}, createdAt: {gte: startOfToday, lte: endOfToday} },
+            select: {baseChoreId: true},
           });
-
-          if (existingClone) continue;
-
-          // Sinh bản sao (clone) cho bé thực hiện hôm nay
-          await this.prisma.assignedChore.create({
-            data: {
+          const generated = new Set(existing.map(row => row.baseChoreId));
+          const data: Prisma.AssignedChoreCreateManyInput[] = batch.filter(t => !generated.has(t.id)).map(template => ({
               familyId: template.familyId,
               kidId: template.kidId,
               parentId: template.parentId,
@@ -101,18 +89,9 @@ export class ChoreCronService {
               repeatSchedule: Prisma.DbNull, // Clone thì không lặp lại nữa
               baseChoreId: template.id, // Liên kết lại với template gốc
               dueDate: endOfToday, // Hạn chót là cuối ngày hôm nay
-            },
-          });
-
-          this.logger.log(
-            `Generated chore instance for template ID ${template.id} (Kid: ${template.kidId})`,
-          );
-        } catch (err) {
-          this.logger.error(
-            `Error cloning chore template ${template.id}:`,
-            err,
-          );
-        }
+          }));
+          if (data.length > 0) await tx.assignedChore.createMany({data});
+        }, {isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted});
       }
     } catch (error) {
       this.logger.error('Failed to run chore cron:', error);

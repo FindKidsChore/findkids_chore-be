@@ -11,6 +11,7 @@ service AIService {
 }
 
 message AnalyzeImageRequest {
+  string submissionId = 3; // Optional correlation for a single proof; never an image URL.
   string imageUrl = 1;
   string choreType = 2; // Ví dụ: "CLEAN_ROOM", "WASH_DISHES", có thể gửi để model nhận biết context nếu cần
 }
@@ -21,6 +22,11 @@ message AnalyzeImageResponse {
   string message = 3;
   string detectedLabel = 4;
   string modelVersion = 5;
+  string route = 6;
+  string feedback = 7;
+  string stateAnalysis = 8;
+  string rubricVersion = 9;
+  string vlmModel = 10;
 }
 
 message GenerateFamilyRecapRequest {

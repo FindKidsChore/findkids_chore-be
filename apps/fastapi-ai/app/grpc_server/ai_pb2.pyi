@@ -5,26 +5,38 @@ from typing import ClassVar as _ClassVar, Optional as _Optional
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class AnalyzeImageRequest(_message.Message):
-    __slots__ = ("imageUrl", "choreType")
+    __slots__ = ("submissionId", "imageUrl", "choreType")
+    SUBMISSIONID_FIELD_NUMBER: _ClassVar[int]
     IMAGEURL_FIELD_NUMBER: _ClassVar[int]
     CHORETYPE_FIELD_NUMBER: _ClassVar[int]
+    submissionId: str
     imageUrl: str
     choreType: str
-    def __init__(self, imageUrl: _Optional[str] = ..., choreType: _Optional[str] = ...) -> None: ...
+    def __init__(self, submissionId: _Optional[str] = ..., imageUrl: _Optional[str] = ..., choreType: _Optional[str] = ...) -> None: ...
 
 class AnalyzeImageResponse(_message.Message):
-    __slots__ = ("isApproved", "confidence", "message", "detectedLabel", "modelVersion")
+    __slots__ = ("isApproved", "confidence", "message", "detectedLabel", "modelVersion", "route", "feedback", "stateAnalysis", "rubricVersion", "vlmModel")
     ISAPPROVED_FIELD_NUMBER: _ClassVar[int]
     CONFIDENCE_FIELD_NUMBER: _ClassVar[int]
     MESSAGE_FIELD_NUMBER: _ClassVar[int]
     DETECTEDLABEL_FIELD_NUMBER: _ClassVar[int]
     MODELVERSION_FIELD_NUMBER: _ClassVar[int]
+    ROUTE_FIELD_NUMBER: _ClassVar[int]
+    FEEDBACK_FIELD_NUMBER: _ClassVar[int]
+    STATEANALYSIS_FIELD_NUMBER: _ClassVar[int]
+    RUBRICVERSION_FIELD_NUMBER: _ClassVar[int]
+    VLMMODEL_FIELD_NUMBER: _ClassVar[int]
     isApproved: bool
     confidence: float
     message: str
     detectedLabel: str
     modelVersion: str
-    def __init__(self, isApproved: _Optional[bool] = ..., confidence: _Optional[float] = ..., message: _Optional[str] = ..., detectedLabel: _Optional[str] = ..., modelVersion: _Optional[str] = ...) -> None: ...
+    route: str
+    feedback: str
+    stateAnalysis: str
+    rubricVersion: str
+    vlmModel: str
+    def __init__(self, isApproved: _Optional[bool] = ..., confidence: _Optional[float] = ..., message: _Optional[str] = ..., detectedLabel: _Optional[str] = ..., modelVersion: _Optional[str] = ..., route: _Optional[str] = ..., feedback: _Optional[str] = ..., stateAnalysis: _Optional[str] = ..., rubricVersion: _Optional[str] = ..., vlmModel: _Optional[str] = ...) -> None: ...
 
 class GenerateFamilyRecapRequest(_message.Message):
     __slots__ = ("familyId", "completedChoresCount", "totalStarsEarned")

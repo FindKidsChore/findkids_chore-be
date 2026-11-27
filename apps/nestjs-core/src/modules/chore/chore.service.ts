@@ -18,6 +18,9 @@ import {
 import { AssignedChore, AiChoreType, ChoreStatus, ReviewSource, TransactionType, Role, Prisma } from '@prisma/client';
 import { NotificationService } from '../notifications/notification.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { Interval } from '@nestjs/schedule';
+
+const OBJECT_TARGETS: Partial<Record<AiChoreType, string>> = { MAKE_BED: 'bed', CLEAN_DESK: 'dining table' };
 
 @Injectable()
 export class ChoreService {
@@ -134,12 +137,33 @@ export class ChoreService {
    * @param familyId ID của gia đình.
    * @param date Ngày lọc dữ liệu (tùy chọn).
    */
-  async getFamilyChores(familyId: string, date?: string) {
+  private dayScope(from?: string, to?: string): Prisma.AssignedChoreWhereInput {
+    const start = from === undefined ? new Date() : new Date(from);
+    if (from === undefined) start.setHours(0, 0, 0, 0);
+    const end = to === undefined ? new Date(start) : new Date(to);
+    if (to === undefined) end.setDate(end.getDate() + 1);
+    const duration = end.getTime() - start.getTime();
+    if ((from === undefined) !== (to === undefined) ||
+      [from, to].some(v => v !== undefined && (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}T.*Z$/.test(v))) ||
+      !(duration > 0 && duration <= 25 * 3600000)) {
+      throw new BadRequestException('Invalid date window (maximum 25 hours)');
+    }
+    return { OR: [
+      { dueDate: { gte: start, lt: end } },
+      { baseChoreId: null, repeatSchedule: { not: Prisma.DbNull }, NOT: { repeatSchedule: { equals: [] } }, dueDate: { lt: end } },
+      { baseChoreId: null, status: { in: ['WAITING_APPROVAL', 'REJECTED'] } },
+    ] };
+  }
+
+  async getFamilyChores(familyId: string, date?: string, from?: string, to?: string) {
     const whereClause: any = {
       familyId,
     };
 
+    if (!familyId) throw new UnauthorizedException();
+    if (!date) Object.assign(whereClause, this.dayScope(from, to));
     if (date) {
+      if (from !== undefined || to !== undefined || !Number.isFinite(Date.parse(date))) throw new BadRequestException('Invalid date');
       const startOfDay = new Date(date);
       startOfDay.setHours(0, 0, 0, 0);
       const endOfDay = new Date(date);
@@ -165,11 +189,17 @@ export class ChoreService {
    * @param familyId ID của gia đình.
    * @param kidId ID của trẻ.
    */
-  async getKidChores(familyId: string, kidId: string) {
-    return this.prisma.assignedChore.findMany({
-      where: { familyId, kidId },
+  async getKidChores(familyId: string, kidId: string, from?: string, to?: string) {
+    if (!familyId) throw new UnauthorizedException();
+    const rows = await this.prisma.assignedChore.findMany({
+      where: { familyId, kidId, ...this.dayScope(from, to) },
       orderBy: { dueDate: 'asc' },
     });
+    return rows.map(({ aiSubmissionIds: _internal, ...row }) => ({ ...row,
+      aiAssessmentAvailable: row.aiReview && row.requireProof && !!row.aiChoreType &&
+        (this.aiService.twoTierEnabled ? !!OBJECT_TARGETS[row.aiChoreType] &&
+          this.aiService.isTwoTierTypeEnabled(row.aiChoreType) && row.aiAttemptCount < 3 : !row.aiAttemptCount),
+    }));
   }
 
   /**
@@ -197,13 +227,14 @@ export class ChoreService {
   private snapshot(chore: AssignedChore): Prisma.AssignedChoreWhereInput {
     // Compare status AND revision after slow inference: never approve a stale photo/task.
     return { id: chore.id, familyId: chore.familyId, kidId: chore.kidId,
-      status: chore.status, updatedAt: chore.updatedAt };
+      status: chore.status, updatedAt: chore.updatedAt, aiAttemptCount: chore.aiAttemptCount };
   }
 
-  private async transition(chore: AssignedChore, data: Prisma.AssignedChoreUpdateManyMutationInput) {
+  private async transition(chore: AssignedChore, data: Prisma.AssignedChoreUpdateManyMutationInput, noticeId?: string) {
     return this.prisma.$transaction(async (tx) => {
       const changed = await tx.assignedChore.updateMany({ where: this.snapshot(chore), data });
       if (changed.count !== 1) throw new ConflictException('CHORE_CHANGED_RELOAD');
+      if (noticeId) await tx.choreReviewNotice.create({ data: { id: noticeId, choreId: chore.id } });
       return tx.assignedChore.findUniqueOrThrow({ where: { id: chore.id } });
     });
   }
@@ -252,6 +283,8 @@ export class ChoreService {
       where: { id: choreId, familyId, kidId },
     });
     if (!chore) throw new NotFoundException('NOT_FOUND_CHORE');
+    const v2 = (this.aiService.twoTierEnabled || !!chore.aiAttemptCount) && chore.requireProof && chore.aiReview && !!chore.aiChoreType;
+    if (v2 && dto.submissionId && chore.aiSubmissionIds?.includes(dto.submissionId)) return chore;
     if (chore.status !== ChoreStatus.PENDING && chore.status !== ChoreStatus.REJECTED) {
       throw new BadRequestException('CANNOT_SUBMIT_CHORE_IN_CURRENT_STATUS');
     }
@@ -263,9 +296,13 @@ export class ChoreService {
     }
     const kid = await this.prisma.user.findUnique({ where: { id: kidId }, select: { name: true } });
     let ai: AnalyzeImageResponse | undefined;
-    if (chore.requireProof && chore.aiReview && chore.aiChoreType && dto.proofImageUrl) {
+    const supported = v2 && !!chore.aiChoreType && !!OBJECT_TARGETS[chore.aiChoreType] && this.aiService.isTwoTierTypeEnabled(chore.aiChoreType);
+    const assess = v2 && this.aiService.twoTierEnabled && supported && dto.submissionId && !dto.requestParentReview && (chore.aiAttemptCount ?? 0) < 3;
+    if (assess && chore.status === ChoreStatus.PENDING && chore.aiAttemptCount && dto.proofImageUrl === chore.proofImageUrl) return chore;
+    if ((!v2 || assess) && chore.requireProof && chore.aiReview && chore.aiChoreType && dto.proofImageUrl) {
       try {
-        ai = await this.aiService.analyzeChoreImage(dto.proofImageUrl, chore.aiChoreType);
+        ai = assess ? await this.aiService.analyzeChoreImage(dto.proofImageUrl, chore.aiChoreType, dto.submissionId)
+          : await this.aiService.analyzeChoreImage(dto.proofImageUrl, chore.aiChoreType);
       } catch {
         this.logger.warn('AI unavailable; keeping parent review available');
       }
@@ -276,7 +313,11 @@ export class ChoreService {
       TAKE_OUT_TRASH: 'trash_taken_out',
     };
     const validScore = ai && Number.isFinite(ai.confidence) && ai.confidence >= 0 && ai.confidence <= 1;
-    const approved = !!(ai && validScore && ai.isApproved && ai.message === 'AI_APPROVED'
+    const trusted = ai?.modelVersion === 'findkids-vision-v2' && validScore;
+    const semantic = trusted && ai?.route === 'VLM' && ai.detectedLabel === OBJECT_TARGETS[chore.aiChoreType!]
+      && ai.confidence >= this.aiService.approvalThreshold;
+    const approved = v2 ? !!(assess && semantic && ai?.isApproved && ai.message === 'AI_APPROVED')
+      : !!(ai && validScore && ai.isApproved && ai.message === 'AI_APPROVED'
       && ai.confidence >= this.aiService.approvalThreshold
       && chore.aiChoreType && ai.detectedLabel === positiveLabels[chore.aiChoreType]
       && ai.modelVersion);
@@ -288,16 +329,36 @@ export class ChoreService {
       aiModelVersion: ai?.modelVersion || null,
       aiReviewedAt: ai && validScore && ai.modelVersion ? new Date() : null,
     };
+    if (assess) {
+      const negative = trusted && ai && !ai.isApproved && ai.message === 'AI_NOT_COMPLETED'
+        && ((ai.route === 'FAST_REJECT' && ai.confidence < .40) || semantic) && !!ai.feedback?.trim();
+      if (!approved && !negative) {
+        // No verdict: allow another request with the same ID, without spending a turn.
+        return { ...chore, aiRoute: 'UNAVAILABLE', aiFeedback: 'AI chưa đánh giá được, con không mất lượt. Con có thể thử lại hoặc gửi phụ huynh nhé.' };
+      }
+      const attempts = Math.min(3, (chore.aiAttemptCount ?? 0) + 1);
+      this.logger.debug(`AI verdict submission=${dto.submissionId} attempt=${attempts} route=${ai?.route} approved=${approved}`);
+      Object.assign(metadata, { aiAttemptCount: attempts, aiSubmissionIds: { push: dto.submissionId },
+        aiFeedback: ai?.feedback?.slice(0, 240) || null, aiRoute: ai?.route });
+      if (!approved && attempts < 3) {
+        return this.transition(chore, { ...metadata, status: ChoreStatus.PENDING });
+      }
+    } else if (v2) {
+      Object.assign(metadata, { aiRoute: 'MANUAL', aiFeedback: null,
+        ...(dto.submissionId ? { aiSubmissionIds: { push: dto.submissionId } } : {}) });
+    }
     // Only catch inference errors above: a failed/stale DB transition must NOT fall through.
+    const noticeId = v2 && !approved ? `ai-review-${choreId}-${chore.updatedAt.getTime()}` : undefined;
     const result = approved
       ? await this.executeApproveChoreTransaction(chore, ReviewSource.AI, metadata)
       : await this.transition(chore, {
           ...metadata, status: ChoreStatus.WAITING_APPROVAL,
-          parentFeedback: chore.aiReview ? 'Ảnh cần phụ huynh kiểm tra và duyệt.' : null,
-        });
+          ...(!v2 ? { parentFeedback: chore.aiReview ? 'Ảnh cần phụ huynh kiểm tra và duyệt.' : null } : {}),
+        }, noticeId);
     this.eventsGateway.emitToFamily(familyId, 'chore_submitted', {
       choreId, title: chore.title, kidId, kidName: kid?.name || 'Bé',
       status: result.status, reviewSource: result.reviewSource,
+      ...(noticeId ? { eventId: noticeId, parentId: chore.parentId } : {}),
       ...(approved ? { starsAwarded: chore.starsReward } : {}),
     });
     if (!approved) {
@@ -305,13 +366,40 @@ export class ChoreService {
         familyId, kidId, kidName: kid?.name || 'Bé', title: chore.title,
       });
     }
-    this.notificationService.queuePush({
+    if (noticeId) {
+      // DB intent survives a crash; enqueue without delaying the HTTP request.
+      void this.deliverNotice(noticeId, result).catch(() => this.logger.warn('Parent review notice pending retry'));
+    } else this.notificationService.queuePush({
       userId: chore.parentId,
       title: approved ? 'Bé đã hoàn thành! 🌟' : 'Bé đã nộp bài! 📸',
       body: approved ? `AI đã duyệt việc ${chore.title}.` : `Phụ huynh kiểm tra việc ${chore.title} nhé!`,
       data: { choreId, type: approved ? 'CHORE_AUTO_APPROVED' : 'CHORE_WAITING_APPROVAL' },
     });
     return result;
+  }
+
+  private async deliverNotice(id: string, chore: AssignedChore) {
+    if (chore.status === ChoreStatus.WAITING_APPROVAL) {
+      await this.notificationService.queuePush({
+        userId: chore.parentId, title: 'Bé đã nộp bài! 📸',
+        body: `Phụ huynh kiểm tra việc ${chore.title} nhé!`,
+        data: { choreId: chore.id, type: 'CHORE_WAITING_APPROVAL', eventId: id },
+      }, id);
+    }
+    await this.prisma.choreReviewNotice.deleteMany({ where: { id } });
+  }
+
+  private flushing = false;
+  @Interval(30000)
+  async retryReviewNotices() {
+    if (this.flushing) return;
+    this.flushing = true;
+    try {
+      const rows = await this.prisma.choreReviewNotice.findMany({
+        take: 50, orderBy: { createdAt: 'asc' }, include: { chore: true },
+      });
+      for (const row of rows) await this.deliverNotice(row.id, row.chore);
+    } finally { this.flushing = false; }
   }
 
   /**

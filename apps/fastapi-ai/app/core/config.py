@@ -12,6 +12,14 @@ class Settings(BaseSettings):
     REDIS_PORT: int = 6379
     YOLO_MODEL_PATH: str = "models/findkids-chore-v1.pt"
     YOLO_DEVICE: str = "cpu"
+    TWO_TIER_VISION: bool = False
+    OBJECT_MODEL_PATH: str = "yolov8n.pt"
+    VLM_PROVIDER: str = "gemini"
+    GEMINI_VLM_MODEL: str = "gemini-2.5-flash-lite"
+    GEMINI_RECAP_MODEL: str = "gemini-3.5-flash-lite"
+    GEMINI_CHAT_INTENT_MODEL: str = "gemini-2.5-flash"
+    LOCAL_VLM_PORT: int = Field(8080, ge=1, le=65535)
+    LOCAL_VLM_MODEL: str = "Qwen2-VL-2B-Instruct"
     YOLO_DETECTION_THRESHOLD: float = Field(0.5, gt=0, le=1)
     AI_APPROVAL_THRESHOLD: float = Field(0.8, gt=0, le=1)
     AI_GRPC_PORT: int = Field(50051, ge=1, le=65535)
@@ -27,6 +35,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def thresholds(self):
+        if self.VLM_PROVIDER not in ("gemini", "local"):
+            raise ValueError("VLM_PROVIDER must be gemini or local")
         if self.YOLO_DETECTION_THRESHOLD > self.AI_APPROVAL_THRESHOLD:
             raise ValueError("Detection threshold must not exceed approval threshold")
         return self

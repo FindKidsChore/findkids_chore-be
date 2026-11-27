@@ -89,6 +89,24 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "description": "UTC instant bounding the local calendar day; supply both bounds (maximum 25 hours).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "description": "UTC instant bounding the local calendar day; supply both bounds (maximum 25 hours).",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -128,6 +146,24 @@
             "name": "kidId",
             "required": true,
             "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "description": "UTC instant bounding the local calendar day; supply both bounds (maximum 25 hours).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "description": "UTC instant bounding the local calendar day; supply both bounds (maximum 25 hours).",
             "schema": {
               "type": "string"
             }
@@ -506,6 +542,20 @@
       "ChoreDto": {
         "type": "object",
         "properties": {
+          "aiAssessmentAvailable": {
+            "type": "boolean"
+          },
+          "aiAttemptCount": {
+            "type": "number"
+          },
+          "aiFeedback": {
+            "type": "string",
+            "nullable": true
+          },
+          "aiRoute": {
+            "type": "string",
+            "nullable": true
+          },
           "aiChoreType": {
             "nullable": true,
             "allOf": [
@@ -654,6 +704,13 @@
       "SubmitChoreDto": {
         "type": "object",
         "properties": {
+          "submissionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestParentReview": {
+            "type": "boolean"
+          },
           "proofImageUrl": {
             "type": "string",
             "format": "uri"

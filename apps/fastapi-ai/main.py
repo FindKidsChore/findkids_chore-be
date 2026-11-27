@@ -14,13 +14,14 @@ from app.grpc_server import ai_pb2_grpc
 from app.grpc_server.ai_service import AiServiceServicer
 from app.inference.chore_inference import ChoreInferenceEngine
 from app.inference.image_loader import ImageLoader
+from app.inference.two_tier import TwoTierEngine
 
 logger = setup_logging()
 
 
 @asynccontextmanager
 async def lifespan(app):
-    engine = ChoreInferenceEngine(settings)
+    engine = TwoTierEngine(settings) if settings.TWO_TIER_VISION else ChoreInferenceEngine(settings)
     try:
         await asyncio.to_thread(engine.load)
         logger.info("FindKids chore model ready")
@@ -52,5 +53,10 @@ def root():
 @app.get("/health/ready")
 def readiness():
     healthy = app.state.engine.ready
-    return JSONResponse({"healthy": healthy, "modelVersion": "findkids-chore-v1"},
+    components = {}
+    if isinstance(app.state.engine, TwoTierEngine):
+        vlm = app.state.engine.vlm_ready()
+        components = {"detectorReady": healthy, "vlmReady": vlm}
+        healthy = healthy and vlm
+    return JSONResponse({"healthy": healthy, **components, "modelVersion": getattr(app.state.engine, "version", "findkids-chore-v1")},
                         status_code=200 if healthy else 503)

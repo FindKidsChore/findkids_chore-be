@@ -210,6 +210,7 @@ model TaskTemplate {
 }
 
 model AssignedChore {
+  reviewNotices ChoreReviewNotice[]
   id       String @id @default(uuid())
   familyId String
   family   Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
@@ -238,6 +239,10 @@ model AssignedChore {
   aiDetectedLabel String?
   aiModelVersion String?
   aiReviewedAt   DateTime?
+  aiAttemptCount Int      @default(0)
+  aiSubmissionIds String[] @default([])
+  aiFeedback     String?
+  aiRoute        String?
   proofImageUrl  String? // Đường dẫn ảnh minh chứng bé đã chụp
   repeatSchedule Json? // Cấu hình chu kỳ lặp lại (Hàng ngày, T2-T4-T6...)
   baseChoreId    String? // ID của AssignedChore gốc nếu đây là bản sao sinh ra từ Cronjob
@@ -247,6 +252,15 @@ model AssignedChore {
 
   @@index([familyId])
   @@index([kidId])
+}
+
+// Transactional outbox for a parent review. One key per transition, not per HTTP retry.
+model ChoreReviewNotice {
+  id String @id
+  choreId String
+  chore AssignedChore @relation(fields: [choreId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@index([createdAt])
 }
 
 enum ItemType {

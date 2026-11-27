@@ -3,6 +3,7 @@ import { FamilyService } from './family.service';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { UnauthorizedException, NotFoundException } from '@nestjs/common';
 import { Role } from '@prisma/client';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 describe('FamilyService', () => {
   let service: FamilyService;
@@ -23,6 +24,7 @@ describe('FamilyService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         FamilyService,
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
         { provide: PrismaService, useValue: mockPrisma },
       ],
     }).compile();
@@ -53,7 +55,7 @@ describe('FamilyService', () => {
       };
       mockPrisma.family.findUnique.mockResolvedValueOnce(mockFamily);
       const result = await service.getFamilyDetails('f1');
-      expect(result).toEqual(mockFamily);
+      expect(result).toEqual({ ...mockFamily, members: mockFamily.users });
     });
   });
 

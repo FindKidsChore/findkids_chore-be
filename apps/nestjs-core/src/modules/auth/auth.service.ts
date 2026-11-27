@@ -325,8 +325,7 @@ export class AuthService {
     const keys = await this.redisService.keys(`jwt:session_meta:${userId}:*`);
     const sessions: SessionResponseDto[] = [];
 
-    for (const key of keys) {
-      const metaJson = await this.redisService.get(key);
+    for (const metaJson of await this.redisService.getMany(keys)) {
       if (metaJson) {
         try {
           const meta = JSON.parse(metaJson);

@@ -14,6 +14,10 @@ export class SubmitChoreDto extends createZodDto(SubmitChoreSchema) {}
 export class ReviewChoreDto extends createZodDto(ReviewChoreSchema) {}
 
 export class ChoreDto {
+  @ApiPropertyOptional({ type: Boolean }) aiAssessmentAvailable?: boolean;
+  @ApiPropertyOptional({ type: Number }) aiAttemptCount?: number;
+  @ApiPropertyOptional({ type: String, nullable: true }) aiFeedback?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) aiRoute?: string | null;
   @ApiPropertyOptional({ enum: AiChoreType, enumName: 'AiChoreType', nullable: true })
   aiChoreType?: AiChoreType | null;
   @ApiPropertyOptional({ enum: ReviewSource, enumName: 'ReviewSource', nullable: true })

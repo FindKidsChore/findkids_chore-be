@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
 import math
+from loguru import logger
 
 from app.inference.chore_mapping import CHORE_CLASS_MAP
 
@@ -70,4 +71,23 @@ class ChoreInferenceEngine:
                                          conf=self.settings.YOLO_DETECTION_THRESHOLD)
             detections = [(self.model.names[int(box.cls[0])], float(box.conf[0]))
                           for result in results for box in result.boxes]
-        return evaluate(chore_type, detections, self.settings.AI_APPROVAL_THRESHOLD)
+        result = evaluate(chore_type, detections, self.settings.AI_APPROVAL_THRESHOLD)
+        pair = CHORE_CLASS_MAP.get(chore_type)
+        positive = max((score for label, score in detections if pair and label == pair[0]), default=0.0)
+        negative = max((score for label, score in detections if pair and label == pair[1]), default=0.0)
+        # Only fixed model labels and bounded scores; never log pixels or signed image URLs.
+        top = sorted(
+            ((label, score) for label, score in detections
+             if label in self.model.names.values() and math.isfinite(score) and 0 <= score <= 1),
+            key=lambda detection: detection[1], reverse=True,
+        )[:5]
+        summary = ",".join(f"{label}:{score:.3f}" for label, score in top) or "none"
+        logger.info(
+            "AI vision chore_type={} detections_count={} top_detections={} positive={:.3f} "
+            "negative={:.3f} detection_threshold={:.3f} approval_threshold={:.3f} "
+            "result={} approved={}",
+            chore_type if pair else "UNSUPPORTED", len(detections), summary,
+            positive, negative, self.settings.YOLO_DETECTION_THRESHOLD,
+            self.settings.AI_APPROVAL_THRESHOLD, result.message, result.is_approved,
+        )
+        return result

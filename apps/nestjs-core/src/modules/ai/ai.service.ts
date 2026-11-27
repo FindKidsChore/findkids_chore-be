@@ -4,11 +4,17 @@ import { Observable, lastValueFrom, timeout } from 'rxjs';
 import { ConfigService } from '@nestjs/config';
 
 export interface AnalyzeImageRequest {
+  submissionId?: string;
   imageUrl: string;
   choreType: string;
 }
 
 export interface AnalyzeImageResponse {
+  route?: string;
+  feedback?: string;
+  stateAnalysis?: string;
+  rubricVersion?: string;
+  vlmModel?: string;
   detectedLabel?: string;
   modelVersion?: string;
   isApproved: boolean;
@@ -56,6 +62,13 @@ export class AiService implements OnModuleInit {
   constructor(@Inject('AI_PACKAGE') private client: ClientGrpc, private config: ConfigService) {}
 
   get approvalThreshold(): number { return this.config.get<number>('AI_APPROVAL_THRESHOLD', 0.8); }
+  get twoTierEnabled(): boolean { return String(this.config.get('TWO_TIER_VISION', 'false')).toLowerCase() === 'true'; }
+  isTwoTierTypeEnabled(type: string): boolean {
+    return this.config.get<string>('TWO_TIER_CHORE_TYPES', 'MAKE_BED').split(',').some(t => t.trim() === type);
+  }
+  private failures = 0;
+  private retryAt = 0;
+  private probing = false;
   private get requestTimeout(): number { return this.config.get<number>('AI_REQUEST_TIMEOUT_MS', 10000); }
 
   /**
@@ -76,11 +89,15 @@ export class AiService implements OnModuleInit {
   async analyzeChoreImage(
     imageUrl: string,
     choreType: string,
+    submissionId?: string,
   ): Promise<AnalyzeImageResponse> {
+    const unavailable = { isApproved: false, confidence: 0, message: 'AI_SERVICE_UNAVAILABLE' };
+    if (this.retryAt > Date.now() || this.probing) return unavailable;
+    if (this.retryAt) this.probing = true;
     try {
       this.logger.debug("Sending chore proof for AI analysis");
       const result = await lastValueFrom(
-        this.aiGrpcService.analyzeImage({ imageUrl, choreType }).pipe(timeout(this.requestTimeout)),
+        this.aiGrpcService.analyzeImage({ imageUrl, choreType, submissionId }).pipe(timeout(this.requestTimeout)),
       );
       this.logger.log(
         `AI Result: Approved=${result.isApproved}, Confidence=${result.confidence}`,
@@ -88,8 +105,12 @@ export class AiService implements OnModuleInit {
       if (!Number.isFinite(result.confidence) || result.confidence < 0 || result.confidence > 1) {
         throw new Error('Invalid AI confidence');
       }
+      if (['AI_TIMEOUT', 'AI_SERVICE_UNAVAILABLE'].includes(result.message)) throw new Error('AI unavailable');
+      this.failures = 0;
+      this.retryAt = 0;
       return result;
     } catch (error) {
+      if (++this.failures >= 3) this.retryAt = Date.now() + 15000;
       this.logger.warn("AI analysis unavailable; manual review required");
       // Fallback response if AI is down
       return {
@@ -97,6 +118,8 @@ export class AiService implements OnModuleInit {
         confidence: 0,
         message: 'AI_SERVICE_UNAVAILABLE',
       };
+    } finally {
+      this.probing = false;
     }
   }
 

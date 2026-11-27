@@ -86,6 +86,8 @@ export class ChoreController {
    * @param date Ngày muốn lọc (YYYY-MM-DD)
    */
   @Get('family')
+  @ApiQuery({ name: 'dateFrom', required: false, type: String, description: 'UTC instant bounding the local calendar day; supply both bounds (maximum 25 hours).' })
+  @ApiQuery({ name: 'dateTo', required: false, type: String, description: 'UTC instant bounding the local calendar day; supply both bounds (maximum 25 hours).' })
   @ApiOperation({ summary: 'Get all chores for the family' })
   @ApiQuery({
     name: 'date',
@@ -102,8 +104,9 @@ export class ChoreController {
   async getFamilyChores(
     @CurrentUser() user: any,
     @Query('date') date?: string,
+    @Query('dateFrom') from?: string, @Query('dateTo') to?: string,
   ) {
-    return this.choreService.getFamilyChores(user.familyId, date);
+    return this.choreService.getFamilyChores(user.familyId, date, from, to);
   }
   /**
    * Lấy danh sách việc nhà được giao cho một bé cụ thể.
@@ -111,6 +114,8 @@ export class ChoreController {
    * @param kidId ID của bé
    */
   @Get('kid/:kidId')
+  @ApiQuery({ name: 'dateFrom', required: false, type: String, description: 'UTC instant bounding the local calendar day; supply both bounds (maximum 25 hours).' })
+  @ApiQuery({ name: 'dateTo', required: false, type: String, description: 'UTC instant bounding the local calendar day; supply both bounds (maximum 25 hours).' })
   @ApiOperation({ summary: 'Get all chores for a specific kid' })
   @ApiResponse({
     status: 200,
@@ -118,8 +123,8 @@ export class ChoreController {
     description: 'Returns an array of chores assigned to the kid',
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  async getKidChores(@CurrentUser() user: any, @Param('kidId') kidId: string) {
-    return this.choreService.getKidChores(user.familyId, kidId);
+  async getKidChores(@CurrentUser() user: any, @Param('kidId') kidId: string, @Query('dateFrom') from?: string, @Query('dateTo') to?: string) {
+    return this.choreService.getKidChores(user.familyId, kidId, from, to);
   }
 
   /**

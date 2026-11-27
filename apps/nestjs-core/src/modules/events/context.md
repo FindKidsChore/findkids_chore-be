@@ -22,7 +22,7 @@
 - **Xác thực phiên (RSA 256 + Redis)**: Token JWT được gửi qua `handshake.auth.token` hoặc `headers`. Gateway sẽ truy xuất Public Key từ Redis (dựa trên sessionId) để giải mã. Nếu hết phiên hoặc giả mạo, ngắt kết nối lập tức.
 - **Hỗ trợ Scale ngang (RedisIoAdapter)**: Gateway đã được cấu hình chạy qua Redis Pub/Sub, cho phép nhiều instance NestJS đồng bộ tín hiệu Socket.io với nhau mượt mà.
 - **Tracking Online/Offline (Redis Presence)**: Mỗi khi User kết nối, SocketID được lưu vào Redis Map `user:presence`. Khi Disconnect, SocketID bị xóa.
-- **Tách bạch Room**: User sẽ được gia nhập vào Room Family (`familyId`), Room cá nhân (`USER#userId`), và Thread Room (`thread:FAMILY#familyId`).
+- **Tách bạch Room**: User sẽ được gia nhập vào Room Family (`familyId`), Room cá nhân (`USER#userId`), và Thread Room (`thread:FAMILY_familyId`).
 
 ## 4. Tình trạng (TODOs)
 

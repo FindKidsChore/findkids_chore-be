@@ -90,7 +90,22 @@ export class RedisService implements OnModuleDestroy {
    * Find keys matching a pattern in Redis
    */
   async keys(pattern: string): Promise<string[]> {
-    return this.redisClient.keys(pattern);
+    const keys = new Set<string>();
+    let cursor = '0';
+    do {
+      const [next, batch] = await this.redisClient.scan(cursor, 'MATCH', pattern, 'COUNT', 200);
+      for (const key of batch) keys.add(key);
+      cursor = next;
+    } while (cursor !== '0');
+    return [...keys];
+  }
+
+  async getMany(keys: string[]): Promise<(string | null)[]> {
+    const values: (string | null)[] = [];
+    for (let i = 0; i < keys.length; i += 200) {
+      values.push(...await this.redisClient.mget(...keys.slice(i, i + 200)));
+    }
+    return values;
   }
 
   /**

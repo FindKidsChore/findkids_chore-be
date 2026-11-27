@@ -60,6 +60,13 @@ describe('EventsGateway call signaling', () => {
     { queuePush: jest.fn().mockResolvedValue(undefined) } as never,
   );
 
+  it('routes family messages and receipts to the canonical room with thread identity', () => {
+    gateway.broadcastNewMessage('FAMILY_f1', { messageId: 'm1' });
+    gateway.broadcastMessageRead('FAMILY_f1', 'k1', 'm1');
+    expect(to.mock.calls).toEqual([[['thread:FAMILY_f1']], [['thread:FAMILY_f1']]]);
+    expect(roomEmit).toHaveBeenCalledWith('receive_message', { threadId: 'FAMILY_f1', messageId: 'm1' });
+  });
+
   const createSocket = (userId: string) =>
     ({
       data: { user: { sub: userId, familyId: 'family-1' } },
