@@ -189,7 +189,7 @@ describe('ShopService', () => {
           userId: kidId,
           type: TransactionType.SPEND,
           amount: -50,
-          description: `Bought item: Magic Hat`,
+          description: `Đã đổi: Magic Hat`,
           referenceId: itemId,
         },
       });
