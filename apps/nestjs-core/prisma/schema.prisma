@@ -205,6 +205,16 @@ model TaskTemplate {
   icon             String // Icon hoặc URL hình ảnh đại diện cho việc
   recommendedStars Int // Mức sao thưởng gợi ý
   category         String? // Phân loại (VD: Dọn dẹp, Cá nhân...)
+  aiChoreType      AiChoreType? // Chỉ gắn nhãn AI cho mẫu đang được hỗ trợ
+
+  createdAt DateTime @default(now())
+}
+
+model RewardTemplate {
+  id            String @id @default(uuid())
+  name          String
+  iconUrl       String
+  defaultPoints Int
 
   createdAt DateTime @default(now())
 }
@@ -246,12 +256,15 @@ model AssignedChore {
   proofImageUrl  String? // Đường dẫn ảnh minh chứng bé đã chụp
   repeatSchedule Json? // Cấu hình chu kỳ lặp lại (Hàng ngày, T2-T4-T6...)
   baseChoreId    String? // ID của AssignedChore gốc nếu đây là bản sao sinh ra từ Cronjob
+  endDate        DateTime? // Ngày cuối cùng mẫu lặp còn hiệu lực
+  excludedDates  String[] @default([]) // Các ngày YYYY-MM-DD được bỏ qua
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([familyId])
   @@index([kidId])
+  @@index([baseChoreId, dueDate])
 }
 
 // Transactional outbox for a parent review. One key per transition, not per HTTP retry.
