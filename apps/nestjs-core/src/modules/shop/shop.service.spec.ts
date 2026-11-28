@@ -23,6 +23,7 @@ describe('ShopService', () => {
       findFirst: jest.fn(),
       findMany: jest.fn(),
     },
+    rewardTemplate: { findMany: jest.fn() },
     inventory: {
       create: jest.fn(),
       findFirst: jest.fn(),
@@ -52,6 +53,24 @@ describe('ShopService', () => {
 
   afterEach(() => {
     jest.clearAllMocks();
+  });
+
+  it('returns reward suggestions without exposing them as buyable shop items', async () => {
+    const templates = [
+      {
+        id: 'reward-template-01',
+        name: 'Mua một món đồ chơi',
+        iconUrl: 'https://example.com/toy.png',
+        defaultPoints: 50,
+      },
+    ];
+    mockPrisma.rewardTemplate.findMany.mockResolvedValueOnce(templates);
+    expect(await service.getRewardTemplates()).toEqual(templates);
+    expect(mockPrisma.rewardTemplate.findMany).toHaveBeenCalledWith({
+      select: { id: true, name: true, iconUrl: true, defaultPoints: true },
+      orderBy: { id: 'asc' },
+    });
+    expect(mockPrisma.shopItem.findMany).not.toHaveBeenCalled();
   });
 
   describe('buyItem', () => {
