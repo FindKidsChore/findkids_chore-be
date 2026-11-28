@@ -18,8 +18,13 @@ describe('Chore AI review and atomic award', () => {
       findMany: jest.fn(),
       findFirst: jest.fn(),
       updateMany: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+      deleteMany: jest.fn(),
+      create: jest.fn(),
       findUniqueOrThrow: jest.fn(),
     },
+    taskTemplate: { findMany: jest.fn() },
     user: { findUnique: jest.fn(), update: jest.fn(), findFirst: jest.fn() },
     transaction: { create: jest.fn() },
     choreReviewNotice: {
@@ -28,6 +33,7 @@ describe('Chore AI review and atomic award', () => {
       findMany: jest.fn(),
     },
     $transaction: jest.fn(),
+    $queryRaw: jest.fn(),
   };
   const ai = {
     analyzeChoreImage: jest.fn(),
@@ -66,6 +72,7 @@ describe('Chore AI review and atomic award', () => {
       aiSubmissionIds: [],
       updatedAt: new Date('2026-11-19'),
       repeatSchedule: null,
+      excludedDates: [],
     };
     prisma.assignedChore.findFirst.mockImplementation(async () => ({
       ...record,
@@ -131,6 +138,166 @@ describe('Chore AI review and atomic award', () => {
     await expect(
       service.getFamilyChores('family', undefined, from),
     ).rejects.toThrow();
+  });
+
+  it('shows a template that starts later in the selected day but hides excluded days', async () => {
+    const template = {
+      ...record,
+      repeatSchedule: ['SAT'],
+      dueDate: new Date(2026, 10, 28, 9),
+      endDate: null,
+      baseChoreId: null,
+    };
+    prisma.assignedChore.findMany.mockResolvedValue([template]);
+    const from = new Date(2026, 10, 28).toISOString();
+    const to = new Date(2026, 10, 29).toISOString();
+    expect(await service.getKidChores('f1', 'k1', from, to)).toHaveLength(1);
+    prisma.assignedChore.findMany.mockResolvedValue([
+      { ...template, excludedDates: ['2026-11-28'] },
+    ]);
+    expect(await service.getKidChores('f1', 'k1', from, to)).toHaveLength(0);
+  });
+
+  it('returns icon, suggested stars and AI labels from the database catalog', async () => {
+    const templates = [
+      {
+        id: 'chore-template-02',
+        title: 'Dọn giường',
+        icon: 'https://example.com/bed.png',
+        recommendedStars: 1,
+        aiChoreType: 'MAKE_BED',
+      },
+    ];
+    prisma.taskTemplate.findMany.mockResolvedValue(templates);
+    expect(await service.getTemplates()).toEqual(templates);
+    expect(prisma.taskTemplate.findMany).toHaveBeenCalledWith({
+      select: {
+        id: true,
+        title: true,
+        icon: true,
+        recommendedStars: true,
+        aiChoreType: true,
+      },
+      orderBy: { id: 'asc' },
+    });
+  });
+
+  it('defaults recurring delete to SINGLE and keeps the template and approved history', async () => {
+    record.repeatSchedule = ['SAT'];
+    record.dueDate = new Date(2026, 10, 1);
+    prisma.assignedChore.update.mockResolvedValue(record);
+    await service.deleteChore('p1', 'f1', 'c1', undefined, '2026-11-28');
+    expect(prisma.assignedChore.update).toHaveBeenCalledWith({
+      where: { id: 'c1' },
+      data: { excludedDates: { push: '2026-11-28' } },
+    });
+    expect(prisma.assignedChore.deleteMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        baseChoreId: 'c1',
+        status: { in: ['PENDING', 'REJECTED'] },
+      }),
+    });
+    expect(prisma.assignedChore.delete).not.toHaveBeenCalled();
+  });
+
+  it('ends only future recurring occurrences without deleting approved ones', async () => {
+    record.repeatSchedule = ['SAT'];
+    record.dueDate = new Date(2026, 10, 1);
+    prisma.assignedChore.update.mockResolvedValue(record);
+    await service.deleteChore('p1', 'f1', 'c1', 'ALL_FOLLOWING', '2026-11-28');
+    expect(prisma.assignedChore.update).toHaveBeenCalledWith({
+      where: { id: 'c1' },
+      data: { endDate: new Date(2026, 10, 27, 23, 59, 59, 999) },
+    });
+    expect(prisma.assignedChore.deleteMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        baseChoreId: 'c1',
+        status: { in: ['PENDING', 'REJECTED'] },
+      }),
+    });
+  });
+
+  it('defaults recurring update to a single-day override without changing the template', async () => {
+    record.repeatSchedule = ['SAT'];
+    record.dueDate = new Date(2026, 10, 1);
+    prisma.assignedChore.findFirst
+      .mockResolvedValueOnce(record)
+      .mockResolvedValueOnce(null);
+    prisma.assignedChore.create.mockResolvedValue({ id: 'override' });
+    await service.updateChore(
+      'p1',
+      'f1',
+      'c1',
+      { title: 'Tên mới' },
+      undefined,
+      '2026-11-28',
+    );
+    expect(prisma.assignedChore.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        baseChoreId: 'c1',
+        title: 'Tên mới',
+        repeatSchedule: expect.anything(),
+        dueDate: new Date(2026, 10, 28, 23, 59, 59, 999),
+      }),
+    });
+    expect(prisma.assignedChore.update).not.toHaveBeenCalled();
+  });
+
+  it('splits an updated series from the selected date while protecting submitted days', async () => {
+    record.repeatSchedule = ['SAT'];
+    record.dueDate = new Date(2026, 10, 1);
+    prisma.assignedChore.findMany.mockResolvedValue([
+      { dueDate: new Date(2026, 11, 5, 23, 59, 59, 999) },
+    ]);
+    prisma.assignedChore.create.mockResolvedValue({ id: 'new-template' });
+    await service.updateChore(
+      'p1',
+      'f1',
+      'c1',
+      { title: 'Tên mới' },
+      'ALL_FOLLOWING',
+      '2026-11-28',
+    );
+    expect(prisma.assignedChore.findMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        status: { in: ['APPROVED', 'WAITING_APPROVAL'] },
+      }),
+      select: { dueDate: true },
+    });
+    expect(prisma.assignedChore.update).toHaveBeenCalledWith({
+      where: { id: 'c1' },
+      data: { endDate: new Date(2026, 10, 27, 23, 59, 59, 999) },
+    });
+    expect(prisma.assignedChore.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        title: 'Tên mới',
+        dueDate: new Date(2026, 10, 28),
+        excludedDates: ['2026-12-05'],
+      }),
+    });
+  });
+
+  it('updates a full series and only pending instances, not approved history', async () => {
+    record.repeatSchedule = ['SAT'];
+    record.dueDate = new Date(2026, 10, 1);
+    prisma.assignedChore.update.mockResolvedValue(record);
+    prisma.assignedChore.updateMany.mockResolvedValue({ count: 1 });
+    await service.updateChore(
+      'p1',
+      'f1',
+      'c1',
+      { title: 'Tên mới' },
+      'ALL',
+      '2026-11-28',
+    );
+    expect(prisma.assignedChore.update).toHaveBeenCalledWith({
+      where: { id: 'c1' },
+      data: { title: 'Tên mới' },
+    });
+    expect(prisma.assignedChore.updateMany).toHaveBeenCalledWith({
+      where: { familyId: 'f1', baseChoreId: 'c1', status: 'PENDING' },
+      data: { title: 'Tên mới' },
+    });
   });
 
   it('approves the stable type and saves evidence with a single award', async () => {

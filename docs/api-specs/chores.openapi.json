@@ -39,9 +39,7 @@
           }
         ],
         "summary": "Create a new chore for a kid (Parent only)",
-        "tags": [
-          "Chores Management"
-        ]
+        "tags": ["Chores Management"]
       }
     },
     "/api/v1/chores/templates": {
@@ -72,9 +70,7 @@
           }
         ],
         "summary": "Get list of task templates for quick chore creation",
-        "tags": [
-          "Chores Management"
-        ]
+        "tags": ["Chores Management"]
       }
     },
     "/api/v1/chores/family": {
@@ -133,9 +129,7 @@
           }
         ],
         "summary": "Get all chores for the family",
-        "tags": [
-          "Chores Management"
-        ]
+        "tags": ["Chores Management"]
       }
     },
     "/api/v1/chores/kid/{kidId}": {
@@ -193,9 +187,7 @@
           }
         ],
         "summary": "Get all chores for a specific kid",
-        "tags": [
-          "Chores Management"
-        ]
+        "tags": ["Chores Management"]
       }
     },
     "/api/v1/chores/{id}/submit": {
@@ -251,9 +243,7 @@
           }
         ],
         "summary": "Kid submits a chore (Kid only)",
-        "tags": [
-          "Chores Management"
-        ]
+        "tags": ["Chores Management"]
       }
     },
     "/api/v1/chores/{id}/review": {
@@ -309,9 +299,7 @@
           }
         ],
         "summary": "Parent reviews a chore (Parent only)",
-        "tags": [
-          "Chores Management"
-        ]
+        "tags": ["Chores Management"]
       }
     },
     "/api/v1/chores/{id}": {
@@ -322,6 +310,25 @@
             "name": "id",
             "required": true,
             "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "required": false,
+            "in": "query",
+            "description": "Default SINGLE for recurring chores",
+            "schema": {
+              "enum": ["SINGLE", "ALL_FOLLOWING", "ALL"],
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetDate",
+            "required": false,
+            "in": "query",
+            "description": "Selected local calendar date (YYYY-MM-DD)",
             "schema": {
               "type": "string"
             }
@@ -367,9 +374,7 @@
           }
         ],
         "summary": "Update a chore (Parent only)",
-        "tags": [
-          "Chores Management"
-        ]
+        "tags": ["Chores Management"]
       },
       "delete": {
         "operationId": "ChoreController_deleteChore",
@@ -378,6 +383,25 @@
             "name": "id",
             "required": true,
             "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "required": false,
+            "in": "query",
+            "description": "Default SINGLE for recurring chores",
+            "schema": {
+              "enum": ["SINGLE", "ALL_FOLLOWING", "ALL"],
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetDate",
+            "required": false,
+            "in": "query",
+            "description": "Selected local calendar date (YYYY-MM-DD)",
             "schema": {
               "type": "string"
             }
@@ -410,9 +434,7 @@
           }
         ],
         "summary": "Delete a chore (Parent only)",
-        "tags": [
-          "Chores Management"
-        ]
+        "tags": ["Chores Management"]
       }
     }
   },
@@ -455,12 +477,7 @@
           },
           "timeOfDay": {
             "type": "string",
-            "enum": [
-              "MORNING",
-              "AFTERNOON",
-              "EVENING",
-              "ANYTIME"
-            ],
+            "enum": ["MORNING", "AFTERNOON", "EVENING", "ANYTIME"],
             "default": "ANYTIME"
           },
           "alarmTime": {
@@ -495,15 +512,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": [
-                "MON",
-                "TUE",
-                "WED",
-                "THU",
-                "FRI",
-                "SAT",
-                "SUN"
-              ]
+              "enum": ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
             }
           },
           "description": {
@@ -513,12 +522,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "title",
-          "kidId",
-          "starsReward",
-          "dueDate"
-        ]
+        "required": ["title", "kidId", "starsReward", "dueDate"]
       },
       "AiChoreType": {
         "type": "string",
@@ -534,10 +538,7 @@
       },
       "ReviewSource": {
         "type": "string",
-        "enum": [
-          "PARENT",
-          "AI"
-        ]
+        "enum": ["PARENT", "AI"]
       },
       "ChoreDto": {
         "type": "object",
@@ -623,6 +624,17 @@
               "type": "string"
             }
           },
+          "endDate": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "excludedDates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "timeOfDay": {
             "type": "string"
           },
@@ -690,16 +702,24 @@
             "type": "string",
             "example": "Lau nhà"
           },
-          "suggestedStars": {
+          "icon": {
+            "type": "string",
+            "example": "https://img.icons8.com/color/96/000000/broom.png"
+          },
+          "recommendedStars": {
             "type": "number",
-            "example": 10
+            "example": 2
+          },
+          "aiChoreType": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiChoreType"
+              }
+            ]
           }
         },
-        "required": [
-          "id",
-          "title",
-          "suggestedStars"
-        ]
+        "required": ["id", "title", "icon", "recommendedStars"]
       },
       "SubmitChoreDto": {
         "type": "object",
@@ -722,18 +742,13 @@
         "properties": {
           "status": {
             "type": "string",
-            "enum": [
-              "APPROVED",
-              "REJECTED"
-            ]
+            "enum": ["APPROVED", "REJECTED"]
           },
           "parentFeedback": {
             "type": "string"
           }
         },
-        "required": [
-          "status"
-        ]
+        "required": ["status"]
       },
       "UpdateChoreDto": {
         "type": "object",
@@ -757,12 +772,7 @@
           },
           "timeOfDay": {
             "type": "string",
-            "enum": [
-              "MORNING",
-              "AFTERNOON",
-              "EVENING",
-              "ANYTIME"
-            ],
+            "enum": ["MORNING", "AFTERNOON", "EVENING", "ANYTIME"],
             "default": "ANYTIME"
           },
           "alarmTime": {
@@ -797,15 +807,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": [
-                "MON",
-                "TUE",
-                "WED",
-                "THU",
-                "FRI",
-                "SAT",
-                "SUN"
-              ]
+              "enum": ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
             }
           },
           "description": {
@@ -828,9 +830,7 @@
             "example": "Operation completed"
           }
         },
-        "required": [
-          "success"
-        ]
+        "required": ["success"]
       }
     }
   }

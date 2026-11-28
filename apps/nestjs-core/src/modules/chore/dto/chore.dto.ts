@@ -16,11 +16,21 @@ export class ReviewChoreDto extends createZodDto(ReviewChoreSchema) {}
 export class ChoreDto {
   @ApiPropertyOptional({ type: Boolean }) aiAssessmentAvailable?: boolean;
   @ApiPropertyOptional({ type: Number }) aiAttemptCount?: number;
-  @ApiPropertyOptional({ type: String, nullable: true }) aiFeedback?: string | null;
-  @ApiPropertyOptional({ type: String, nullable: true }) aiRoute?: string | null;
-  @ApiPropertyOptional({ enum: AiChoreType, enumName: 'AiChoreType', nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true }) aiFeedback?:
+    string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) aiRoute?:
+    string | null;
+  @ApiPropertyOptional({
+    enum: AiChoreType,
+    enumName: 'AiChoreType',
+    nullable: true,
+  })
   aiChoreType?: AiChoreType | null;
-  @ApiPropertyOptional({ enum: ReviewSource, enumName: 'ReviewSource', nullable: true })
+  @ApiPropertyOptional({
+    enum: ReviewSource,
+    enumName: 'ReviewSource',
+    nullable: true,
+  })
   reviewSource?: ReviewSource | null;
   @ApiPropertyOptional({ type: Number, minimum: 0, maximum: 1, nullable: true })
   aiConfidence?: number | null;
@@ -32,14 +42,22 @@ export class ChoreDto {
   aiReviewedAt?: string | null;
   @ApiProperty() requireProof: boolean;
   @ApiProperty() aiReview: boolean;
-  @ApiPropertyOptional({ type: String, nullable: true }) proofImageUrl?: string | null;
-  @ApiPropertyOptional({ type: String, nullable: true }) parentFeedback?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) proofImageUrl?:
+    string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) parentFeedback?:
+    string | null;
   @ApiProperty({ format: 'date-time' }) dueDate: string;
   @ApiProperty() kidId: string;
-  @ApiPropertyOptional({ type: String, nullable: true }) baseChoreId?: string | null;
-  @ApiPropertyOptional({ type: [String], nullable: true }) repeatSchedule?: string[] | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) baseChoreId?:
+    string | null;
+  @ApiPropertyOptional({ type: [String], nullable: true }) repeatSchedule?:
+    string[] | null;
+  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
+  endDate?: string | null;
+  @ApiPropertyOptional({ type: [String] }) excludedDates?: string[];
   @ApiPropertyOptional() timeOfDay?: string;
-  @ApiPropertyOptional({ type: String, nullable: true }) alarmTime?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) alarmTime?:
+    string | null;
 
   @ApiProperty({ example: 'uuid' })
   id: string;
@@ -70,6 +88,14 @@ export class ChoreTemplateDto {
   id: string;
   @ApiProperty({ example: 'Lau nhà' })
   title: string;
-  @ApiProperty({ example: 10 })
-  suggestedStars: number;
+  @ApiProperty({ example: 'https://img.icons8.com/color/96/000000/broom.png' })
+  icon: string;
+  @ApiProperty({ example: 2 })
+  recommendedStars: number;
+  @ApiPropertyOptional({
+    enum: AiChoreType,
+    enumName: 'AiChoreType',
+    nullable: true,
+  })
+  aiChoreType?: AiChoreType | null;
 }

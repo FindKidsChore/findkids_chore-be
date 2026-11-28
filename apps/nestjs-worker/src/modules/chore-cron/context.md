@@ -18,8 +18,10 @@
 
 ## 3. Cơ chế Tự Phục Hồi (Self-Healing) & Tối ưu Môi trường
 
-- **Môi trường Development (`NODE_ENV === 'dev'`):** Bỏ qua bộ lọc `alarmTime`, tự động quét toàn bộ các Template lặp lại. Nếu chưa có Instance cho ngày hiện tại, Worker sẽ tự động sinh bù. Cơ chế này đặc biệt hữu ích khi dev ở local hay bị tắt Worker vào khung giờ 00:00, giúp hệ thống không bị "mất" task của ngày hôm đó.
+- **Môi trường Development (`NODE_ENV === 'development'`):** Bỏ qua bộ lọc `alarmTime`, tự động quét toàn bộ các Template lặp lại. Nếu chưa có Instance cho ngày hiện tại, Worker sẽ tự động sinh bù. Cơ chế này đặc biệt hữu ích khi dev ở local hay bị tắt Worker vào khung giờ 00:00, giúp hệ thống không bị "mất" task của ngày hôm đó.
 - **Môi trường Production:** Chỉ quét các Template có `alarmTime` khớp chính xác với giờ hiện tại (hoặc `null` vào lúc 00:00) nhằm tối ưu triệt để hiệu năng truy vấn Database.
+- Chỉ sinh bản sao khi ngày hiện tại nằm trong khoảng `dueDate` → `endDate`, không thuộc `excludedDates` và chưa có Instance với `baseChoreId` trong ngày. Sau khi lấy advisory lock, Worker đọc lại bản mẫu trước khi tạo để không dùng lịch cũ vừa bị phụ huynh sửa/xóa.
+- Luồng nhắc việc chỉ gửi cho Instance hoặc nhiệm vụ một lần, không gửi trực tiếp từ Template lặp; nhờ vậy một ngày đã loại trừ không còn nhận nhắc nhở giả.
 - Khi tạo bản sao (Clone) cho Instance mới, tự động bê luôn biến `reminderOffset` từ Template gốc sang để đảm bảo các cảnh báo nhắc nhở sớm hoạt động bình thường.
 
 ## 4. Tiêu chuẩn Code (JSDoc)

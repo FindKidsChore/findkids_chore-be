@@ -7,6 +7,7 @@ Quản lý các nghiệp vụ liên quan đến Việc nhà (Chore) của ứng 
 ## 2. Luồng Dữ liệu (Data Flow)
 
 - **Giao việc & Khởi tạo (Create Chore / Template & Instance Model):**
+  - Danh mục gợi ý `TaskTemplate` là dữ liệu toàn hệ thống, đọc qua `GET /chores/templates`. Seed riêng `npm run seed:chore-templates --workspace=apps/nestjs-core` thêm/cập nhật 25 mẫu bằng ID cố định; chỉ 4 mẫu thuộc 3 loại việc đang hỗ trợ có `aiChoreType`. Seed này không đụng bảng phần thưởng.
   - Parent (Phụ huynh) giao việc cho Kid thông qua `POST /chores`. Dữ liệu ghi vào bảng `AssignedChore`. Đồng thời đẩy tin nhắn vào BullMQ (`NotificationService.queuePush`) để gửi Push về máy bé.
   - **Mô hình Template & Instance cho Nhiệm vụ Lặp lại (`repeatSchedule != null`):**
     - Bản mẫu Template (`repeatSchedule != null`, `baseChoreId: null`): Đóng vai trò làm quy tắc lịch lặp, không thay đổi trạng thái hoàn thành.
@@ -27,7 +28,7 @@ Quản lý các nghiệp vụ liên quan đến Việc nhà (Chore) của ứng 
 - Dữ liệu Chore thuộc về một `familyId`. Phải query bằng `familyId` trong mọi API để tránh lộ dữ liệu nhà khác (Multi-tenant isolation).
 - **Socket.io Gateway** (`EventsGateway`) được cấu hình để gửi notification theo room là `familyId`. Khi connect, client bắt buộc gửi JWT Token hợp lệ thì mới được join vào Room tương ứng.
 - **Truy vấn JSON Field trong Prisma:** Bảng Chore có trường `repeatSchedule` kiểu `Json?`. Khi muốn query/filter các bản ghi có giá trị null ở trường này, **BẮT BUỘC** phải dùng hằng số `Prisma.DbNull` hoặc `Prisma.JsonNull` thay vì dùng kiểu `null` nguyên thủy của JavaScript/TypeScript. Nếu không, trình biên dịch TS sẽ báo lỗi "Type 'null' is not assignable to type 'InputJsonValue'".
-- **Bảo lưu dữ liệu lịch sử & Định hướng tính năng Xóa:** Bảo lưu trọn vẹn dữ liệu thực tế của các bản ghi Instance trong quá khứ để phục vụ tính điểm rèn luyện, báo cáo và chuỗi Streak. Định hướng cho tính năng Xóa nhiệm vụ lặp lại: Cung cấp 2 lựa chọn "Xóa ngày hiện tại" (chỉ xóa/hủy Instance của ngày đó) hoặc "Xóa từ ngày hiện tại và các ngày tiếp theo" (cập nhật ngày kết thúc / xóa Template gốc).
+- **Sửa/xóa nhiệm vụ lặp:** `PATCH`/`DELETE /chores/:id` nhận `scope` (`SINGLE` mặc định, `ALL_FOLLOWING`, `ALL`) và `targetDate` (`YYYY-MM-DD`). `SINGLE` tạo/cập nhật bản ghi override của ngày được chọn hoặc thêm ngày vào `excludedDates`; `ALL_FOLLOWING` kết thúc bản mẫu cũ trước ngày chọn, khi sửa tạo bản mẫu mới từ ngày chọn; `ALL` sửa toàn chuỗi hoặc kết thúc bản mẫu từ đầu. Instance đã `APPROVED` và sổ cái sao không bị xóa/sửa; Instance `WAITING_APPROVAL` cũng được bảo lưu. API và Worker dùng cùng advisory transaction lock khi thay đổi/sinh bản sao để tránh đua nhau tại thời điểm Cron chạy.
 
 ## 4. Tình trạng (TODOs)
 

@@ -195,6 +195,31 @@ export class ChoreService {
     };
   }
 
+  private recurrenceDay(value?: string) {
+    const today = new Date();
+    const key =
+      value ??
+      `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key))
+      throw new BadRequestException('INVALID_TARGET_DATE');
+    const [year, month, day] = key.split('-').map(Number);
+    const start = new Date(year, month - 1, day);
+    if (
+      start.getFullYear() !== year ||
+      start.getMonth() !== month - 1 ||
+      start.getDate() !== day
+    )
+      throw new BadRequestException('INVALID_TARGET_DATE');
+    const end = new Date(year, month - 1, day + 1);
+    return { key, start, end };
+  }
+
+  private recurrenceScope(value?: string): 'SINGLE' | 'ALL_FOLLOWING' | 'ALL' {
+    if (value === undefined || value === 'SINGLE') return 'SINGLE';
+    if (value === 'ALL_FOLLOWING' || value === 'ALL') return value;
+    throw new BadRequestException('INVALID_RECURRENCE_SCOPE');
+  }
+
   async getFamilyChores(
     familyId: string,
     date?: string,
@@ -225,13 +250,33 @@ export class ChoreService {
       };
     }
 
-    return this.prisma.assignedChore.findMany({
+    const rows = await this.prisma.assignedChore.findMany({
       where: whereClause,
       include: {
         kid: { select: { id: true, name: true, avatarUrl: true } },
       },
       orderBy: { dueDate: 'asc' },
     });
+    const selected = new Date(date ?? from ?? new Date());
+    const key = `${selected.getFullYear()}-${String(selected.getMonth() + 1).padStart(2, '0')}-${String(selected.getDate()).padStart(2, '0')}`;
+    const dayStart = new Date(
+      selected.getFullYear(),
+      selected.getMonth(),
+      selected.getDate(),
+    );
+    const dayEnd = new Date(
+      selected.getFullYear(),
+      selected.getMonth(),
+      selected.getDate() + 1,
+    );
+    return rows.filter(
+      (row) =>
+        row.baseChoreId ||
+        !Array.isArray(row.repeatSchedule) ||
+        (row.dueDate < dayEnd &&
+          (!row.endDate || row.endDate >= dayStart) &&
+          !row.excludedDates?.includes(key)),
+    );
   }
 
   /**
@@ -250,22 +295,43 @@ export class ChoreService {
       where: { familyId, kidId, ...this.dayScope(from, to) },
       orderBy: { dueDate: 'asc' },
     });
-    return rows.map(({ aiSubmissionIds: _internal, ...row }) => {
-      void _internal;
-      return {
-        ...row,
-        aiAssessmentAvailable:
-          row.aiReview &&
-          row.requireProof &&
-          !!row.aiChoreType &&
-          !PAUSED_AI_CHORE_TYPES.has(row.aiChoreType) &&
-          (this.aiService.twoTierEnabled
-            ? !!STATE_LABELS[row.aiChoreType] &&
-              this.aiService.isTwoTierTypeEnabled(row.aiChoreType) &&
-              row.aiAttemptCount < 3
-            : !row.aiAttemptCount),
-      };
-    });
+    const selected = new Date(from ?? new Date());
+    const key = `${selected.getFullYear()}-${String(selected.getMonth() + 1).padStart(2, '0')}-${String(selected.getDate()).padStart(2, '0')}`;
+    const dayStart = new Date(
+      selected.getFullYear(),
+      selected.getMonth(),
+      selected.getDate(),
+    );
+    const dayEnd = new Date(
+      selected.getFullYear(),
+      selected.getMonth(),
+      selected.getDate() + 1,
+    );
+    return rows
+      .filter(
+        (row) =>
+          row.baseChoreId ||
+          !Array.isArray(row.repeatSchedule) ||
+          (row.dueDate < dayEnd &&
+            (!row.endDate || row.endDate >= dayStart) &&
+            !row.excludedDates?.includes(key)),
+      )
+      .map(({ aiSubmissionIds: _internal, ...row }) => {
+        void _internal;
+        return {
+          ...row,
+          aiAssessmentAvailable:
+            row.aiReview &&
+            row.requireProof &&
+            !!row.aiChoreType &&
+            !PAUSED_AI_CHORE_TYPES.has(row.aiChoreType) &&
+            (this.aiService.twoTierEnabled
+              ? !!STATE_LABELS[row.aiChoreType] &&
+                this.aiService.isTwoTierTypeEnabled(row.aiChoreType) &&
+                row.aiAttemptCount < 3
+              : !row.aiAttemptCount),
+        };
+      });
   }
 
   /**
@@ -274,7 +340,14 @@ export class ChoreService {
    */
   async getTemplates() {
     return this.prisma.taskTemplate.findMany({
-      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        title: true,
+        icon: true,
+        recommendedStars: true,
+        aiChoreType: true,
+      },
+      orderBy: { id: 'asc' },
     });
   }
 
@@ -725,7 +798,13 @@ export class ChoreService {
    * @param familyId ID của gia đình.
    * @param choreId ID của việc nhà cần xóa.
    */
-  async deleteChore(parentId: string, familyId: string, choreId: string) {
+  async deleteChore(
+    parentId: string,
+    familyId: string,
+    choreId: string,
+    scope?: string,
+    targetDate?: string,
+  ) {
     const parent = await this.prisma.user.findFirst({
       where: { id: parentId, familyId, role: Role.PARENT },
     });
@@ -737,24 +816,77 @@ export class ChoreService {
     });
     if (!chore) throw new NotFoundException('Chore not found');
 
-    const targetTemplateId = chore.baseChoreId || chore.id;
-
-    // Xóa cả bản ghi được chỉ định VÀ bản ghi gốc/con liên quan để tránh hiện tượng xóa Instance xong lại hiện lùi về Template (phải bấm xóa 2 lần)
-    await this.prisma.assignedChore.deleteMany({
-      where: {
-        familyId,
-        OR: [
-          { id: choreId },
-          { id: targetTemplateId },
-          { baseChoreId: targetTemplateId },
-          { baseChoreId: choreId },
-        ],
-      },
-    });
+    const selectedScope = this.recurrenceScope(scope);
+    const template = chore.baseChoreId
+      ? await this.prisma.assignedChore.findFirst({
+          where: { id: chore.baseChoreId, familyId },
+        })
+      : chore;
+    const recurring =
+      template &&
+      Array.isArray(template.repeatSchedule) &&
+      template.repeatSchedule.length > 0;
+    if (!recurring) {
+      if (
+        chore.status === ChoreStatus.APPROVED ||
+        chore.status === ChoreStatus.WAITING_APPROVAL
+      )
+        throw new BadRequestException('CANNOT_DELETE_COMPLETED_CHORE');
+      await this.prisma.assignedChore.delete({ where: { id: chore.id } });
+    } else {
+      const day = this.recurrenceDay(targetDate);
+      if (selectedScope === 'SINGLE') {
+        if (
+          day.end <= template.dueDate ||
+          (template.endDate && day.start > template.endDate)
+        )
+          throw new BadRequestException('TARGET_DATE_OUTSIDE_RECURRENCE');
+        await this.prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(18492, 73001)`;
+          await tx.assignedChore.update({
+            where: { id: template.id },
+            data: { excludedDates: { push: day.key } },
+          });
+          await tx.assignedChore.deleteMany({
+            where: {
+              familyId,
+              baseChoreId: template.id,
+              dueDate: { gte: day.start, lt: day.end },
+              status: { in: [ChoreStatus.PENDING, ChoreStatus.REJECTED] },
+            },
+          });
+        });
+      } else {
+        const templateStart = new Date(
+          template.dueDate.getFullYear(),
+          template.dueDate.getMonth(),
+          template.dueDate.getDate(),
+        );
+        const endDate =
+          selectedScope === 'ALL'
+            ? new Date(templateStart.getTime() - 1)
+            : new Date(day.start.getTime() - 1);
+        await this.prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(18492, 73001)`;
+          await tx.assignedChore.update({
+            where: { id: template.id },
+            data: { endDate },
+          });
+          await tx.assignedChore.deleteMany({
+            where: {
+              familyId,
+              baseChoreId: template.id,
+              dueDate: selectedScope === 'ALL' ? undefined : { gte: day.start },
+              status: { in: [ChoreStatus.PENDING, ChoreStatus.REJECTED] },
+            },
+          });
+        });
+      }
+    }
 
     this.eventsGateway.emitToFamily(familyId, 'chore_deleted', {
       id: choreId,
-      templateId: targetTemplateId,
+      templateId: template?.id ?? chore.id,
     });
 
     return { success: true };
@@ -772,6 +904,8 @@ export class ChoreService {
     familyId: string,
     choreId: string,
     dto: UpdateChoreDto,
+    scope?: string,
+    targetDate?: string,
   ) {
     const parent = await this.prisma.user.findFirst({
       where: { id: parentId, familyId, role: Role.PARENT },
@@ -825,8 +959,194 @@ export class ChoreService {
         : Prisma.DbNull;
     }
 
-    const updated = await this.transition(chore, updateData);
+    const selectedScope = this.recurrenceScope(scope);
+    const template = chore.baseChoreId
+      ? await this.prisma.assignedChore.findFirst({
+          where: { id: chore.baseChoreId, familyId },
+        })
+      : chore;
+    const recurring =
+      template &&
+      Array.isArray(template.repeatSchedule) &&
+      template.repeatSchedule.length > 0;
+    if (recurring) {
+      const day = this.recurrenceDay(targetDate);
+      if (selectedScope === 'SINGLE') {
+        if (
+          day.end <= template.dueDate ||
+          (template.endDate && day.start > template.endDate)
+        )
+          throw new BadRequestException('TARGET_DATE_OUTSIDE_RECURRENCE');
+        const dueDate = new Date(day.end.getTime() - 1);
+        delete updateData.repeatSchedule;
+        updateData.dueDate = dueDate;
+        const updated = await this.prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(18492, 73001)`;
+          const currentTemplate = await tx.assignedChore.findUniqueOrThrow({
+            where: { id: template.id },
+          });
+          const instance = await tx.assignedChore.findFirst({
+            where: {
+              familyId,
+              baseChoreId: template.id,
+              dueDate: { gte: day.start, lt: day.end },
+            },
+          });
+          if (instance && instance.status !== ChoreStatus.PENDING)
+            throw new BadRequestException('CANNOT_EDIT_SUBMITTED_CHORE');
+          if (currentTemplate.excludedDates.includes(day.key))
+            await tx.assignedChore.update({
+              where: { id: template.id },
+              data: {
+                excludedDates: currentTemplate.excludedDates.filter(
+                  (d) => d !== day.key,
+                ),
+              },
+            });
+          if (instance)
+            return tx.assignedChore.update({
+              where: { id: instance.id },
+              data: updateData,
+            });
+          return tx.assignedChore.create({
+            data: {
+              familyId,
+              parentId: template.parentId,
+              kidId: template.kidId,
+              title: template.title,
+              starsReward: template.starsReward,
+              timeOfDay: template.timeOfDay,
+              alarmTime: template.alarmTime,
+              reminderOffset: template.reminderOffset,
+              streakTarget: template.streakTarget,
+              requireProof: template.requireProof,
+              aiReview: template.aiReview,
+              aiChoreType: template.aiChoreType,
+              description: template.description,
+              imageUrl: template.imageUrl,
+              baseChoreId: template.id,
+              dueDate,
+              repeatSchedule: Prisma.DbNull,
+              ...updateData,
+            },
+          });
+        });
+        this.eventsGateway.emitToFamily(familyId, 'chore_updated', {
+          id: updated.id,
+          templateId: template.id,
+          scope: selectedScope,
+          targetDate: day.key,
+        });
+        return updated;
+      }
+      if (selectedScope === 'ALL_FOLLOWING') {
+        if (
+          day.end <= template.dueDate ||
+          (template.endDate && day.start > template.endDate)
+        )
+          throw new BadRequestException('INVALID_RECURRENCE_SPLIT_DATE');
+        const updated = await this.prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(18492, 73001)`;
+          const protectedOccurrences = await tx.assignedChore.findMany({
+            where: {
+              familyId,
+              baseChoreId: template.id,
+              dueDate: { gte: day.start },
+              status: {
+                in: [ChoreStatus.APPROVED, ChoreStatus.WAITING_APPROVAL],
+              },
+            },
+            select: { dueDate: true },
+          });
+          const preservedDays = protectedOccurrences.map((item) => {
+            const date = item.dueDate;
+            return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+          });
+          await tx.assignedChore.update({
+            where: { id: template.id },
+            data: { endDate: new Date(day.start.getTime() - 1) },
+          });
+          await tx.assignedChore.deleteMany({
+            where: {
+              familyId,
+              baseChoreId: template.id,
+              dueDate: { gte: day.start },
+              status: { in: [ChoreStatus.PENDING, ChoreStatus.REJECTED] },
+            },
+          });
+          return tx.assignedChore.create({
+            data: {
+              familyId,
+              parentId: template.parentId,
+              kidId: template.kidId,
+              title: template.title,
+              starsReward: template.starsReward,
+              timeOfDay: template.timeOfDay,
+              alarmTime: template.alarmTime,
+              reminderOffset: template.reminderOffset,
+              streakTarget: template.streakTarget,
+              requireProof: template.requireProof,
+              aiReview: template.aiReview,
+              aiChoreType: template.aiChoreType,
+              description: template.description,
+              imageUrl: template.imageUrl,
+              repeatSchedule: template.repeatSchedule as Prisma.InputJsonValue,
+              endDate: template.endDate,
+              excludedDates: [
+                ...new Set([
+                  ...template.excludedDates.filter((d) => d >= day.key),
+                  ...preservedDays,
+                ]),
+              ],
+              ...updateData,
+              dueDate: day.start,
+            },
+          });
+        });
+        this.eventsGateway.emitToFamily(familyId, 'chore_updated', {
+          id: updated.id,
+          templateId: template.id,
+          scope: selectedScope,
+          targetDate: day.key,
+        });
+        return updated;
+      }
+      // ALL changes the template and pending instances; approved history is immutable.
+      const {
+        repeatSchedule: _schedule,
+        dueDate: _date,
+        ...instanceData
+      } = updateData;
+      void _schedule;
+      void _date;
+      const updated = await this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(18492, 73001)`;
+        const updated = await tx.assignedChore.update({
+          where: { id: template.id },
+          data: updateData,
+        });
+        await tx.assignedChore.updateMany({
+          where: {
+            familyId,
+            baseChoreId: template.id,
+            status: ChoreStatus.PENDING,
+          },
+          data: instanceData,
+        });
+        return updated;
+      });
+      this.eventsGateway.emitToFamily(familyId, 'chore_updated', {
+        id: updated.id,
+        templateId: template.id,
+        scope: selectedScope,
+      });
+      return updated;
+    }
 
+    const updated = await this.transition(chore, updateData);
+    this.eventsGateway.emitToFamily(familyId, 'chore_updated', {
+      id: updated.id,
+    });
     return updated;
   }
 }
