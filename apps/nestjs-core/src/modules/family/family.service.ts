@@ -1,5 +1,6 @@
 import {
   Injectable,
+  BadRequestException,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -33,6 +34,7 @@ export class FamilyService {
           select: {
             id: true,
             name: true,
+            parentAlias: true,
             role: true,
             status: true,
             isVoiceOver: true,
@@ -50,9 +52,18 @@ export class FamilyService {
 
     if (!family) throw new NotFoundException('NOT_FOUND_FAMILY');
 
+    const members = family.users.map(({ parentAlias, ...member }) => ({
+      ...member,
+      displayName:
+        member.role === Role.PARENT
+          ? (parentAlias ?? member.name)
+          : member.name,
+    }));
+
     return {
       ...family,
-      members: family.users,
+      users: members,
+      members,
     };
   }
 
@@ -73,12 +84,16 @@ export class FamilyService {
         'UNAUTHORIZED_ONLY_PARENTS_CAN_CREATE_MEMBER',
       );
 
-    const newMember = await this.prisma.user.create({
+    if (dto.parentAlias && dto.role !== Role.KID) {
+      throw new BadRequestException('PARENT_ALIAS_REQUIRES_KID_PROFILE');
+    }
+
+    const member = {
       data: {
         name: dto.name,
         role: dto.role,
         birthday: new Date(dto.birthday),
-        avatarUrl: (dto as any).avatarUrl || null,
+        avatarUrl: dto.avatarUrl ?? null,
         familyId,
       },
       select: {
@@ -88,7 +103,19 @@ export class FamilyService {
         avatarUrl: true,
         starBalance: true,
       },
-    });
+    } satisfies Prisma.UserCreateArgs;
+    const newMember = dto.parentAlias
+      ? (
+          await this.prisma.$transaction([
+            this.prisma.user.update({
+              where: { id: parentId, familyId, role: Role.PARENT },
+              data: { parentAlias: dto.parentAlias },
+              select: { id: true },
+            }),
+            this.prisma.user.create(member),
+          ])
+        )[1]
+      : await this.prisma.user.create(member);
 
     // Bắn sự kiện thêm Member để tự động cho vào Chat Group
     this.eventEmitter.emit(

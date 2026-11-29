@@ -86,6 +86,11 @@ describe('EventsGateway call signaling', () => {
   });
 
   it('emits a trusted incoming call and stores its Redis lifecycle', async () => {
+    prisma.user.findUnique.mockResolvedValueOnce({
+      name: 'Tên hồ sơ',
+      parentAlias: 'Bố An',
+      avatarUrl: null,
+    });
     const callerSocket = createSocket('parent-1');
     const payload = {
       callId: 'call-12345678',

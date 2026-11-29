@@ -119,7 +119,7 @@ export class CallController {
     }
 
     const user = req.user;
-    const participantName = user.name || 'Unknown User';
+    const participantName = user.parentAlias || user.name || 'Unknown User';
     // Passport JWT thường lưu userId vào sub
     const participantId = user.sub || user.id;
 

@@ -18,6 +18,7 @@ import {
   VerifyOtpDto,
   RegisterDto,
   LoginDto,
+  UpdateParentProfileDto,
 } from './dto/auth.dto';
 import { SessionResponseDto } from './dto/session.dto';
 import * as bcrypt from 'bcrypt';
@@ -675,6 +676,7 @@ export class AuthService {
         id: true,
         email: true,
         name: true,
+        parentAlias: true,
         role: true,
         familyId: true,
         avatarUrl: true,
@@ -688,6 +690,15 @@ export class AuthService {
       ...user,
       fullName: user.name,
     };
+  }
+
+  async updateParentProfile(userId: string, dto: UpdateParentProfileDto) {
+    const user = await this.prisma.user.update({
+      where: { id: userId, role: Role.PARENT },
+      data: { name: dto.fullName, parentAlias: dto.parentAlias },
+      select: { id: true, name: true, parentAlias: true, role: true },
+    });
+    return { ...user, fullName: user.name };
   }
 
   /**

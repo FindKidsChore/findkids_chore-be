@@ -107,6 +107,7 @@ model User {
   role         Role // Vai trò (PARENT hoặc KID)
   status       AccountStatus @default(PENDING) // Trạng thái tài khoản (PENDING: chưa join, ACTIVE: đã join)
   name         String // Tên hiển thị
+  parentAlias  String? // Cách các bé gọi phụ huynh
   birthday     DateTime? // Ngày sinh
   email        String?       @unique // Email (Dành cho Phụ huynh đăng nhập)
   password     String? // Mật khẩu (Nếu dùng đăng nhập truyền thống)

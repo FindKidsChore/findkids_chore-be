@@ -19,6 +19,9 @@ export class FamilyMemberDto {
   @ApiProperty({ example: 'John Doe' })
   name: string;
 
+  @ApiPropertyOptional({ example: 'Mẹ' })
+  displayName?: string;
+
   @ApiProperty({ example: 'PARENT' })
   role: string;
 

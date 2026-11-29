@@ -8,6 +8,7 @@ import {
   Body,
   Param,
   UseGuards,
+  UsePipes,
   HttpCode,
 } from '@nestjs/common';
 import {
@@ -16,6 +17,7 @@ import {
   ApiBearerAuth,
   ApiResponse,
 } from '@nestjs/swagger';
+import { ZodValidationPipe } from 'nestjs-zod';
 import { FamilyService } from './family.service';
 import {
   UpdateKidProfileDto,
@@ -56,6 +58,7 @@ export class FamilyController {
    * Chỉ dành cho Phụ huynh (Parent).
    */
   @Post('members')
+  @UsePipes(ZodValidationPipe)
   @ApiOperation({ summary: 'Create a new family member profile' })
   @ApiResponse({
     status: 201,

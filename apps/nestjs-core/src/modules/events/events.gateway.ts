@@ -231,13 +231,13 @@ export class EventsGateway
     }
     const user = await this.prisma.user.findUnique({
       where: { id: caller.sub },
-      select: { name: true, avatarUrl: true },
+      select: { name: true, parentAlias: true, avatarUrl: true },
     });
     const record: ActiveCallRecord = {
       ...payload,
       callMode: payload.threadId.startsWith('FAMILY_') ? 'GROUP' : 'DIRECT',
       callerId: caller.sub,
-      callerName: user?.name || 'Người thân',
+      callerName: user?.parentAlias || user?.name || 'Người thân',
       callerAvatarUrl: user?.avatarUrl || undefined,
       familyId: caller.familyId,
       targetUserIds: availableTargetIds,

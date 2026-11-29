@@ -10,6 +10,7 @@ import {
   ParentPinSchema,
   SendOtpSchema,
   VerifyOtpSchema,
+  UpdateParentProfileSchema,
 } from '@findkids/ts-types';
 
 export class RegisterDto extends createZodDto(RegisterSchema) {}
@@ -21,6 +22,9 @@ export class LinkSocialDto extends createZodDto(LinkSocialSchema) {}
 export class ParentPinDto extends createZodDto(ParentPinSchema) {}
 export class SendOtpDto extends createZodDto(SendOtpSchema) {}
 export class VerifyOtpDto extends createZodDto(VerifyOtpSchema) {}
+export class UpdateParentProfileDto extends createZodDto(
+  UpdateParentProfileSchema,
+) {}
 
 export class AuthUserDto {
   @ApiProperty({ example: 'uuid-1234' })
@@ -31,6 +35,9 @@ export class AuthUserDto {
 
   @ApiProperty({ example: 'John Doe' })
   fullName: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true, example: 'Mẹ' })
+  parentAlias?: string | null;
 
   @ApiProperty({ example: 'PARENT' })
   role: string;
