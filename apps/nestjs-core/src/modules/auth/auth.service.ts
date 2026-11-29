@@ -69,8 +69,8 @@ export class AuthService {
         familyId: family.id,
         isOwner: true,
         isVerified: false,
-        birthday: new Date(dto.birthday),
-      } as any,
+        ...(dto.birthday ? { birthday: new Date(dto.birthday) } : {}),
+      },
     });
 
     // Bắn sự kiện tạo Family để tự động tạo Chat Group

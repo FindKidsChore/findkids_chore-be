@@ -212,6 +212,33 @@ describe('AuthService', () => {
     });
   });
 
+  describe('register', () => {
+    it('creates a parent without birthday and sends an OTP', async () => {
+      mockPrisma.user.findUnique.mockResolvedValueOnce(null);
+      mockPrisma.family.create.mockResolvedValueOnce({
+        id: 'family-1',
+        name: 'An Family',
+      });
+      mockPrisma.user.create.mockResolvedValueOnce({ id: 'parent-1' });
+      const sendOtp = jest.spyOn(service, 'sendOtp').mockResolvedValue({
+        success: true,
+        message: 'OTP sent to queue successfully',
+      });
+
+      await service.register({
+        email: 'parent@example.com',
+        password: 'password123',
+        firstName: 'Trieu',
+        lastName: 'An',
+      });
+
+      expect(mockPrisma.user.create.mock.calls[0][0].data).not.toHaveProperty(
+        'birthday',
+      );
+      expect(sendOtp).toHaveBeenCalledWith({ email: 'parent@example.com' });
+    });
+  });
+
   describe('OTP Logic (sendOtp, verifyOtp)', () => {
     // Kịch bản 7: Gửi yêu cầu mã OTP qua Email nhưng email chưa từng đăng ký.
     // Kỳ vọng: Báo lỗi NotFoundException để ngăn chặn dò tìm email (Anti-enumeration/Spam).

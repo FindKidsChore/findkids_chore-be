@@ -5,7 +5,7 @@ export const RegisterSchema = z.object({
   password: z.string().min(6),
   firstName: z.string().min(1),
   lastName: z.string().min(1),
-  birthday: z.string().datetime(),
+  birthday: z.string().datetime().optional(),
 });
 
 export const LoginSchema = z.object({
