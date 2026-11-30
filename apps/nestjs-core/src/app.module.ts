@@ -18,6 +18,7 @@ import { PrismaModule } from './shared/prisma/prisma.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { FamilyModule } from './modules/family/family.module';
 import { ChoreModule } from './modules/chore/chore.module';
+import { PetStreakModule } from './modules/pet-streak/pet-streak.module';
 import { ShopModule } from './modules/shop/shop.module';
 import { LedgerModule } from './modules/ledger/ledger.module';
 import { SharedModule } from './shared/shared.module';
@@ -95,6 +96,7 @@ import { DynamooseModule } from 'nestjs-dynamoose';
     AuthModule,
     FamilyModule,
     ChoreModule,
+    PetStreakModule,
     ShopModule,
     LedgerModule,
     GamificationModule,

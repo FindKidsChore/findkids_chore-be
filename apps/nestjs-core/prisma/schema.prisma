@@ -135,6 +135,7 @@ model User {
   updatedAt DateTime @updatedAt
 
   choresAsKid     AssignedChore[] @relation("KidChores") // Danh sách việc nhà bé được giao
+  petStreak       PetStreak?
   choresAsParent  AssignedChore[] @relation("ParentChores") // Danh sách việc nhà do Phụ huynh này tạo
   inventory       Inventory[] // Kho đồ cá nhân của người dùng
   achievements    Achievement[] // Danh sách thành tựu đạt được
@@ -144,6 +145,26 @@ model User {
   targetedRewards ShopItem[]      @relation("TargetKidRewards") // Phần thưởng được thiết kế riêng cho bé này
 
   @@index([familyId]) // Đánh index để tăng tốc độ truy vấn theo gia đình
+}
+
+model PetStreak {
+  kidId          String   @id
+  kid            User     @relation(fields: [kidId], references: [id], onDelete: Cascade)
+  name           String?  @db.VarChar(24)
+  bestStreak     Int      @default(0)
+  lastActivityAt DateTime?
+  lostAt         DateTime?
+  restoreMonth   String?
+  restoresUsed   Int      @default(0)
+  days           PetStreakDay[]
+}
+
+model PetStreakDay {
+  kidId String
+  day   String // YYYY-MM-DD resolved at submission time
+  pet   PetStreak @relation(fields: [kidId], references: [kidId], onDelete: Cascade)
+
+  @@id([kidId, day])
 }
 
 enum TransactionType {
@@ -255,6 +276,7 @@ model AssignedChore {
   aiFeedback     String?
   aiRoute        String?
   proofImageUrl  String? // Đường dẫn ảnh minh chứng bé đã chụp
+  petSubmittedDay String? // Ngày nộp minh chứng theo múi giờ gia đình
   repeatSchedule Json? // Cấu hình chu kỳ lặp lại (Hàng ngày, T2-T4-T6...)
   baseChoreId    String? // ID của AssignedChore gốc nếu đây là bản sao sinh ra từ Cronjob
   endDate        DateTime? // Ngày cuối cùng mẫu lặp còn hiệu lực

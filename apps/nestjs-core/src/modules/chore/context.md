@@ -25,6 +25,7 @@ Quản lý các nghiệp vụ liên quan đến Việc nhà (Chore) của ứng 
 ## 3. Những lưu ý kỹ thuật (Gotchas/Security)
 
 - Quá trình cộng sao bắt buộc nằm trong **Prisma $transaction** (`executeApproveChoreTransaction`) cùng cập nhật chore và tạo Ledger. Cập nhật trạng thái dùng compare-and-swap theo `id`, `familyId`, `kidId`, `status`, `updatedAt` để tránh cộng sao hai lần khi AI/phụ huynh/retry đua nhau duyệt.
+- Pet streak ghi ngày địa phương `petSubmittedDay` khi bài được nhận để duyệt hoặc tự duyệt. Khi duyệt thành công, `PetStreakDay` dùng khóa duy nhất Bé/ngày ngay trong giao dịch cộng sao. Duyệt muộn giữ ngày nộp. Bản ghi cũ thiếu ngày nộp vẫn được duyệt bình thường và không suy đoán ngày streak từ ngày sửa.
 - Dữ liệu Chore thuộc về một `familyId`. Phải query bằng `familyId` trong mọi API để tránh lộ dữ liệu nhà khác (Multi-tenant isolation).
 - **Socket.io Gateway** (`EventsGateway`) được cấu hình để gửi notification theo room là `familyId`. Khi connect, client bắt buộc gửi JWT Token hợp lệ thì mới được join vào Room tương ứng.
 - **Truy vấn JSON Field trong Prisma:** Bảng Chore có trường `repeatSchedule` kiểu `Json?`. Khi muốn query/filter các bản ghi có giá trị null ở trường này, **BẮT BUỘC** phải dùng hằng số `Prisma.DbNull` hoặc `Prisma.JsonNull` thay vì dùng kiểu `null` nguyên thủy của JavaScript/TypeScript. Nếu không, trình biên dịch TS sẽ báo lỗi "Type 'null' is not assignable to type 'InputJsonValue'".

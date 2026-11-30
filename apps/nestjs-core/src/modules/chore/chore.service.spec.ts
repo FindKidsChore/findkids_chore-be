@@ -25,6 +25,13 @@ describe('Chore AI review and atomic award', () => {
       findUniqueOrThrow: jest.fn(),
     },
     taskTemplate: { findMany: jest.fn() },
+    family: { findUnique: jest.fn() },
+    petStreak: {
+      createMany: jest.fn(),
+      findUniqueOrThrow: jest.fn(),
+      update: jest.fn(),
+    },
+    petStreakDay: { createMany: jest.fn(), findMany: jest.fn() },
     user: { findUnique: jest.fn(), update: jest.fn(), findFirst: jest.fn() },
     transaction: { create: jest.fn() },
     choreReviewNotice: {
@@ -98,6 +105,16 @@ describe('Chore AI review and atomic award', () => {
       },
     );
     prisma.user.findUnique.mockResolvedValue({ name: 'Kid' });
+    prisma.family.findUnique.mockResolvedValue({ settings: null });
+    prisma.petStreak.findUniqueOrThrow.mockResolvedValue({
+      bestStreak: 0,
+      lastActivityAt: null,
+      lostAt: null,
+    });
+    prisma.petStreakDay.createMany.mockResolvedValue({ count: 1 });
+    prisma.petStreakDay.findMany.mockImplementation(async () => [
+      { day: record.petSubmittedDay ?? '2026-11-19' },
+    ]);
     prisma.user.findFirst.mockResolvedValue({ id: 'p1' });
     prisma.$transaction.mockImplementation(async (fn) => fn(prisma));
     ai.analyzeChoreImage.mockResolvedValue(good);
@@ -108,6 +125,16 @@ describe('Chore AI review and atomic award', () => {
       notifications as unknown as NotificationService,
       emitter as unknown as EventEmitter2,
     );
+  });
+
+  it('credits the day from submission, even if the parent approves later', async () => {
+    record.status = 'WAITING_APPROVAL';
+    record.petSubmittedDay = '2026-11-19';
+    await service.reviewChore('p1', 'f1', 'c1', { status: 'APPROVED' });
+    expect(prisma.petStreakDay.createMany).toHaveBeenCalledWith({
+      data: { kidId: 'k1', day: '2026-11-19' },
+      skipDuplicates: true,
+    });
   });
 
   it('preserves family/kid scope and local-day boundaries, templates and pending reviews', async () => {

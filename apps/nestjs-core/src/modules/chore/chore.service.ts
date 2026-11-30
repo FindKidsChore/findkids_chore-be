@@ -32,6 +32,10 @@ import {
 import { NotificationService } from '../notifications/notification.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Interval } from '@nestjs/schedule';
+import {
+  getPetSubmissionDay,
+  recordPetTask,
+} from '../pet-streak/pet-streak-write';
 
 const STATE_LABELS: Record<
   AiChoreType,
@@ -385,11 +389,15 @@ export class ChoreService {
     chore: AssignedChore,
     data: Prisma.AssignedChoreUpdateManyMutationInput,
     noticeId?: string,
+    submittedAt?: Date,
   ) {
     return this.prisma.$transaction(async (tx) => {
+      const day = submittedAt
+        ? await getPetSubmissionDay(tx, chore.familyId, submittedAt)
+        : undefined;
       const changed = await tx.assignedChore.updateMany({
         where: this.snapshot(chore),
-        data,
+        data: day ? { ...data, petSubmittedDay: day } : data,
       });
       if (changed.count !== 1)
         throw new ConflictException('CHORE_CHANGED_RELOAD');
@@ -397,6 +405,8 @@ export class ChoreService {
         await tx.choreReviewNotice.create({
           data: { id: noticeId, choreId: chore.id },
         });
+      if (day)
+        await recordPetTask(tx, chore.kidId, { day, at: submittedAt }, false);
       return tx.assignedChore.findUniqueOrThrow({ where: { id: chore.id } });
     });
   }
@@ -405,8 +415,12 @@ export class ChoreService {
     chore: AssignedChore,
     source: ReviewSource = ReviewSource.PARENT,
     metadata: Prisma.AssignedChoreUpdateManyMutationInput = {},
+    submittedAt?: Date,
   ) {
     const updated = await this.prisma.$transaction(async (tx) => {
+      const day = submittedAt
+        ? await getPetSubmissionDay(tx, chore.familyId, submittedAt)
+        : chore.petSubmittedDay;
       const changed = await tx.assignedChore.updateMany({
         where: this.snapshot(chore),
         data: {
@@ -414,6 +428,7 @@ export class ChoreService {
           status: ChoreStatus.APPROVED,
           reviewSource: source,
           parentFeedback: null,
+          ...(submittedAt ? { petSubmittedDay: day } : {}),
         },
       });
       if (changed.count !== 1)
@@ -435,6 +450,8 @@ export class ChoreService {
           referenceId: chore.id,
         },
       });
+      if (day)
+        await recordPetTask(tx, chore.kidId, { day, at: submittedAt }, true);
       return tx.assignedChore.findUniqueOrThrow({ where: { id: chore.id } });
     });
     // Emit only after commit; losing concurrent requests do not award stars or emit events.
@@ -461,6 +478,7 @@ export class ChoreService {
     choreId: string,
     dto: SubmitChoreDto,
   ) {
+    const submittedAt = new Date();
     const chore = await this.prisma.assignedChore.findFirst({
       where: { id: choreId, familyId, kidId },
     });
@@ -640,6 +658,7 @@ export class ChoreService {
           chore,
           ReviewSource.AI,
           metadata,
+          submittedAt,
         )
       : await this.transition(
           chore,
@@ -655,6 +674,7 @@ export class ChoreService {
               : {}),
           },
           noticeId,
+          submittedAt,
         );
     this.eventsGateway.emitToFamily(familyId, 'chore_submitted', {
       choreId,
