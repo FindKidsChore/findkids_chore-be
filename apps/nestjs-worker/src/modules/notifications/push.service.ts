@@ -15,6 +15,11 @@ export class PushService implements OnModuleInit {
     private prisma: PrismaService,
   ) {}
 
+  /**
+   * Khởi tạo module, đọc cấu hình từ biến môi trường (.env) và khởi tạo Firebase Admin SDK.
+   * Yêu cầu các biến: FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY_B64.
+   * Nếu thiếu cấu hình, hệ thống sẽ log cảnh báo và chạy ở chế độ MOCK (không gửi thông báo thật).
+   */
   onModuleInit() {
     const firebaseProjectId = this.configService.get<string>(
       'FIREBASE_PROJECT_ID',
@@ -58,7 +63,13 @@ export class PushService implements OnModuleInit {
   }
 
   /**
-   * Xử lý lệnh gửi Push Notification (Tìm deviceTokens từ DB và bắn Push qua Firebase)
+   * Xử lý lệnh gửi thông báo đẩy (Push Notification) qua dịch vụ Firebase Cloud Messaging (FCM).
+   * Dựa vào `userId`, hệ thống sẽ lấy mảng `deviceTokens` từ Database (nơi lưu các token đăng ký FCM của thiết bị).
+   * Sau đó gửi theo dạng Multicast.
+   *
+   * @param payload - Đối tượng chứa thông tin người nhận (userId), tiêu đề (title), nội dung (body) và dữ liệu bổ sung (data).
+   * @throws {Error} Ném ra lỗi nếu Firebase từ chối hoặc lỗi đường truyền.
+   * @returns {Promise<void>} Hoàn thành khi đã gửi/MOCK thành công.
    */
   async sendPushNotification(payload: SendPushPayload): Promise<void> {
     try {
@@ -86,6 +97,21 @@ export class PushService implements OnModuleInit {
           body: payload.body,
         },
         data: payload.data || {},
+        android: {
+          priority: 'high',
+          notification: {
+            channelId:
+              payload.data?.type === 'INCOMING_CALL'
+                ? 'incoming-calls'
+                : 'default',
+            priority: 'max',
+            tag: payload.data?.callId,
+          },
+        },
+        apns: {
+          headers: { 'apns-priority': '10' },
+          payload: { aps: { sound: 'default', contentAvailable: true } },
+        },
       };
 
       if (!this.isFirebaseInitialized) {

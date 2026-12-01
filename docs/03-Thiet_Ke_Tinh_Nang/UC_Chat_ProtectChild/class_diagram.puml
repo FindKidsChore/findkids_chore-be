@@ -1,0 +1,26 @@
+@startuml class_diagram_protect_child
+skinparam classAttributeIconSize 0
+
+class EventsGateway {
+  + handleChatMessage(client, payload)
+}
+
+class ChatService {
+  + processAndSaveMessage(dto)
+}
+
+class AiGrpcClient {
+  + checkModeration(text: String): ModerationResult
+  + extractIntent(text: String): IntentResult
+}
+
+class AiModerationProto <<Protobuf>> {
+  + text: String
+  + isSafe: Boolean
+}
+
+EventsGateway ..> ChatService : uses
+ChatService ..> AiGrpcClient : calls via gRPC
+AiGrpcClient ..> AiModerationProto : serializes
+
+@enduml

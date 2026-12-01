@@ -4,6 +4,11 @@ import { Queue } from 'bullmq';
 
 import { SendEmailPayload, SendPushPayload } from '@findkids/ts-types';
 
+/**
+ * Service trung gian nằm ở Core Backend (API Server).
+ * Nhiệm vụ duy nhất là đẩy các Job gửi Thông báo (Email, Push) vào hàng đợi BullMQ,
+ * giảm thiểu thời gian phản hồi API (không phải đợi gửi xong thật).
+ */
 @Injectable()
 export class NotificationService {
   private readonly logger = new Logger(NotificationService.name);
@@ -13,7 +18,10 @@ export class NotificationService {
   ) {}
 
   /**
-   * Đẩy yêu cầu gửi Email vào hàng đợi (Queue)
+   * Đẩy yêu cầu gửi Email (OTP hoặc thư chung) vào hàng đợi (Queue).
+   *
+   * @param payload - Dữ liệu người nhận và nội dung (OTP).
+   * @returns {Promise<void>}
    */
   async queueEmail(payload: SendEmailPayload) {
     await this.notificationQueue.add('send-email', payload, {
@@ -24,10 +32,15 @@ export class NotificationService {
   }
 
   /**
-   * Đẩy yêu cầu gửi Push Notification vào hàng đợi (Queue)
+   * Đẩy yêu cầu gửi Push Notification tới thiết bị di động của User vào hàng đợi.
+   * Worker sẽ móc nối Job này và gọi qua Firebase Admin SDK.
+   *
+   * @param payload - Dữ liệu gửi (userId, title, body, metadata...).
+   * @returns {Promise<void>}
    */
-  async queuePush(payload: SendPushPayload) {
+  async queuePush(payload: SendPushPayload, jobId?: string) {
     await this.notificationQueue.add('send-push', payload, {
+      ...(jobId ? { jobId, removeOnComplete: { age: 7 * 86400 } } : {}),
       attempts: 3,
       backoff: { type: 'exponential', delay: 2000 },
     });

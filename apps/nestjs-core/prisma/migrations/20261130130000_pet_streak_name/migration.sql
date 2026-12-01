@@ -1,0 +1,1 @@
+ALTER TABLE "PetStreak" ADD COLUMN "name" VARCHAR(24);

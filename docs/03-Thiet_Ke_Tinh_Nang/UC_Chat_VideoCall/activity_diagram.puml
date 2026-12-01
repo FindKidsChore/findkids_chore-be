@@ -1,0 +1,34 @@
+@startuml UC_Chat_VideoCall_Activity
+title Sơ đồ Hoạt động - Gọi thoại/video gia đình
+header Tham chiếu Usecase: Gọi thoại/video gia đình (UC_Chat_VideoCall)
+skinparam style strictuml
+
+start
+:Người gọi chọn Audio hoặc Video;
+:Mobile xin quyền microphone/camera;
+if (Quyền được cấp?) then (Có)
+  :Xin LiveKit token từ NestJS;
+  if (Thuộc đúng chat thread/gia đình?) then (Có)
+    :Tạo callId và emit call_initiate;
+    :EventsGateway lưu session/busy state vào Redis;
+    :Phát call_incoming tới USER rooms;
+  else (Không)
+    :Trả 403 Forbidden;
+    stop
+  endif
+else (Không)
+  :Hiển thị hướng dẫn cấp quyền;
+  stop
+endif
+
+if (Người nhận phản hồi trong 30 giây?) then (Chấp nhận)
+  :Emit call_accept;
+  :Hai phía publish/subscribe media qua LiveKit SFU;
+  :Đồng bộ trạng thái CONNECTED;
+  :Một phía emit call_end;
+else (Từ chối/Bận/Timeout)
+  :Đồng bộ REJECTED/BUSY/MISSED;
+endif
+:Giải phóng Redis busy keys và native audio session;
+stop
+@enduml

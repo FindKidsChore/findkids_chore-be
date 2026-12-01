@@ -1,0 +1,51 @@
+@startuml UC_Chat_VideoCall_Class
+title Sơ đồ Lớp - Signaling và cấp quyền LiveKit
+header Tham chiếu Usecase: Gọi thoại/video gia đình (UC_Chat_VideoCall)
+skinparam style strictuml
+
+class EventsGateway {
+  - server: SocketIOServer
+  - prisma: PrismaService
+  - redisService: RedisService
+  + handleCallInitiate(payload, client): Promise<void>
+  + handleCallAccept(payload, client): Promise<void>
+  + handleCallReject(payload, client): Promise<void>
+  + handleCallCancel(payload, client): Promise<void>
+  + handleCallEnd(payload, client): Promise<void>
+  - resolveCallTargets(threadId, callerId, familyId): Promise<string[]>
+  - saveCallRecord(call, ttlSeconds): Promise<void>
+  - clearCallRecord(call): Promise<void>
+}
+
+class ActiveCallRecord {
+  + callId: string
+  + threadId: string
+  + roomName: string
+  + callerId: string
+  + callerName: string
+  + callType: AUDIO | VIDEO
+  + targetUserIds: string[]
+  + rejectedUserIds: string[]
+  + status: RINGING | CONNECTED
+  + createdAt: string
+}
+
+class CallController {
+  + getToken(request, roomName): Promise<LiveKitTokenResponse>
+}
+
+class CallService {
+  + generateToken(roomName, participantName, participantId): Promise<string>
+}
+
+class RedisService {
+  + setEx(key, ttl, value): Promise<OK>
+  + get(key): Promise<string | null>
+  + del(keys): Promise<number>
+}
+
+EventsGateway *-- ActiveCallRecord : quản lý lifecycle
+EventsGateway --> RedisService : lưu session/busy state
+CallController --> CallService : yêu cầu token
+CallController ..> EventsGateway : cùng bảo vệ participant/thread
+@enduml

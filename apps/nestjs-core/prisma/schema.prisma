@@ -12,40 +12,112 @@ enum Role {
   KID
 }
 
+enum AccountStatus {
+  PENDING
+  ACTIVE
+}
+
 enum RewardStatus {
   PENDING
   DELIVERED
 }
 
 model Family {
-  id                  String    @id @default(uuid())
-  name                String // Tên gia đình
-  inviteCode          String?   @unique // Mã 6 số để mời thành viên tham gia
-  inviteCodeExpiresAt DateTime? // Hạn sử dụng của mã mời (thường là 24h)
-  settings            Json? // Cấu hình mở rộng của gia đình (VD: giờ cấm, quy tắc phạt...)
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  id        String   @id @default(uuid())
+  name      String // Tên gia đình
+  settings  Json? // Cấu hình mở rộng của gia đình (VD: giờ cấm, quy tắc phạt...)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   users          User[]
   assignedChores AssignedChore[]
   transactions   Transaction[]
   shopItems      ShopItem[]
   insights       Insight[]
+  callLogs       CallLog[]
+}
+
+enum CallMediaType {
+  AUDIO
+  VIDEO
+}
+
+enum CallMode {
+  DIRECT
+  GROUP
+}
+
+enum CallLogStatus {
+  RINGING
+  CONNECTED
+  REJECTED
+  MISSED
+  CANCELLED
+  ENDED
+  FAILED
+}
+
+model CallLog {
+  /// Khóa chính nội bộ của bản ghi lịch sử cuộc gọi.
+  id                 String        @id @default(uuid())
+  /// Mã định danh duy nhất do Mobile tạo, dùng xuyên suốt REST, Socket.IO, Redis và LiveKit.
+  callId             String        @unique
+  /// Gia đình sở hữu cuộc gọi, phục vụ phân vùng dữ liệu và kiểm soát truy cập.
+  familyId           String
+  /// Quan hệ tới gia đình; lịch sử cuộc gọi bị xóa khi gia đình bị xóa.
+  family             Family        @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  /// Mã luồng chat nguồn: phòng gia đình hoặc cuộc trò chuyện trực tiếp.
+  threadId           String
+  /// User ID của thành viên khởi tạo cuộc gọi.
+  callerId           String
+  /// Danh sách User ID được mời nhận cuộc gọi tại thời điểm khởi tạo.
+  targetUserIds      String[]
+  /// User ID nhận đầu tiên của direct call; với group call đây là người accept đầu tiên.
+  acceptedBy         String?
+  /// Danh sách User ID đã thực sự tham gia LiveKit room, được cập nhật theo signaling/webhook.
+  participantUserIds String[]
+  /// Chế độ cuộc gọi: DIRECT chỉ một người nhận, GROUP cho phép nhiều thành viên tham gia.
+  callMode           CallMode      @default(DIRECT)
+  /// Loại media của cuộc gọi: chỉ âm thanh hoặc có video.
+  callType           CallMediaType
+  /// Trạng thái vòng đời bền vững dùng cho lịch sử và đối soát.
+  status             CallLogStatus @default(RINGING)
+  /// Thời điểm người gọi bắt đầu phát lời mời.
+  startedAt          DateTime      @default(now())
+  /// Thời điểm participant đầu tiên chấp nhận và phiên chuyển sang CONNECTED.
+  connectedAt        DateTime?
+  /// Thời điểm cuộc gọi kết thúc, bị hủy, bị từ chối hoặc hết hạn.
+  endedAt            DateTime?
+  /// Tổng thời lượng đã kết nối, tính bằng giây từ connectedAt đến endedAt.
+  durationSeconds    Int?
+  /// Nguyên nhân kết thúc để audit, ví dụ CALLER_CANCELLED hoặc LIVEKIT_ROOM_FINISHED.
+  endReason          String?
+
+  /// Tối ưu truy vấn lịch sử mới nhất của một gia đình.
+  @@index([familyId, startedAt])
+  /// Tối ưu truy vấn các cuộc gọi đi theo người gọi và thời gian.
+  @@index([callerId, startedAt])
 }
 
 model User {
-  id       String @id @default(uuid())
-  familyId String // Thuộc về gia đình nào
-  family   Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  id       String  @id @default(uuid())
+  familyId String? // Thuộc về gia đình nào
+  family   Family? @relation(fields: [familyId], references: [id], onDelete: Cascade)
 
   role         Role // Vai trò (PARENT hoặc KID)
+  status       AccountStatus @default(PENDING) // Trạng thái tài khoản (PENDING: chưa join, ACTIVE: đã join)
   name         String // Tên hiển thị
-  email        String?   @unique // Email (Dành cho Phụ huynh đăng nhập)
+  parentAlias  String? // Cách các bé gọi phụ huynh
+  birthday     DateTime? // Ngày sinh
+  email        String?       @unique // Email (Dành cho Phụ huynh đăng nhập)
   password     String? // Mật khẩu (Nếu dùng đăng nhập truyền thống)
   avatarUrl    String? // Đường dẫn ảnh đại diện
   pinCode      String? // Mã PIN 4 số của Phụ huynh để khóa ứng dụng bảo mật
   otpCode      String? // Mã OTP dùng để xác thực email hoặc quên mật khẩu
   otpExpiresAt DateTime? // Hạn sử dụng của mã OTP
+  isVerified   Boolean       @default(false) // Trạng thái xác thực email/tài khoản
+  isOwner      Boolean       @default(false) // Xác định có phải Chủ sở hữu gia đình hay không
+  isVoiceOver  Boolean       @default(false) // Bật/Tắt lồng tiếng bằng giọng nói cho bé
 
   // Gamification for KID (Hệ thống điểm thưởng cho Bé)
   starBalance      Int @default(0) // Số dư Sao hiện tại bé đang có (dùng để tiêu xài)
@@ -62,14 +134,37 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  choresAsKid    AssignedChore[] @relation("KidChores") // Danh sách việc nhà bé được giao
-  choresAsParent AssignedChore[] @relation("ParentChores") // Danh sách việc nhà do Phụ huynh này tạo
-  inventory      Inventory[] // Kho đồ cá nhân của người dùng
-  achievements   Achievement[] // Danh sách thành tựu đạt được
-  transactions   Transaction[] // Lịch sử giao dịch (cộng/trừ sao)
-  insights       Insight[] // Nhận xét của AI về bé
+  choresAsKid     AssignedChore[] @relation("KidChores") // Danh sách việc nhà bé được giao
+  petStreak       PetStreak?
+  choresAsParent  AssignedChore[] @relation("ParentChores") // Danh sách việc nhà do Phụ huynh này tạo
+  inventory       Inventory[] // Kho đồ cá nhân của người dùng
+  achievements    Achievement[] // Danh sách thành tựu đạt được
+  transactions    Transaction[] // Lịch sử giao dịch (cộng/trừ sao)
+  insights        Insight[] // Nhận xét của AI về bé
+  inviteCode      InviteCode?     @relation("UserInviteCode") // Mã mời riêng của user này
+  targetedRewards ShopItem[]      @relation("TargetKidRewards") // Phần thưởng được thiết kế riêng cho bé này
 
   @@index([familyId]) // Đánh index để tăng tốc độ truy vấn theo gia đình
+}
+
+model PetStreak {
+  kidId          String   @id
+  kid            User     @relation(fields: [kidId], references: [id], onDelete: Cascade)
+  name           String?  @db.VarChar(24)
+  bestStreak     Int      @default(0)
+  lastActivityAt DateTime?
+  lostAt         DateTime?
+  restoreMonth   String?
+  restoresUsed   Int      @default(0)
+  days           PetStreakDay[]
+}
+
+model PetStreakDay {
+  kidId String
+  day   String // YYYY-MM-DD resolved at submission time
+  pet   PetStreak @relation(fields: [kidId], references: [kidId], onDelete: Cascade)
+
+  @@id([kidId, day])
 }
 
 enum TransactionType {
@@ -104,6 +199,21 @@ enum ChoreStatus {
   REJECTED // Bị từ chối, yêu cầu làm lại
 }
 
+enum AiChoreType {
+  MAKE_BED
+  CLEAN_ROOM
+  FOLD_CLOTHES
+  CLEAN_DESK
+  FEED_PET
+  WASH_DISHES
+  TAKE_OUT_TRASH
+}
+
+enum ReviewSource {
+  PARENT
+  AI
+}
+
 enum TimeOfDay {
   MORNING // Buổi sáng
   AFTERNOON // Buổi chiều
@@ -117,11 +227,22 @@ model TaskTemplate {
   icon             String // Icon hoặc URL hình ảnh đại diện cho việc
   recommendedStars Int // Mức sao thưởng gợi ý
   category         String? // Phân loại (VD: Dọn dẹp, Cá nhân...)
+  aiChoreType      AiChoreType? // Chỉ gắn nhãn AI cho mẫu đang được hỗ trợ
+
+  createdAt DateTime @default(now())
+}
+
+model RewardTemplate {
+  id            String @id @default(uuid())
+  name          String
+  iconUrl       String
+  defaultPoints Int
 
   createdAt DateTime @default(now())
 }
 
 model AssignedChore {
+  reviewNotices ChoreReviewNotice[]
   id       String @id @default(uuid())
   familyId String
   family   Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
@@ -136,20 +257,46 @@ model AssignedChore {
   status         ChoreStatus @default(PENDING) // Trạng thái công việc
   timeOfDay      TimeOfDay   @default(ANYTIME) // Buổi trong ngày cần hoàn thành
   alarmTime      String? // Thời gian báo thức (VD: "07:00")
+  reminderOffset Int         @default(10) // Số phút báo trước giờ làm nhiệm vụ (VD: 10 phút)
   streakTarget   Int         @default(7) // Mục tiêu làm liên tục (VD: 7 ngày)
   parentFeedback String? // Nhận xét của phụ huynh khi từ chối (Reject)
+  description    String? // Ghi chú thêm cho nhiệm vụ
+  imageUrl       String? // Đường dẫn ảnh/icon đại diện cho nhiệm vụ
   dueDate        DateTime // Hạn chót hoàn thành
   requireProof   Boolean     @default(false) // Bắt buộc bé phải chụp hình minh chứng khi nộp
   aiReview       Boolean     @default(false) // Có dùng AI để tự động duyệt hình minh chứng không
+  aiChoreType    AiChoreType?
+  reviewSource   ReviewSource?
+  aiConfidence   Float?
+  aiDetectedLabel String?
+  aiModelVersion String?
+  aiReviewedAt   DateTime?
+  aiAttemptCount Int      @default(0)
+  aiSubmissionIds String[] @default([])
+  aiFeedback     String?
+  aiRoute        String?
   proofImageUrl  String? // Đường dẫn ảnh minh chứng bé đã chụp
+  petSubmittedDay String? // Ngày nộp minh chứng theo múi giờ gia đình
   repeatSchedule Json? // Cấu hình chu kỳ lặp lại (Hàng ngày, T2-T4-T6...)
   baseChoreId    String? // ID của AssignedChore gốc nếu đây là bản sao sinh ra từ Cronjob
+  endDate        DateTime? // Ngày cuối cùng mẫu lặp còn hiệu lực
+  excludedDates  String[] @default([]) // Các ngày YYYY-MM-DD được bỏ qua
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([familyId])
   @@index([kidId])
+  @@index([baseChoreId, dueDate])
+}
+
+// Transactional outbox for a parent review. One key per transition, not per HTTP retry.
+model ChoreReviewNotice {
+  id String @id
+  choreId String
+  chore AssignedChore @relation(fields: [choreId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@index([createdAt])
 }
 
 enum ItemType {
@@ -166,6 +313,9 @@ model ShopItem {
   familyId String? // Thuộc về gia đình nào (Nếu null thì là vật phẩm Global của hệ thống)
   family   Family? @relation(fields: [familyId], references: [id], onDelete: Cascade)
 
+  targetKidId String? // Thuộc về riêng một bé nào (Nếu null thì áp dụng cho cả gia đình)
+  targetKid   User?   @relation("TargetKidRewards", fields: [targetKidId], references: [id], onDelete: Cascade)
+
   name        String // Tên vật phẩm
   type        ItemType // Loại vật phẩm
   priceStars  Int // Giá mua (bằng sao)
@@ -173,6 +323,9 @@ model ShopItem {
   buffEffect  Json? // Hiệu ứng tăng cường (VD: +10% sao khi làm việc nhà)
   metadata    Json? // Siêu dữ liệu mở rộng (VD: AssetID cho 3D Engine của Unity)
   imageUrl    String? // Hình ảnh vật phẩm
+
+  renewalType       String? @default("ANYTIME") // NONE, ANYTIME, DAILY, WEEKLY, CUSTOM
+  customRenewalDays Int? // Số ngày nếu loại là CUSTOM
 
   inventory Inventory[]
 
@@ -227,4 +380,16 @@ model Insight {
 
   @@index([familyId])
   @@index([childId])
+}
+
+model InviteCode {
+  id   String @id @default(uuid())
+  code String @unique // Mã mời (VD: 6 số)
+
+  userId String @unique // ID của người được mời (User) - mỗi mã mời là của riêng 1 người
+  user   User   @relation("UserInviteCode", fields: [userId], references: [id], onDelete: Cascade)
+
+  expiresAt DateTime // Hạn sử dụng của mã (Logic code sẽ set mặc định là 24h kể từ lúc tạo)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

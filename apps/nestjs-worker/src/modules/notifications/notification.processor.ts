@@ -17,7 +17,13 @@ export class NotificationProcessor extends WorkerHost {
   }
 
   /**
-   * Phương thức process() sẽ tự động bốc các job từ queue ra chạy
+   * Lắng nghe và xử lý tự động các Job được đẩy vào queue 'notifications' (BullMQ).
+   * Phân loại công việc dựa vào tên của Job (job.name):
+   * - `send-email`: Xử lý gửi thư hoặc OTP qua EmailService.
+   * - `send-push`: Xử lý gửi thông báo nổi lên điện thoại qua PushService.
+   *
+   * @param job - Đối tượng Job của BullMQ, chứa loại job và dữ liệu payload.
+   * @returns {Promise<any>}
    */
   async process(job: Job<any, any, string>): Promise<any> {
     this.logger.debug(
@@ -29,8 +35,15 @@ export class NotificationProcessor extends WorkerHost {
         const emailPayload = job.data as SendEmailPayload;
         // Kiểm tra nếu là gửi OTP thì gọi hàm template riêng
         if (emailPayload.subject.includes('OTP')) {
-          // Bóc tách OTP từ HTML hoặc Text (Ở cấu trúc hiện tại ta gọi luôn sendEmail gốc cho tiện)
-          // Để linh hoạt, ta chỉ truyền payload gốc. Service đẩy vào Queue đã render HTML sẵn.
+          // Bóc tách OTP từ chuỗi HTML được gửi qua queue
+          const match = emailPayload.html?.match(/<strong>(\d+)<\/strong>/);
+          if (match && match[1]) {
+            this.logger.debug(
+              `[Queue Worker] Extracted OTP ${match[1]}, rendering react-email template...`,
+            );
+            await this.emailService.sendOtpEmail(emailPayload.to, match[1]);
+            break;
+          }
         }
         await this.emailService.sendEmail(emailPayload);
         break;

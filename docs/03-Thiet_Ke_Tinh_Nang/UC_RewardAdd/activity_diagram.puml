@@ -1,0 +1,25 @@
+@startuml uc_reward_add_activity
+title Sơ đồ Hoạt động (Activity Diagram) - Tạo phần thưởng
+header Tham chiếu Usecase: UC_RewardAdd
+
+|Parent|
+start
+:Nhập thông tin phần thưởng (tên, giá, ảnh, loại gia hạn...);
+:Gửi yêu cầu tạo phần thưởng;
+
+|System|
+:Xác thực quyền Phụ huynh;
+:Lưu phần thưởng vào Database;
+:Kiểm tra targetKidId;
+if (Có targetKidId?) then (yes)
+  :Lấy thông tin bé được chỉ định;
+else (no)
+  :Lấy danh sách tất cả các bé trong gia đình;
+endif
+:Gửi Push Notification thông báo phần thưởng mới;
+:Phát sự kiện Socket "REWARD_CREATED";
+
+|Parent|
+:Hiển thị thông báo tạo thành công;
+stop
+@enduml

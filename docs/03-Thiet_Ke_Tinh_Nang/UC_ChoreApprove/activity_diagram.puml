@@ -1,0 +1,61 @@
+@startuml UC_Chore_Activity_Diagram
+title Sơ đồ Hoạt động (Activity Diagram)
+header Tham chiếu Usecase: Quản lý Việc nhà (UC_Chore)
+
+|Parent|
+start
+:Tạo việc nhà (Create Chore);
+|Server (ChoreService)|
+:Lưu việc nhà vào DB;
+:Push Notification cho Kid;
+|Kid|
+:Xem danh sách việc nhà;
+:Thực hiện việc nhà;
+:Nộp kết quả (Submit Chore);
+|Server (ChoreService)|
+if (Yêu cầu ảnh chứng minh?) then (Có)
+  if (Bật chế độ AI Review?) then (Có)
+    |Server (AiService - gRPC)|
+    :Phân tích ảnh YOLOv8;
+    |Server (ChoreService)|
+    if (AI đánh giá Đạt?) then (Có)
+      :Gọi Transaction Duyệt (Approve);
+      :Cộng sao cho Kid;
+      :Push Notification cho Parent;
+    elseif (AI không chắc chắn / Lỗi?) then (Lỗi)
+      :Chuyển trạng thái WAITING_APPROVAL;
+      :Push Notification cho Parent;
+      |Parent|
+      :Duyệt thủ công (Review Chore);
+      |Server (ChoreService)|
+      if (Parent Duyệt?) then (Đồng ý)
+        :Gọi Transaction Duyệt (Approve);
+        :Cộng sao cho Kid;
+      else (Từ chối)
+        :Chuyển trạng thái REJECTED;
+        :Ghi lời phê;
+      endif
+    else (Từ chối)
+      |Server (ChoreService)|
+      :Chuyển trạng thái REJECTED;
+      :Push Notification cho Kid;
+    endif
+  else (Không)
+    :Chuyển trạng thái WAITING_APPROVAL;
+    |Parent|
+    :Duyệt thủ công (Review Chore);
+    |Server (ChoreService)|
+    if (Parent Duyệt?) then (Đồng ý)
+      :Gọi Transaction Duyệt (Approve);
+      :Cộng sao cho Kid;
+    else (Từ chối)
+      :Chuyển trạng thái REJECTED;
+    endif
+  endif
+else (Không)
+  :Gọi Transaction Duyệt (Approve) tự động;
+  :Cộng sao cho Kid;
+endif
+|Kid|
+stop
+@enduml

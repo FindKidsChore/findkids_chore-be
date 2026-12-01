@@ -1,0 +1,32 @@
+@startuml uc_reward_add_class
+title Sơ đồ Lớp (Class Diagram) - Tạo phần thưởng
+header Tham chiếu Usecase: UC_RewardAdd
+
+class ShopController {
+  + createShopItem(req: Request, dto: CreateShopItemDto): ShopItem
+}
+
+class ShopService {
+  + createShopItem(parentId: String, familyId: String, dto: CreateShopItemDto): ShopItem
+}
+
+class NotificationService {
+  + queuePush(data: PushData): void
+}
+
+class ShopItem {
+  - String id
+  - String name
+  - String type
+  - Integer priceStars
+  - String familyId
+  - String targetKidId
+  - String renewalType
+  - Integer customRenewalDays
+}
+
+ShopController --> ShopService
+ShopService --> NotificationService
+ShopService --> ShopItem
+
+@enduml

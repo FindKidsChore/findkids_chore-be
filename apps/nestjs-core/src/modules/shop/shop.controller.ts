@@ -3,8 +3,10 @@ import {
   Get,
   Post,
   Put,
+  Delete,
   Body,
   Param,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -12,9 +14,16 @@ import {
   ApiOperation,
   ApiBearerAuth,
   ApiResponse,
+  ApiQuery,
 } from '@nestjs/swagger';
 import { ShopService } from './shop.service';
-import { CreateShopItemDto, EquipItemDto } from './dto/shop.dto';
+import {
+  CreateShopItemDto,
+  EquipItemDto,
+  ShopItemDto,
+  InventoryDto,
+} from './dto/shop.dto';
+import { SuccessResponseDto } from '../family/dto/family.dto';
 import { JwtAuthGuard } from '../auth/strategies/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 
@@ -33,9 +42,14 @@ export class ShopController {
    */
   @Get()
   @ApiOperation({ summary: 'Get all shop items available to the family' })
-  @ApiResponse({ status: 200, description: 'Returns an array of shop items' })
-  async getShopItems(@CurrentUser() user: any) {
-    return this.shopService.getShopItems(user.familyId);
+  @ApiResponse({
+    status: 200,
+    type: [ShopItemDto],
+    description: 'Returns an array of shop items',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async getShopItems(@CurrentUser() user: any, @Query('kidId') kidId?: string) {
+    return this.shopService.getShopItems(user.familyId, kidId);
   }
 
   /**
@@ -47,13 +61,53 @@ export class ShopController {
    */
   @Post()
   @ApiOperation({ summary: 'Create a custom real reward (Parent only)' })
-  @ApiResponse({ status: 201, description: 'Reward created successfully' })
+  @ApiResponse({
+    status: 201,
+    type: ShopItemDto,
+    description: 'Reward created successfully',
+  })
+  @ApiResponse({ status: 400, description: 'Bad Request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async createCustomReward(
     @CurrentUser() user: any,
     @Body() dto: CreateShopItemDto,
   ) {
     return this.shopService.createCustomReward(user.id, user.familyId, dto);
+  }
+
+  /**
+   * Phụ huynh cập nhật phần thưởng thực tế.
+   */
+  @Put(':id')
+  @ApiOperation({ summary: 'Update a custom real reward (Parent only)' })
+  @ApiResponse({
+    status: 200,
+    type: ShopItemDto,
+    description: 'Reward updated successfully',
+  })
+  @ApiResponse({ status: 400, description: 'Bad Request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async updateCustomReward(
+    @CurrentUser() user: any,
+    @Param('id') id: string,
+    @Body() dto: CreateShopItemDto,
+  ) {
+    return this.shopService.updateCustomReward(user.id, user.familyId, id, dto);
+  }
+
+  /**
+   * Phụ huynh xóa phần thưởng thực tế.
+   */
+  @Delete(':id')
+  @ApiOperation({ summary: 'Delete a custom real reward (Parent only)' })
+  @ApiResponse({
+    status: 200,
+    type: SuccessResponseDto,
+    description: 'Reward deleted successfully',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async deleteCustomReward(@CurrentUser() user: any, @Param('id') id: string) {
+    return this.shopService.deleteCustomReward(user.id, user.familyId, id);
   }
 
   /**
@@ -66,14 +120,26 @@ export class ShopController {
   @ApiOperation({ summary: 'Kid buys an item from the shop (Kid only)' })
   @ApiResponse({
     status: 201,
-    description: 'Item bought successfully, added to inventory',
+    description:
+      'Item bought successfully. Returns transaction and optional inventory.',
   })
   @ApiResponse({
     status: 400,
     description: 'Bad Request (Not enough stars or low level)',
   })
-  async buyItem(@CurrentUser() user: any, @Param('itemId') itemId: string) {
-    return this.shopService.buyItem(user.id, user.familyId, itemId);
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiQuery({
+    name: 'kidId',
+    required: false,
+    description: 'ID of the kid (if called by parent)',
+  })
+  async buyItem(
+    @CurrentUser() user: any,
+    @Param('itemId') itemId: string,
+    @Query('kidId') kidId?: string,
+  ) {
+    const targetKidId = kidId || user.id;
+    return this.shopService.buyItem(targetKidId, user.familyId, itemId);
   }
 
   /**
@@ -86,14 +152,20 @@ export class ShopController {
   @ApiOperation({ summary: 'Get kid inventory items' })
   @ApiResponse({
     status: 200,
+    type: [InventoryDto],
     description: 'Returns an array of inventory items',
   })
-  async getInventory(@CurrentUser() user: any) {
-    // Cả Phụ huynh (Parent) và Trẻ em (Kid) đều có thể xem túi đồ (inventory) của Kid?
-    // Khoan đã, nếu Parent gọi API này, hệ thống sẽ lấy túi đồ của Parent (vốn dĩ rỗng).
-    // Có lẽ sau này chúng ta nên cho phép Parent xem túi đồ của Kid bằng cách truyền lên kidId,
-    // nhưng tạm thời bây giờ cứ dùng user.id (Kid tự xem túi đồ của chính mình).
-    return this.shopService.getInventory(user.id);
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiQuery({
+    name: 'kidId',
+    required: false,
+    description: 'ID of the kid (if called by parent)',
+  })
+  async getInventory(@CurrentUser() user: any, @Query('kidId') kidId?: string) {
+    // Nếu Parent truyền kidId, hệ thống sẽ lấy túi đồ của bé tương ứng.
+    // Nếu không (Kid gọi), sẽ lấy mặc định túi đồ của chính user.id đó.
+    const targetKidId = kidId || user.id;
+    return this.shopService.getInventory(targetKidId);
   }
 
   /**
@@ -104,7 +176,13 @@ export class ShopController {
    */
   @Put('inventory/:id/equip')
   @ApiOperation({ summary: 'Equip or unequip an avatar item (Kid only)' })
-  @ApiResponse({ status: 200, description: 'Item equipped status updated' })
+  @ApiResponse({
+    status: 200,
+    type: SuccessResponseDto,
+    description: 'Item equipped status updated',
+  })
+  @ApiResponse({ status: 400, description: 'Bad Request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
   async equipItem(
     @CurrentUser() user: any,
     @Param('id') inventoryId: string,
@@ -121,7 +199,13 @@ export class ShopController {
    */
   @Put('inventory/:id/deliver')
   @ApiOperation({ summary: 'Mark a real reward as delivered (Parent only)' })
-  @ApiResponse({ status: 200, description: 'Reward marked as delivered' })
+  @ApiResponse({
+    status: 200,
+    type: SuccessResponseDto,
+    description: 'Reward marked as delivered',
+  })
+  @ApiResponse({ status: 400, description: 'Bad Request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
   async deliverReward(
     @CurrentUser() user: any,
     @Param('id') inventoryId: string,
@@ -138,8 +222,10 @@ export class ShopController {
   @ApiOperation({ summary: 'Get avatar metadata for 3D Engine' })
   @ApiResponse({
     status: 200,
+    type: [ShopItemDto],
     description: 'Returns array of avatar items with metadata',
   })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
   async getAvatarMetadata(@CurrentUser() user: any) {
     return this.shopService.getAvatarMetadata(user.familyId);
   }

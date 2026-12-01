@@ -1,0 +1,53 @@
+@startuml UC_Login_Class_Diagram
+title Sơ đồ Lớp (Class Diagram)
+header Tham chiếu Usecase: Đăng nhập & Xác thực (UC_Login)
+
+class User {
+  - String id
+  - String email
+  - String password
+  - Boolean isVerified
+  - String name
+  - String role
+  - String[] deviceTokens
+  - String pinCode
+  - String otpCode
+  - DateTime otpExpiresAt
+}
+
+class Family {
+  - String id
+  - String name
+  - String inviteCode
+  - DateTime inviteCodeExpiresAt
+}
+
+class AuthController {
+  + login(dto: LoginDto): Promise<Object>
+  + socialLogin(dto: SocialLoginDto): Promise<Object>
+  + kidJoin(dto: KidJoinDto): Promise<Object>
+  + parentJoin(parentId: String, dto: ParentJoinDto): Promise<Object>
+  + createInviteCode(user: Object, dto: CreateInviteCodeDto): Promise<Object>
+  + sendOtp(dto: SendOtpDto): Promise<Object>
+  + verifyOtp(dto: VerifyOtpDto): Promise<Object>
+}
+
+class AuthService {
+  - googleClient: OAuth2Client
+  + verifyGoogleToken(token: String): Promise<Object>
+  + login(dto: LoginDto): Promise<Object>
+  + socialLogin(dto: SocialLoginDto): Promise<Object>
+  + generateToken(user: Object): Object
+  + createInviteCodeForKid(parentId: String, familyId: String, childName: String): Promise<Object>
+  + kidJoin(dto: KidJoinDto): Promise<Object>
+  + parentJoin(parentId: String, dto: ParentJoinDto): Promise<Object>
+  + sendOtp(dto: SendOtpDto): Promise<Object>
+  + verifyOtp(dto: VerifyOtpDto): Promise<Object>
+}
+
+AuthController "1" *-- "1" AuthService : uses
+AuthService "1" --> "1" User : operates on
+AuthService "1" --> "1" Family : operates on
+Family "1" o-- "1..n" User : contains (Aggregation)
+
+@enduml

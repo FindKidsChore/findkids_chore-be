@@ -1,16 +1,70 @@
-{
+﻿{
   "openapi": "3.0.0",
   "paths": {
-    "/": {
-      "get": {
-        "operationId": "AppController_getHello",
+    "/api/v1/auth/register": {
+      "post": {
+        "operationId": "AuthController_register",
         "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterDto"
+              }
+            }
           }
         },
-        "tags": ["App"]
+        "responses": {
+          "201": {
+            "description": "Register successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Email already in use"
+          }
+        },
+        "summary": "Register Parent with Email \u0026 Password",
+        "tags": ["Authentication"]
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "operationId": "AuthController_login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials or UNVERIFIED_EMAIL"
+          }
+        },
+        "summary": "Login Parent with Email \u0026 Password",
+        "tags": ["Authentication"]
       }
     },
     "/api/v1/auth/parent/social-login": {
@@ -29,7 +83,20 @@
         },
         "responses": {
           "200": {
-            "description": "Login successful"
+            "description": "Login successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "BAD_REQUEST_ONLY_GOOGLE_LOGIN"
+          },
+          "401": {
+            "description": "UNAUTHORIZED_INVALID_GOOGLE_TOKEN"
           }
         },
         "summary": "Parent Social Login (Google/Apple)",
@@ -52,7 +119,20 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "Invite code created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteCodeResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Family not found"
           }
         },
         "security": [
@@ -70,7 +150,17 @@
         "parameters": [],
         "responses": {
           "201": {
-            "description": ""
+            "description": "Invite code created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteCodeResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
           }
         },
         "security": [
@@ -98,7 +188,23 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "Successfully joined family",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParentJoinResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Already in a family or Invalid invite code"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Parent not found"
           }
         },
         "security": [
@@ -125,8 +231,21 @@
           }
         },
         "responses": {
-          "201": {
-            "description": ""
+          "200": {
+            "description": "Kid login successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or expired invite code"
+          },
+          "404": {
+            "description": "No kid profile found in this family"
           }
         },
         "summary": "Kid login using 6-digit invite code",
@@ -149,7 +268,17 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "PIN set successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
           }
         },
         "security": [
@@ -177,7 +306,17 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "PIN verified successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid PIN or Unauthorized"
           }
         },
         "security": [
@@ -195,7 +334,28 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "Profile retrieved",
+            "headers": {
+              "x-token": {
+                "description": "New access token if the current one is close to expiration (Sliding Session)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUserDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "User not found"
           }
         },
         "security": [
@@ -203,7 +363,7 @@
             "bearer": []
           }
         ],
-        "summary": "Get current user profile & Sliding Session",
+        "summary": "Get current user profile \u0026 Sliding Session",
         "tags": ["Authentication"]
       }
     },
@@ -225,8 +385,11 @@
           "200": {
             "description": "OTP sent successfully"
           },
+          "400": {
+            "description": "Failed to queue OTP email"
+          },
           "404": {
-            "description": "User not found"
+            "description": "BAD_REQUEST_USER_NOT_FOUND"
           }
         },
         "summary": "Send OTP to email",
@@ -249,10 +412,20 @@
         },
         "responses": {
           "200": {
-            "description": "Returns access token and profile"
+            "description": "Returns access token and profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponseDto"
+                }
+              }
+            }
           },
           "400": {
             "description": "Invalid or expired OTP"
+          },
+          "404": {
+            "description": "User not found"
           }
         },
         "summary": "Verify OTP and get JWT tokens",
@@ -265,7 +438,17 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Returns family details and members"
+            "description": "Returns family details and members",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FamilyDetailsResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
           }
         },
         "security": [
@@ -291,7 +474,20 @@
         },
         "responses": {
           "200": {
-            "description": "Family settings updated successfully"
+            "description": "Family settings updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
           }
         },
         "security": [
@@ -328,10 +524,23 @@
         },
         "responses": {
           "200": {
-            "description": "Kid profile updated successfully"
+            "description": "Kid profile updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
           },
           "404": {
-            "description": "Kid not found"
+            "description": "NOT_FOUND_KID"
           }
         },
         "security": [
@@ -356,7 +565,20 @@
         ],
         "responses": {
           "200": {
-            "description": "Kid removed successfully"
+            "description": "Kid removed successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "NOT_FOUND_KID"
           }
         },
         "security": [
@@ -374,7 +596,20 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Successfully left the family"
+            "description": "Successfully left the family",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
           }
         },
         "security": [
@@ -402,7 +637,14 @@
         },
         "responses": {
           "201": {
-            "description": "Chore created successfully"
+            "description": "Chore created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChoreDto"
+                }
+              }
+            }
           },
           "400": {
             "description": "Bad Request (Validation failed)"
@@ -426,7 +668,20 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Returns an array of chore templates"
+            "description": "Returns an array of chore templates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChoreTemplateDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
           }
         },
         "security": [
@@ -443,6 +698,20 @@
         "operationId": "ChoreController_getFamilyChores",
         "parameters": [
           {
+            "name": "dateFrom",
+            "in": "query",
+            "required": false,
+            "description": "UTC instant bounding the local calendar day; supply both bounds (maximum 25 hours).",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "dateTo",
+            "in": "query",
+            "required": false,
+            "description": "UTC instant bounding the local calendar day; supply both bounds (maximum 25 hours).",
+            "schema": { "type": "string" }
+          },
+          {
             "name": "date",
             "required": false,
             "in": "query",
@@ -454,7 +723,20 @@
         ],
         "responses": {
           "200": {
-            "description": "Returns an array of chores"
+            "description": "Returns an array of chores",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChoreDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
           }
         },
         "security": [
@@ -471,6 +753,20 @@
         "operationId": "ChoreController_getKidChores",
         "parameters": [
           {
+            "name": "dateFrom",
+            "in": "query",
+            "required": false,
+            "description": "UTC instant bounding the local calendar day; supply both bounds (maximum 25 hours).",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "dateTo",
+            "in": "query",
+            "required": false,
+            "description": "UTC instant bounding the local calendar day; supply both bounds (maximum 25 hours).",
+            "schema": { "type": "string" }
+          },
+          {
             "name": "kidId",
             "required": true,
             "in": "path",
@@ -481,7 +777,20 @@
         ],
         "responses": {
           "200": {
-            "description": "Returns an array of chores assigned to the kid"
+            "description": "Returns an array of chores assigned to the kid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChoreDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
           }
         },
         "security": [
@@ -518,10 +827,23 @@
         },
         "responses": {
           "200": {
-            "description": "Chore submitted successfully (Waiting for approval or auto-approved)"
+            "description": "Chore submitted successfully (Waiting for approval or auto-approved)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
           },
           "400": {
             "description": "Bad Request (e.g., proof required but missing)"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Chore not found"
           }
         },
         "security": [
@@ -558,10 +880,23 @@
         },
         "responses": {
           "200": {
-            "description": "Chore reviewed successfully (Stars awarded if approved)"
+            "description": "Chore reviewed successfully (Stars awarded if approved)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
           },
           "401": {
             "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Chore not found"
           }
         },
         "security": [
@@ -588,10 +923,20 @@
         ],
         "responses": {
           "200": {
-            "description": "Chore deleted successfully"
+            "description": "Chore deleted successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
           },
           "401": {
             "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Chore not found"
           }
         },
         "security": [
@@ -609,7 +954,20 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Returns an array of shop items"
+            "description": "Returns an array of shop items",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShopItemDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
           }
         },
         "security": [
@@ -618,7 +976,7 @@
           }
         ],
         "summary": "Get all shop items available to the family",
-        "tags": ["Shop & Inventory"]
+        "tags": ["Shop \u0026 Inventory"]
       },
       "post": {
         "operationId": "ShopController_createCustomReward",
@@ -635,7 +993,17 @@
         },
         "responses": {
           "201": {
-            "description": "Reward created successfully"
+            "description": "Reward created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopItemDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
           },
           "401": {
             "description": "Unauthorized"
@@ -647,7 +1015,7 @@
           }
         ],
         "summary": "Create a custom real reward (Parent only)",
-        "tags": ["Shop & Inventory"]
+        "tags": ["Shop \u0026 Inventory"]
       }
     },
     "/api/v1/shop/{itemId}/buy": {
@@ -665,10 +1033,20 @@
         ],
         "responses": {
           "201": {
-            "description": "Item bought successfully, added to inventory"
+            "description": "Item bought successfully, added to inventory",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryDto"
+                }
+              }
+            }
           },
           "400": {
             "description": "Bad Request (Not enough stars or low level)"
+          },
+          "401": {
+            "description": "Unauthorized"
           }
         },
         "security": [
@@ -677,7 +1055,7 @@
           }
         ],
         "summary": "Kid buys an item from the shop (Kid only)",
-        "tags": ["Shop & Inventory"]
+        "tags": ["Shop \u0026 Inventory"]
       }
     },
     "/api/v1/shop/inventory": {
@@ -686,7 +1064,20 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Returns an array of inventory items"
+            "description": "Returns an array of inventory items",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InventoryDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
           }
         },
         "security": [
@@ -695,7 +1086,7 @@
           }
         ],
         "summary": "Get kid inventory items",
-        "tags": ["Shop & Inventory"]
+        "tags": ["Shop \u0026 Inventory"]
       }
     },
     "/api/v1/shop/inventory/{id}/equip": {
@@ -723,7 +1114,20 @@
         },
         "responses": {
           "200": {
-            "description": "Item equipped status updated"
+            "description": "Item equipped status updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
           }
         },
         "security": [
@@ -732,7 +1136,7 @@
           }
         ],
         "summary": "Equip or unequip an avatar item (Kid only)",
-        "tags": ["Shop & Inventory"]
+        "tags": ["Shop \u0026 Inventory"]
       }
     },
     "/api/v1/shop/inventory/{id}/deliver": {
@@ -750,7 +1154,20 @@
         ],
         "responses": {
           "200": {
-            "description": "Reward marked as delivered"
+            "description": "Reward marked as delivered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
           }
         },
         "security": [
@@ -759,7 +1176,7 @@
           }
         ],
         "summary": "Mark a real reward as delivered (Parent only)",
-        "tags": ["Shop & Inventory"]
+        "tags": ["Shop \u0026 Inventory"]
       }
     },
     "/api/v1/shop/avatar-metadata": {
@@ -768,7 +1185,20 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Returns array of avatar items with metadata"
+            "description": "Returns array of avatar items with metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShopItemDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
           }
         },
         "security": [
@@ -777,7 +1207,7 @@
           }
         ],
         "summary": "Get avatar metadata for 3D Engine",
-        "tags": ["Shop & Inventory"]
+        "tags": ["Shop \u0026 Inventory"]
       }
     },
     "/ledger/manual-transaction": {
@@ -796,10 +1226,23 @@
         },
         "responses": {
           "201": {
-            "description": "Manual transaction created successfully"
+            "description": "Manual transaction created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManualTransactionResponseDto"
+                }
+              }
+            }
           },
           "400": {
             "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Child not found"
           }
         },
         "security": [
@@ -850,7 +1293,20 @@
         ],
         "responses": {
           "200": {
-            "description": "Returns transaction history"
+            "description": "Returns transaction history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionHistoryResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Child not found"
           }
         },
         "security": [
@@ -878,10 +1334,23 @@
         },
         "responses": {
           "201": {
-            "description": "Stars transferred successfully"
+            "description": "Stars transferred successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionDto"
+                }
+              }
+            }
           },
           "400": {
             "description": "Insufficient stars or invalid transfer"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Receiver not found"
           }
         },
         "security": [
@@ -909,7 +1378,23 @@
         },
         "responses": {
           "201": {
-            "description": "Check-in successful"
+            "description": "Check-in successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "NOT_FOUND_KID"
           }
         },
         "security": [
@@ -937,7 +1422,17 @@
         },
         "responses": {
           "201": {
-            "description": "Level checked successfully"
+            "description": "Level checked successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckLevelResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
           }
         },
         "security": [
@@ -955,7 +1450,20 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Titles roadmap retrieved successfully"
+            "description": "Titles roadmap retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TitleRoadmapDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
           }
         },
         "security": [
@@ -965,102 +1473,6 @@
         ],
         "summary": "Get titles roadmap",
         "tags": ["Gamification"]
-      }
-    },
-    "/analytics/productivity": {
-      "get": {
-        "operationId": "AnalyticsController_getProductivity",
-        "parameters": [
-          {
-            "name": "timeframe",
-            "required": false,
-            "in": "query",
-            "x-enumNames": ["WEEK", "MONTH"],
-            "schema": {
-              "default": "WEEK",
-              "type": "string",
-              "enum": ["WEEK", "MONTH"]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Trả về tỷ lệ hoàn thành công việc và xu hướng"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Lấy thống kê năng suất hoàn thành việc nhà",
-        "tags": ["Analytics"]
-      }
-    },
-    "/analytics/cashflow": {
-      "get": {
-        "operationId": "AnalyticsController_getCashflow",
-        "parameters": [
-          {
-            "name": "timeframe",
-            "required": false,
-            "in": "query",
-            "x-enumNames": ["WEEK", "MONTH"],
-            "schema": {
-              "default": "WEEK",
-              "type": "string",
-              "enum": ["WEEK", "MONTH"]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Trả về tổng thu, chi, và dữ liệu biểu đồ"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Lấy thống kê thu chi sao",
-        "tags": ["Analytics"]
-      }
-    },
-    "/analytics/insights": {
-      "get": {
-        "operationId": "AnalyticsController_getInsights",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Trả về mảng lịch sử các nhận xét"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Lấy nhận xét tự động từ AI (đã lưu trong DB)",
-        "tags": ["Analytics"]
-      }
-    },
-    "/analytics/insights/trigger": {
-      "post": {
-        "operationId": "AnalyticsController_triggerInsightsUpdate",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Bắt đầu quá trình sinh nhận xét thủ công"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Cập nhật nhanh: Yêu cầu AI sinh nhận xét mới ngay lập tức",
-        "tags": ["Analytics"]
       }
     }
   },
@@ -1081,6 +1493,107 @@
       }
     },
     "schemas": {
+      "RegisterDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 6
+          },
+          "firstName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["email", "password", "firstName", "lastName"]
+      },
+      "RegisterResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "message": {
+            "type": "string",
+            "example": "User registered. OTP sent to email."
+          },
+          "userId": {
+            "type": "string",
+            "example": "uuid-1234"
+          }
+        },
+        "required": ["success", "message", "userId"]
+      },
+      "LoginDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 6
+          }
+        },
+        "required": ["email", "password"]
+      },
+      "AuthUserDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "uuid-1234"
+          },
+          "email": {
+            "type": "string",
+            "example": "user@example.com"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "John Doe"
+          },
+          "role": {
+            "type": "string",
+            "example": "PARENT"
+          },
+          "familyId": {
+            "type": "string",
+            "example": "family-uuid"
+          },
+          "avatarUrl": {
+            "type": "string",
+            "example": "https://avatar.url/image.png"
+          },
+          "isNewUser": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": ["id", "fullName", "role"]
+      },
+      "LoginResponseDto": {
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string",
+            "example": "eyJhbGci..."
+          },
+          "user": {
+            "$ref": "#/components/schemas/AuthUserDto"
+          }
+        },
+        "required": ["accessToken", "user"]
+      },
       "SocialLoginDto": {
         "type": "object",
         "properties": {
@@ -1108,6 +1621,25 @@
         },
         "required": ["childName"]
       },
+      "InviteCodeResponseDto": {
+        "type": "object",
+        "properties": {
+          "inviteCode": {
+            "type": "string",
+            "example": "123456"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string",
+            "example": "2026-10-01T00:00:00.000Z"
+          },
+          "childId": {
+            "type": "string",
+            "example": "kid-uuid"
+          }
+        },
+        "required": ["inviteCode", "expiresAt"]
+      },
       "ParentJoinDto": {
         "type": "object",
         "properties": {
@@ -1116,6 +1648,20 @@
           }
         },
         "required": ["inviteCode"]
+      },
+      "ParentJoinResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "familyId": {
+            "type": "string",
+            "example": "family-uuid"
+          }
+        },
+        "required": ["success", "familyId"]
       },
       "KidJoinDto": {
         "type": "object",
@@ -1139,6 +1685,20 @@
         },
         "required": ["pin"]
       },
+      "SuccessResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "message": {
+            "type": "string",
+            "example": "Operation completed"
+          }
+        },
+        "required": ["success"]
+      },
       "SendOtpDto": {
         "type": "object",
         "properties": {
@@ -1161,6 +1721,56 @@
           }
         },
         "required": ["email", "otpCode"]
+      },
+      "FamilyMemberDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "uuid-1234"
+          },
+          "name": {
+            "type": "string",
+            "example": "John Doe"
+          },
+          "role": {
+            "type": "string",
+            "example": "PARENT"
+          },
+          "avatarUrl": {
+            "type": "string",
+            "example": "https://avatar.url/image.png"
+          },
+          "stars": {
+            "type": "number",
+            "example": 50
+          }
+        },
+        "required": ["id", "name", "role"]
+      },
+      "FamilyDetailsResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "family-uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Smith Family"
+          },
+          "inviteCode": {
+            "type": "string",
+            "example": "123456"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FamilyMemberDto"
+            }
+          }
+        },
+        "required": ["id", "name", "members"]
       },
       "UpdateKidProfileDto": {
         "type": "object",
@@ -1224,9 +1834,64 @@
               "type": "string",
               "enum": ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
             }
+          },
+          "description": {
+            "type": "string"
           }
         },
         "required": ["title", "kidId", "starsReward", "dueDate"]
+      },
+      "ChoreDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "example": "Lau nhà"
+          },
+          "description": {
+            "type": "string",
+            "example": "Lau sạch các phòng"
+          },
+          "starsReward": {
+            "type": "number",
+            "example": 10
+          },
+          "status": {
+            "type": "string",
+            "example": "PENDING"
+          },
+          "kid": {
+            "type": "object",
+            "example": {
+              "id": "uuid",
+              "name": "Bé Na",
+              "avatarUrl": "url"
+            }
+          }
+        },
+        "required": ["id", "title", "starsReward", "status"]
+      },
+      "ChoreTemplateDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "example": "Lau nhà"
+          },
+          "suggestedStars": {
+            "type": "number",
+            "example": 10
+          }
+        },
+        "required": ["id", "title", "suggestedStars"]
       },
       "SubmitChoreDto": {
         "type": "object",
@@ -1249,6 +1914,36 @@
           }
         },
         "required": ["status"]
+      },
+      "ShopItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "uuid"
+          },
+          "familyId": {
+            "type": "string",
+            "example": "family-uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Real Reward"
+          },
+          "itemType": {
+            "type": "string",
+            "example": "REAL_REWARD"
+          },
+          "price": {
+            "type": "number",
+            "example": 100
+          },
+          "imageUrl": {
+            "type": "string",
+            "example": "https://..."
+          }
+        },
+        "required": ["id", "familyId", "name", "itemType", "price"]
       },
       "CreateShopItemDto": {
         "type": "object",
@@ -1300,6 +1995,42 @@
         },
         "required": ["name", "type", "priceStars", "imageUrl"]
       },
+      "InventoryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "uuid"
+          },
+          "itemId": {
+            "type": "string",
+            "example": "item-uuid"
+          },
+          "userId": {
+            "type": "string",
+            "example": "kid-uuid"
+          },
+          "isEquipped": {
+            "type": "boolean",
+            "example": true
+          },
+          "deliveryStatus": {
+            "type": "string",
+            "example": "PENDING"
+          },
+          "item": {
+            "$ref": "#/components/schemas/ShopItemDto"
+          }
+        },
+        "required": [
+          "id",
+          "itemId",
+          "userId",
+          "isEquipped",
+          "deliveryStatus",
+          "item"
+        ]
+      },
       "EquipItemDto": {
         "type": "object",
         "properties": {
@@ -1332,6 +2063,78 @@
         },
         "required": ["childId", "type", "amount"]
       },
+      "TransactionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "txn-uuid"
+          },
+          "familyId": {
+            "type": "string",
+            "example": "family-uuid"
+          },
+          "userId": {
+            "type": "string",
+            "example": "kid-uuid"
+          },
+          "type": {
+            "type": "string",
+            "example": "EARN"
+          },
+          "amount": {
+            "type": "number",
+            "example": 100
+          },
+          "description": {
+            "type": "string",
+            "example": "Làm tốt lắm"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string",
+            "example": "2026-10-01T00:00:00.000Z"
+          }
+        },
+        "required": ["id", "familyId", "userId", "type", "amount", "createdAt"]
+      },
+      "ManualTransactionResponseDto": {
+        "type": "object",
+        "properties": {
+          "transaction": {
+            "$ref": "#/components/schemas/TransactionDto"
+          }
+        },
+        "required": ["transaction"]
+      },
+      "TransactionHistoryResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransactionDto"
+            }
+          },
+          "total": {
+            "type": "number",
+            "example": 50
+          },
+          "page": {
+            "type": "number",
+            "example": 1
+          },
+          "limit": {
+            "type": "number",
+            "example": 10
+          },
+          "totalPages": {
+            "type": "number",
+            "example": 5
+          }
+        },
+        "required": ["data", "total", "page", "limit", "totalPages"]
+      },
       "TransferStarsDto": {
         "type": "object",
         "properties": {
@@ -1356,6 +2159,33 @@
           }
         }
       },
+      "CheckInResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "awardedStars": {
+            "type": "number",
+            "example": 5
+          },
+          "currentStreak": {
+            "type": "number",
+            "example": 3
+          },
+          "retroTicketsRemaining": {
+            "type": "number",
+            "example": 2
+          }
+        },
+        "required": [
+          "success",
+          "awardedStars",
+          "currentStreak",
+          "retroTicketsRemaining"
+        ]
+      },
       "CheckLevelDto": {
         "type": "object",
         "properties": {
@@ -1365,6 +2195,56 @@
           }
         },
         "required": ["childId"]
+      },
+      "CheckLevelResponseDto": {
+        "type": "object",
+        "properties": {
+          "leveledUp": {
+            "type": "boolean",
+            "example": true
+          },
+          "newLevel": {
+            "type": "number",
+            "example": 2
+          },
+          "newTitle": {
+            "type": "string",
+            "example": "Tập sự việc nhà"
+          }
+        },
+        "required": ["leveledUp"]
+      },
+      "TitleRoadmapDto": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "number",
+            "example": 1
+          },
+          "title": {
+            "type": "string",
+            "example": "Người mới bắt đầu"
+          },
+          "requiredStars": {
+            "type": "number",
+            "example": 0
+          },
+          "requiredActiveDays": {
+            "type": "number",
+            "example": 0
+          },
+          "perksDescription": {
+            "type": "string",
+            "example": "Khung Avatar Mầm Non"
+          }
+        },
+        "required": [
+          "level",
+          "title",
+          "requiredStars",
+          "requiredActiveDays",
+          "perksDescription"
+        ]
       }
     }
   }

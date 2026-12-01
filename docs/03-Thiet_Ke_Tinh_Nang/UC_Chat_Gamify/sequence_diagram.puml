@@ -1,0 +1,28 @@
+@startuml sequence_diagram_gamify
+skinparam maxMessageSize 150
+actor System as Sys
+participant "ChoreService" as Chore
+participant "ChatService" as Chat
+database "DynamoDB" as DB
+queue "Redis\nPub/Sub" as Redis
+participant "Family Members" as Family
+
+Sys -> Chore: Trigger Nhiệm vụ hoàn thành
+activate Chore
+
+Chore -> Chat: createSystemMessage("Bé vừa hoàn thành dọn phòng!")
+activate Chat
+
+Chat -> DB: PutItem(type="SYSTEM_MSG")
+activate DB
+DB --> Chat: Success
+deactivate DB
+
+Chat -> Redis: publish("family_room", systemMsg)
+deactivate Chat
+
+Redis -> Family: Gửi tin nhắn lên màn hình Chat
+deactivate Chore
+
+Family -> Family: Phụ huynh đọc tin và Thả tim/Khen ngợi
+@enduml

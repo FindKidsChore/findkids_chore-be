@@ -1,0 +1,54 @@
+@startuml UC_Analytics_Class_Diagram
+title Sơ đồ Lớp (Class Diagram)
+header Tham chiếu Usecase: Báo cáo Thống kê & Phân tích (UC_Analytics)
+
+class AnalyticsController {
+  + getProductivity(req, query: AnalyticsQueryDto)
+  + getCashflow(req, query: AnalyticsQueryDto)
+  + getInsights(req)
+  + triggerInsightsUpdate(req)
+}
+
+class AnalyticsService {
+  - getTimeBounds(timeframe, offsetMultiplier)
+  + getProductivity(familyId, timeframe)
+  + getCashflow(familyId, timeframe)
+  + getInsights(familyId)
+  + triggerQuickInsightsUpdate(familyId)
+  + generateDailyInsights()
+  - generateInsightsForFamily(familyId)
+}
+
+class AiService {
+  + generateDashboardInsights(promptData: String): Promise<String>
+}
+
+class Insight {
+  - String id
+  - String familyId
+  - String childId
+  - String type
+  - String message
+  - String relatedChoreId
+  - DateTime createdAt
+}
+
+class Transaction {
+  - String id
+  - String type
+  - Integer amount
+  - DateTime createdAt
+}
+
+class AssignedChore {
+  - String status
+  - DateTime dueDate
+}
+
+AnalyticsController "1" *-- "1" AnalyticsService : uses
+AnalyticsService "1" *-- "1" AiService : uses
+AnalyticsService "1" --> "0..n" Insight : reads/writes
+AnalyticsService "1" --> "0..n" Transaction : reads
+AnalyticsService "1" --> "0..n" AssignedChore : reads
+
+@enduml

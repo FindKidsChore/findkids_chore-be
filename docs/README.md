@@ -10,23 +10,17 @@ Dưới đây là bản đồ hướng dẫn sử dụng các thư mục trong `
 
 ### 1. Dành cho Nghiên cứu & Khóa luận
 
-- **[`/diagrams`](./diagrams/) (Sơ đồ Học thuật):** Kho chứa mã nguồn PlantUML (`.puml`) chuyên biệt để vẽ các sơ đồ hệ thống (Use Case, Class, Activity, ERD) với chất lượng cao nhất, chuẩn bị sẵn sàng để copy ảnh dán vào tài liệu Word/PDF Khóa luận.
-- **[`/code-flows`](./code-flows/) (Luồng Mã nguồn):** Kho lưu trữ các tài liệu "hỏi - đáp" hướng dẫn truy vết luồng chạy của code (Traceability). Vô cùng hữu ích để sinh viên ôn tập và bảo vệ Khóa luận trước những câu hỏi truy vấn mã nguồn từ Hội đồng.
-  - [Gamification & Ledger Flow](./code-flows/gamification-ledger-flow.md): Nghiệp vụ cộng/trừ sao, cấp huy hiệu, giao dịch Transaction ACID.
-  - [Events & Socket.io Flow](./code-flows/events-socket-flow.md): Kênh truyền thông thời gian thực cho Push Notification và App Sync.
-  - [Analytics & BullMQ Flow](./code-flows/analytics-bullmq-flow.md): Background Job tính toán Report hàng tuần/tháng.
-  - [Phase 3 Optimization Flow](./code-flows/phase3-optimization-flow.md): Tối ưu hóa API duyệt việc nhà, phần thưởng, Live tracking và Chat.
-- **[`/algorithms-and-mechanisms`](./algorithms-and-mechanisms/) (Thuật toán & Cơ chế):** Nơi giải thích _TẠI SAO_ chúng ta lại code như vậy. Phân tích sâu về các giải thuật chống Double-Spending, cơ chế State Lifecycle, Cronjob Just-in-time, và cấu trúc ACID Transaction. Dùng làm tư liệu cho chương _Phân tích & Thiết kế Giải pháp_.
-- **[`/concepts`](./concepts/) (Cơ sở Lý thuyết):** Nơi giải thích _NÓ LÀ GÌ_. Các bài viết về lý thuyết công nghệ lõi như gRPC, BullMQ, Firebase FCM, YOLOv8. Dùng làm tư liệu cho chương _Cơ sở Lý thuyết_.
-- **[`/architecture`](./architecture/) (Kiến trúc Hệ thống):** Chứa các bản vẽ kiến trúc cấp cao (High-level Design), C4 Models, chiến lược tối ưu chi phí (Cost Optimization) và kế hoạch bảo mật CSDL.
-- **[`/research-papers`](./research-papers/) (Tài liệu NCKH):** Kho lưu trữ các bài báo khoa học (Papers), báo cáo nghiên cứu về Tâm lý học Trò chơi (Gamification Psychology) và Trí tuệ nhân tạo (Computer Vision) dùng làm _Tổng quan tài liệu (Literature Review)_.
+- **[`/01-Co_So_Ly_Thuyet`](./01-Co_So_Ly_Thuyet/) (Cơ sở Lý thuyết):** Nơi giải thích lý thuyết công nghệ lõi như Microservices, gRPC, BullMQ, Redis, Polyglot Persistence... dùng làm tư liệu cho chương _Cơ sở Lý thuyết_.
+- **[`/02-Kien_Truc_He_Thong`](./02-Kien_Truc_He_Thong/) (Kiến trúc Hệ thống):** Chứa các bản vẽ kiến trúc cấp cao, sơ đồ ERD Database (Postgres & MongoDB), Class diagram tổng thể, Usecase tổng thể, kế hoạch bảo mật và tối ưu chi phí.
+- **[`/03-Thiet_Ke_Tinh_Nang`](./03-Thiet_Ke_Tinh_Nang/) (Thiết kế Tính năng & Usecases):** Bộ thư mục chi tiết cho từng nghiệp vụ (như `UC_Login`, `UC_ChoreAdd`, `UC_ChoreApprove`, `UC_ChoreUpdate`, `UC_AiScoring`,...). Mỗi Usecase chứa đủ 3 sơ đồ chuẩn học thuật PlantUML (`activity_diagram.puml`, `sequence_diagram.puml`, `class_diagram.puml`) và file `code_flow.md` truy vết luồng code theo từng dòng.
+- **[`/04-Bao_Cao_Chuyen_Sau`](./04-Bao_Cao_Chuyen_Sau/) (Báo cáo Chuyên sâu):** Phân tích các giải pháp kỹ thuật nâng cao (xử lý ngoại lệ toàn cục, Realtime Socket.io events, i18n,...).
+- **[`/05-Trien_Khai_Van_Hanh`](./05-Trien_Khai_Van_Hanh/) (Triển khai & Vận hành):** Tài liệu cấu hình Docker, CI/CD, DevOps trên các môi trường.
 
 ### 2. Dành cho Quản lý Dự án & Phát triển (Dev Team)
 
-- **[`/api-specs`](./api-specs/) (Đặc tả API):** Nơi lưu trữ bộ Postman Collection, Swagger/OpenAPI Spec, và các file gRPC `.proto`. Cực kỳ quan trọng để Frontend/Mobile Team biết cách gọi API.
-- **[`/plans`](./plans/) (Bản thiết kế tính năng):** Toàn bộ các bản thiết kế luồng Database (PostgreSQL & MongoDB Schemas) và lộ trình triển khai tính năng (Todo Lists) trong quá trình code.
-- **[`/onboarding`](./onboarding/) (Tài liệu Đào tạo):** Bộ tài liệu cầm tay chỉ việc dành cho lập trình viên mới gia nhập dự án. Bao gồm quy trình Git Flow, Coding Convention, và luồng chạy thực tế của dự án.
-- **[`/presentations`](./presentations/) (Kịch bản Thuyết trình):** Các kịch bản có sẵn (Pitching scripts) được văn bản hóa theo chuẩn _Vấn đề - Giải pháp - Điểm nhấn Công nghệ_, sẵn sàng để copy/paste vào Slide bảo vệ trước Hội đồng.
+- **[`/PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) (Bối cảnh Dự án):** Tổng hợp trạng thái hiện tại của dự án, tiến độ triển khai các module, kiến trúc kỹ thuật và các ghi chú quan trọng về tích hợp FE-BE (như luồng UX/UI cho task PENDING trên màn hình Nhiệm vụ của phụ huynh).
+- **[`/api-specs`](./api-specs/) (Đặc tả API):** Nơi lưu trữ Swagger/OpenAPI Spec, Postman Collection và các file gRPC `.proto`.
+- **[`/archive`](./archive/) (Lưu trữ):** Các tài liệu thiết kế hoặc kế hoạch cũ được lưu trữ lại để phục vụ tra cứu lịch sử mà không làm rác thư mục chính.
 
 ## 📌 Quy tắc Đóng góp (Contribution Rules)
 

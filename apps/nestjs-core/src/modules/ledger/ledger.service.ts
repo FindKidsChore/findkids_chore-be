@@ -2,6 +2,10 @@ import { Injectable, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { TransactionType, Prisma } from '@prisma/client';
 
+/**
+ * Service quản lý các nghiệp vụ tiền tệ số (Sao) của hệ thống.
+ * Đảm bảo tính ACID của giao dịch thông qua Prisma Transaction và Pessimistic Locking.
+ */
 @Injectable()
 export class LedgerService {
   constructor(private readonly prisma: PrismaService) {}
@@ -156,19 +160,39 @@ export class LedgerService {
   async getHistory(
     familyId: string,
     childId: string,
-    page: number,
-    limit: number,
+    page: number | string,
+    limit: number | string,
+    type?: string,
   ) {
-    const skip = (page - 1) * limit;
+    const parsedPage = Number(page) || 1;
+    const parsedLimit = Number(limit) || 10;
+    const skip = (parsedPage - 1) * parsedLimit;
+
+    const whereClause: Prisma.TransactionWhereInput = {
+      familyId,
+      userId: childId,
+    };
+
+    if (type) {
+      if (type === 'CHORES') {
+        whereClause.type = 'EARN';
+        whereClause.referenceId = { not: null }; // Chores usually have referenceId
+      } else if (type === 'REWARDS') {
+        whereClause.type = 'SPEND';
+      } else if (type === 'MANUAL') {
+        whereClause.referenceId = null; // Manual transactions usually don't have referenceId
+      }
+    }
+
     const [transactions, total] = await Promise.all([
       this.prisma.transaction.findMany({
-        where: { familyId, userId: childId },
+        where: whereClause,
         orderBy: { createdAt: 'desc' },
         skip,
-        take: limit,
+        take: parsedLimit,
       }),
       this.prisma.transaction.count({
-        where: { familyId, userId: childId },
+        where: whereClause,
       }),
     ]);
 
@@ -178,7 +202,7 @@ export class LedgerService {
         total,
         page,
         limit,
-        totalPages: Math.ceil(total / limit),
+        totalPages: Math.ceil(total / Number(limit)),
       },
     };
   }
@@ -257,5 +281,42 @@ export class LedgerService {
 
       return { success: true };
     });
+  }
+
+  /**
+   * ĐẶT LẠI SỐ DƯ (Dành cho Phụ huynh)
+   * Set số dư về 0 bằng cách tạo một giao dịch PENALTY với số lượng bằng đúng số dư hiện tại.
+   */
+  async resetBalance(familyId: string, childId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const child = await tx.user.findFirst({
+        where: { id: childId, familyId, role: 'KID' },
+      });
+      if (!child) throw new BadRequestException('NOT_FOUND_KID_IN_FAMILY');
+
+      if (child.starBalance > 0) {
+        return this.spendStars(
+          tx,
+          familyId,
+          childId,
+          child.starBalance,
+          'Đặt lại số dư',
+          undefined,
+          'PENALTY',
+        );
+      }
+      return { user: child, transaction: null };
+    });
+  }
+
+  /**
+   * XÓA SẠCH LỊCH SỬ (Dành cho Phụ huynh)
+   * Xóa toàn bộ bản ghi giao dịch của bé.
+   */
+  async clearHistory(familyId: string, childId: string) {
+    await this.prisma.transaction.deleteMany({
+      where: { familyId, userId: childId },
+    });
+    return { success: true };
   }
 }

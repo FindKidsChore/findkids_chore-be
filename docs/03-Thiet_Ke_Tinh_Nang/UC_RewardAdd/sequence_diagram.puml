@@ -1,0 +1,32 @@
+@startuml uc_reward_add_sequence
+title Sơ đồ Tuần tự (Sequence Diagram) - Tạo phần thưởng
+header Tham chiếu Usecase: UC_RewardAdd
+
+actor Parent
+participant "ShopController" as Ctrl
+participant "ShopService" as Svc
+participant "Prisma DB" as DB
+participant "NotificationService" as Notif
+
+Parent -> Ctrl : POST /api/v1/shop (CreateShopItemDto)
+Ctrl -> Svc : createShopItem(parentId, familyId, dto)
+Svc -> DB : findFirst(User where Role=PARENT)
+DB --> Svc : Parent record
+Svc -> DB : create(ShopItem)
+DB --> Svc : Created ShopItem
+
+alt targetKidId provided
+    Svc -> DB : Get specific kid
+else No targetKidId
+    Svc -> DB : Get all kids in family
+end
+DB --> Svc : Target Kids List
+
+loop for each kid
+    Svc -> Notif : queuePush(Notification)
+end
+
+Svc --> Ctrl : Return ShopItem
+Ctrl --> Parent : 201 Created
+
+@enduml

@@ -82,6 +82,11 @@ export const TITLES_ROADMAP = [
   },
 ];
 
+/**
+ * Service quản lý các logic cốt lõi của Gamification (Trò chơi hóa)
+ * bao gồm Điểm danh (Check-in), Tính chuỗi (Streak), Thăng cấp (Leveling)
+ * và cấp phát Huy hiệu (Badges) dựa trên các Event.
+ */
 @Injectable()
 export class GamificationService {
   constructor(
@@ -212,12 +217,14 @@ export class GamificationService {
       });
 
       // Thông báo realtime cho gia đình bé đã thăng cấp
-      this.eventsGateway.emitToFamily(kid.familyId, 'leveled_up', {
-        kidId: kid.id,
-        kidName: kid.name,
-        newLevel: newLevel,
-        title: unlockedTitle.title,
-      });
+      if (kid.familyId) {
+        this.eventsGateway.emitToFamily(kid.familyId, 'leveled_up', {
+          kidId: kid.id,
+          kidName: kid.name,
+          newLevel: newLevel,
+          title: unlockedTitle.title,
+        });
+      }
 
       return {
         leveledUp: true,

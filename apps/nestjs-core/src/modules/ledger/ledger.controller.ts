@@ -7,6 +7,7 @@ import {
   Query,
   UseGuards,
   Req,
+  Delete,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -22,9 +23,16 @@ import {
   ManualTransactionDto,
   TransactionHistoryQueryDto,
   TransferStarsDto,
+  TransactionDto,
+  TransactionHistoryResponseDto,
+  ManualTransactionResponseDto,
 } from './dto/ledger.dto';
 import { Role } from '@prisma/client';
 
+/**
+ * Controller quản lý Sổ cái (Ledger) tiền tệ/sao của hệ thống.
+ * Cung cấp các endpoint để cộng/trừ sao, xem lịch sử giao dịch và chuyển sao giữa các bé.
+ */
 @ApiTags('Ledger')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -32,6 +40,14 @@ import { Role } from '@prisma/client';
 export class LedgerController {
   constructor(private readonly ledgerService: LedgerService) {}
 
+  /**
+   * Phụ huynh cộng hoặc trừ sao thủ công cho bé.
+   * Thường dùng khi bé làm việc tốt ngoài lề hoặc bị phạt.
+   *
+   * @param req - Request chứa thông tin phụ huynh (familyId).
+   * @param dto - Payload chứa số sao, ID bé và loại (EARN/PENALTY).
+   * @returns {Promise<ManualTransactionResponseDto>} Kết quả giao dịch thủ công.
+   */
   @Post('manual-transaction')
   @Roles(Role.PARENT)
   @ApiOperation({
@@ -40,9 +56,12 @@ export class LedgerController {
   })
   @ApiResponse({
     status: 201,
+    type: ManualTransactionResponseDto,
     description: 'Manual transaction created successfully',
   })
   @ApiResponse({ status: 400, description: 'Bad Request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Child not found' })
   async createManualTransaction(
     @Req() req: any,
     @Body() dto: ManualTransactionDto,
@@ -57,11 +76,26 @@ export class LedgerController {
     );
   }
 
+  /**
+   * Xem lịch sử biến động số dư (sổ cái) của một bé.
+   * Hỗ trợ phân trang để giảm tải truy vấn.
+   *
+   * @param req - Request của người gọi (có thể là bé tự xem hoặc ba mẹ xem).
+   * @param childId - ID của bé cần xem lịch sử.
+   * @param query - Các tham số phân trang (page, limit).
+   * @returns {Promise<TransactionHistoryResponseDto>} Danh sách giao dịch.
+   */
   @Get('history/:childId')
   @ApiOperation({
     summary: 'Get transaction history of a kid (Both Parent and Kid can view)',
   })
-  @ApiResponse({ status: 200, description: 'Returns transaction history' })
+  @ApiResponse({
+    status: 200,
+    type: TransactionHistoryResponseDto,
+    description: 'Returns transaction history',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Child not found' })
   async getHistory(
     @Req() req: any,
     @Param('childId') childId: string,
@@ -73,19 +107,33 @@ export class LedgerController {
       childId,
       query.page,
       query.limit,
+      query.type,
     );
   }
 
+  /**
+   * Tính năng Trẻ em tự chuyển sao cho anh chị em trong nhà.
+   *
+   * @param req - Request của bé đang thực hiện chuyển (sender).
+   * @param dto - Thông tin người nhận (receiverId) và số sao.
+   * @returns {Promise<TransactionDto>} Kết quả chuyển sao.
+   */
   @Post('transfer')
   @Roles(Role.KID)
   @ApiOperation({
     summary: 'Kid transfers stars to another kid in the family',
   })
-  @ApiResponse({ status: 201, description: 'Stars transferred successfully' })
+  @ApiResponse({
+    status: 201,
+    type: TransactionDto,
+    description: 'Stars transferred successfully',
+  })
   @ApiResponse({
     status: 400,
     description: 'Insufficient stars or invalid transfer',
   })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Receiver not found' })
   async transferStars(@Req() req: any, @Body() dto: TransferStarsDto) {
     const familyId = req.user.familyId;
     const senderId = req.user.id;
@@ -95,5 +143,42 @@ export class LedgerController {
       dto.receiverId,
       dto.amount,
     );
+  }
+
+  /**
+   * Phụ huynh đặt lại số dư sao của một bé về 0.
+   */
+  @Post('reset/:childId')
+  @Roles(Role.PARENT)
+  @ApiOperation({
+    summary: 'Parent resets kid star balance to zero',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Balance reset successfully',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Child not found' })
+  async resetBalance(@Req() req: any, @Param('childId') childId: string) {
+    const familyId = req.user.familyId;
+    return this.ledgerService.resetBalance(familyId, childId);
+  }
+
+  /**
+   * Phụ huynh xóa toàn bộ lịch sử sao của một bé.
+   */
+  @Delete('history/:childId')
+  @Roles(Role.PARENT)
+  @ApiOperation({
+    summary: 'Parent clears kid transaction history',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'History cleared successfully',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async clearHistory(@Req() req: any, @Param('childId') childId: string) {
+    const familyId = req.user.familyId;
+    return this.ledgerService.clearHistory(familyId, childId);
   }
 }

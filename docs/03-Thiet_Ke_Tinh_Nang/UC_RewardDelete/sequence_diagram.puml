@@ -1,0 +1,27 @@
+@startuml uc_reward_delete_sequence
+title Sơ đồ Tuần tự (Sequence Diagram) - Xóa phần thưởng
+header Tham chiếu Usecase: UC_RewardDelete
+
+actor Parent
+participant "ShopController" as Ctrl
+participant "ShopService" as Svc
+participant "Prisma DB" as DB
+
+Parent -> Ctrl : DELETE /api/v1/shop/:id
+Ctrl -> Svc : deleteShopItem(parentId, familyId, id)
+Svc -> DB : findFirst(User where Role=PARENT)
+DB --> Svc : Parent record
+Svc -> DB : findFirst(ShopItem where id, familyId)
+DB --> Svc : Existing ShopItem
+
+alt ShopItem exists
+    Svc -> DB : delete(ShopItem)
+    DB --> Svc : Deleted result
+    Svc --> Ctrl : Return void (success)
+    Ctrl --> Parent : 204 No Content
+else ShopItem not found
+    Svc --> Ctrl : Throw NotFoundException
+    Ctrl --> Parent : 404 Not Found
+end
+
+@enduml

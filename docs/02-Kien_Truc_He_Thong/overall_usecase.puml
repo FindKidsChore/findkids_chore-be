@@ -1,0 +1,89 @@
+@startuml overall_usecase
+left to right direction
+skinparam packageStyle rectangle
+
+actor "Phụ huynh (Parent)" as parent
+actor "Trẻ em (Kid)" as kid
+actor "Hệ thống ngầm (Cron/AI Worker)" as system
+
+rectangle "Hệ thống FINDKIDS CHORE" {
+    
+    package "1. Quản lý Tài khoản & Gia đình" {
+        usecase "Đăng ký & Xác minh Email (OTP)" as UC_Register
+        usecase "Đăng nhập (Email & Social)" as UC_Login
+        usecase "Tạo/Rời Gia đình" as UC_Family
+        usecase "Tạo mã mời (Invite Code)" as UC_Invite
+        usecase "Nhập mã tham gia gia đình" as UC_Join
+    }
+
+    package "2. Quản lý Việc nhà (Chore Management)" {
+        usecase "Tạo việc nhà (Base Chore)" as UC_CreateChore
+        usecase "Chỉnh sửa việc nhà (Chore Update)" as UC_ChoreUpdate
+        usecase "Cấu hình lặp lại (Cron Schedule)" as UC_Schedule
+        usecase "Sinh nhiệm vụ tự động (Assigned Chore)" as UC_AutoAssign
+        usecase "Xem danh sách việc nhà" as UC_ViewChore
+        usecase "Nộp việc nhà (Upload ảnh & Dual-Emit)" as UC_SubmitChore
+        usecase "Chấm điểm bằng AI YOLOv8" as UC_AiScoring
+        usecase "Duyệt thủ công & Trả thưởng" as UC_ApproveChore
+    }
+
+    package "3. Cửa hàng & Phần thưởng (Shop/Rewards)" {
+        usecase "Tạo phần thưởng (Reward)" as UC_CreateReward
+        usecase "Đổi sao lấy phần thưởng/trang bị" as UC_BuyReward
+        usecase "Xác nhận sử dụng phần thưởng" as UC_ConsumeReward
+        usecase "Xem bảng xếp hạng (Leaderboard)" as UC_Leaderboard
+    }
+
+    package "4. Gamification & System (Mở rộng)" {
+        usecase "Nhận huy hiệu & Thăng cấp" as UC_Badge
+        usecase "Chuyển sao (Transfer)" as UC_Transfer
+        usecase "Chat nhóm gia đình" as UC_Chat
+        usecase "Tạo Khế ước Lời hứa (Family Promise)" as UC_FamilyPromise
+        usecase "Theo dõi vị trí (GPS)" as UC_Location
+        usecase "Xem báo cáo thống kê (Analytics)" as UC_Analytics
+        usecase "Upload ảnh trực tiếp (AWS S3 Presigned URL)" as UC_DirectUploadS3
+        usecase "Nhận thông báo thời gian thực (WebSocket & Push)" as UC_RealtimeNotif
+    }
+}
+
+' Phân quyền Parent
+parent --> UC_Register
+parent --> UC_Login
+parent --> UC_Family
+parent --> UC_Invite
+parent --> UC_CreateChore
+parent --> UC_ChoreUpdate
+parent --> UC_Schedule
+parent --> UC_ApproveChore
+parent --> UC_CreateReward
+parent --> UC_ConsumeReward
+parent --> UC_Transfer
+parent --> UC_Chat
+parent --> UC_FamilyPromise
+parent --> UC_Location
+parent --> UC_Analytics
+parent --> UC_DirectUploadS3
+parent --> UC_RealtimeNotif
+
+' Phân quyền Kid
+kid --> UC_Join
+kid --> UC_ViewChore
+kid --> UC_SubmitChore
+kid --> UC_BuyReward
+kid --> UC_Leaderboard
+kid --> UC_Badge
+kid --> UC_Transfer
+kid --> UC_Chat
+kid --> UC_Location
+kid --> UC_DirectUploadS3
+kid --> UC_RealtimeNotif
+
+' Hệ thống tự động
+system --> UC_AutoAssign
+system --> UC_AiScoring
+
+' Quan hệ phụ thuộc & mở rộng Usecase (Include & Extend)
+UC_SubmitChore ..> UC_RealtimeNotif : <<include>> (Dual-Emit)
+UC_SubmitChore ..> UC_AiScoring : <<extend>> (khi aiReview=true)
+
+@enduml

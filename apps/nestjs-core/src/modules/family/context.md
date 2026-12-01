@@ -1,19 +1,53 @@
-# FAMILY MODULE CONTEXT
+# FINDKIDS CHORE - Family Module Context (Backend)
 
-## 1. Mô tả Module
-Quản lý thông tin gia đình (Family) và các thành viên (Users) trong gia đình. Cung cấp API để fetch danh sách thành viên hiện tại của một Family.
+## 🎯 Mô tả Module (Module Description)
 
-## 2. Luồng Dữ liệu (Data Flow)
-- Client gọi API kèm theo JWT Token (đã xác thực qua JwtAuthGuard).
-- Controller sử dụng `@CurrentUser()` để lấy thông tin `familyId` của người gọi (bất kể là Parent hay Kid).
-- Truy xuất CSDL thông qua Prisma để lấy ra toàn bộ danh sách `users` có chung `familyId`, lọc bỏ các thông tin nhạy cảm (như password, pinCode).
-- Trả về danh sách thành viên kèm theo chức vụ (role).
+Module Family chịu trách nhiệm quản lý thông tin Gia đình và các thành viên trong gia đình (Phụ huynh & Trẻ em). Bao gồm:
 
-## 3. Những lưu ý kỹ thuật (Gotchas/Security)
-- Family là mô hình **Multi-tenant**. Mọi truy vấn liên quan đến User, Chore, Reward đều phải kèm theo `familyId` lấy từ JWT payload để đảm bảo người dùng nhà này không nhìn thấy dữ liệu nhà khác.
-- Dữ liệu trả về từ Family API tuyệt đối không chứa password, pinCode hay thông tin riêng tư.
-- **TypeScript Enum vs Prisma Enum:** Khi cập nhật dữ liệu có kiểu Enum bằng Prisma (như đổi `ChoreStatus` sang `OVERDUE` khi Parent rời nhóm), cần sử dụng chính xác thành viên Enum do Prisma tự sinh ra (`ChoreStatus.OVERDUE`) thay vì gán trực tiếp bằng chuỗi string (`'OVERDUE'`). Nếu không TypeScript sẽ báo lỗi Type mismatch. Cần kiểm tra kỹ các trường DTO (như `UpdateFamilyDto`) để không sót thuộc tính cơ bản như `name`.
+- Lấy thông tin gia đình kèm danh sách thành viên (getFamilyDetails).
+- Thêm thành viên mới vào gia đình (addFamilyMember).
+- Khi tạo bé từ onboarding, `parentAlias` (nếu gửi) cập nhật cho phụ huynh đang xác thực trong cùng giao dịch tạo bé. Dữ liệu thành viên trả thêm `displayName` ưu tiên bí danh, giữ nguyên `name` là tên hồ sơ.
+- Cập nhật thông tin gia đình & hồ sơ của trẻ (updateKidProfile).
+- Quản lý mã mời gia đình (Invite Code).
+- Xử lý luồng phụ huynh rời khỏi gia đình (leaveFamily).
 
-## 4. Tình trạng (TODOs)
-- **ĐÃ XONG**: Bổ sung tính năng thay đổi tên Family, cài đặt (settings) của Family (`PATCH /family/:id`).
-- **ĐÃ XONG**: Rời khỏi Family (Leave Family) đối với Parent thứ 2 (`POST /family/leave`) có xử lý bàn giao / xóa Chore.
+---
+
+## 🔄 Lịch sử Cập nhật Chi tiết (Recent Updates)
+
+### 1. Đồng bộ Alias members & Trường avatarUrl
+
+- Đồng bộ bí danh Response API: Trong hàm getFamilyDetails, bổ sung thuộc tính members: family.users để khớp 100% với Swagger DTO và Client Swagger frontend.
+- Hỗ trợ avatarUrl khi tạo thành viên: Cập nhật hàm addFamilyMember cho phép nhận và lưu trường avatarUrl vào CSDL PostgreSQL khi khởi tạo tài khoản bé.
+
+### 2. Bổ sung cột isOwner vào Database & Sắp xếp Thành viên
+
+- Thêm cột isOwner vào Model User: Bổ sung isOwner Boolean @default(false) trong schema.prisma và đã thực thi npx prisma db push.
+- Tự động cấp quyền Owner khi Đăng ký: Khi Phụ huynh khởi tạo gia đình mới, tài khoản sẽ tự động được gán isOwner: true.
+- Trả về isOwner chuẩn từ Database: Hàm getFamilyDetails lấy trực tiếp cờ isOwner từ database kết hợp orderBy: { createdAt: asc }, sẵn sàng cho tính năng chuyển quyền chủ sở hữu.
+
+### 3. Hỗ trợ Tùy chọn Giọng nói (VoiceOver TTS) cho Trẻ em
+
+- **Bổ sung cột `isVoiceOver` vào Model User**: Bổ sung `isVoiceOver Boolean @default(false)` trong `schema.prisma` cho phép phụ huynh bật/tắt đọc nhiệm vụ bằng giọng nói cho tài khoản bé.
+- **Cập nhật DTO & Zod Schema**: Bổ sung `isVoiceOver` vào `UpdateKidProfileSchema` (gói `@findkids/ts-types`) và `FamilyMemberDto` trong `family.dto.ts`.
+- **Cập nhật FamilyService**:
+  - `getFamilyDetails`: Trả về thuộc tính `isVoiceOver` cho từng thành viên trong mảng `members`.
+  - `updateKidProfile`: Cho phép Phụ huynh cập nhật trạng thái `isVoiceOver` khi chỉnh sửa hồ sơ của bé.
+
+### 4. Tích hợp Event-Driven (Tự động hóa Chat Group)
+
+- **Phát sự kiện `family.member.added`**: Cập nhật hàm `addFamilyMember` để phát (emit) sự kiện thông qua `EventEmitter2` ngay khi Profile bé được tạo thành công.
+- **Mục đích (Decoupling)**: Giúp `ChatModule` đứng từ xa nghe được tín hiệu và tự động đưa tài khoản bé vào Nhóm Chat Gia đình (Default Group) trên DynamoDB, mà không cần import `ChatService` vào đây.
+
+---
+
+## 🚀 Kế hoạch Tính năng Tương lai (Roadmap / Saved Notes)
+
+### 1. Phân cấp Cây Gia Đình (Family Tree) & Danh xưng
+
+- **Vấn đề**: Hiện tại hệ thống chỉ phân biệt `Role.PARENT` và `Role.KID`. Giao diện di động cần hiển thị chi tiết các danh xưng (Ông, Bà, Bố, Mẹ, Anh, Chị, Em).
+- **Giải pháp Đề xuất**:
+  - KHÔNG thay đổi `Role` (để bảo toàn logic Guard/RBAC).
+  - Bổ sung Enum `FamilyTitle` vào bảng `User` (`GRANDPA`, `GRANDMA`, `DAD`, `MOM`, `OLDER_BROTHER`, `OLDER_SISTER`, `YOUNGER_BROTHER`, `YOUNGER_SISTER`, `OTHER`).
+  - Cập nhật API để khi Thêm thành viên, Frontend có thể gửi kèm `familyTitle`.
+  - Frontend sẽ sử dụng `familyTitle` để nhóm (group by) và hiển thị Cây gia đình ở màn hình `family.tsx`.

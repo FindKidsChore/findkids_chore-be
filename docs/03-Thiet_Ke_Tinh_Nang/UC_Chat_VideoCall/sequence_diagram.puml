@@ -1,0 +1,45 @@
+@startuml UC_Chat_VideoCall_Sequence
+title Sơ đồ Tuần tự - Signaling Socket.IO và LiveKit SFU
+header Tham chiếu Usecase: Gọi thoại/video gia đình (UC_Chat_VideoCall)
+skinparam style strictuml
+
+actor Caller
+actor Callee
+boundary "Mobile Caller" as CallerApp
+boundary "Mobile Callee" as CalleeApp
+control "CallController" as Controller
+control "EventsGateway" as Gateway
+database "DynamoDB Chat" as Dynamo
+database "PostgreSQL" as Postgres
+database "Redis" as Redis
+control "LiveKit SFU" as LiveKit
+
+Caller -> CallerApp: Bấm gọi
+CallerApp -> Controller: GET /chat/call/token?roomName=threadId
+Controller -> Dynamo: verifyUserInThread(userId, threadId)
+Controller -> Postgres: kiểm tra cùng familyId
+Controller --> CallerApp: token + wsUrl
+CallerApp -> Gateway: call_initiate(callId, threadId, callType)
+Gateway -> Postgres: resolve recipients trong gia đình
+Gateway -> Redis: SET call session + busy keys (TTL)
+Gateway --> CalleeApp: call_incoming(trusted caller data)
+
+Callee -> CalleeApp: Chấp nhận
+CalleeApp -> Controller: GET LiveKit token
+Controller --> CalleeApp: token + wsUrl
+CalleeApp -> Gateway: call_accept(callId)
+Gateway -> Redis: status = CONNECTED
+Gateway --> CallerApp: call_accepted
+Gateway --> CalleeApp: call_accepted
+CallerApp -> LiveKit: connect + publish audio/video
+CalleeApp -> LiveKit: connect + publish audio/video
+LiveKit --> CallerApp: remote tracks
+LiveKit --> CalleeApp: remote tracks
+
+Caller -> CallerApp: Cúp máy
+CallerApp -> Gateway: call_end(callId)
+Gateway -> Redis: DEL call session + busy keys
+Gateway --> CalleeApp: call_ended
+CallerApp -> LiveKit: disconnect
+CalleeApp -> LiveKit: disconnect
+@enduml

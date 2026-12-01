@@ -1,31 +1,7 @@
-# BỐI CẢNH (CONTEXT): CORE CONFIG (FASTAPI)
+# FastAPI AI config context
 
-## 1. Mô tả Module
+`Settings` trong `config.py` dùng `pydantic-settings`; biến môi trường hệ điều hành ghi đè `.env` ở root Backend hoặc thư mục `apps/fastapi-ai`. `AI_API_KEY` dùng chung cho VLM ảnh khi `VLM_PROVIDER=gemini`, recap và nhận diện ý định chat. Không ghi key vào log; không mô tả key là cơ chế xác thực gRPC. Giới hạn truy cập gRPC bằng mạng nội bộ.
 
-Quản lý cấu hình toàn cục và xác thực biến môi trường (Environment Variables) cho con Bot AI (FastAPI).
+Cấu hình duyệt ảnh: `YOLO_MODEL_PATH`, `YOLO_DEVICE`, `YOLO_DETECTION_THRESHOLD`, `AI_APPROVAL_THRESHOLD`, `AI_GRPC_PORT`, `ALLOWED_IMAGE_HOSTS`, `MAX_IMAGE_SIZE_MB`, `MAX_IMAGE_PIXELS`, `IMAGE_DOWNLOAD_TIMEOUT_SECONDS`, `AI_ANALYSIS_TIMEOUT_SECONDS`. Pydantic kiểm tra phạm vi số và bắt buộc ngưỡng phát hiện không cao hơn ngưỡng tự duyệt. `ALLOWED_IMAGE_HOSTS` rỗng là trạng thái an toàn mặc định: ảnh không được tải và ca đó phải duyệt thủ công.
 
-## 2. Luồng Dữ liệu (Data Flow)
-
-- Sử dụng `pydantic-settings` (class `BaseSettings`) để đọc biến môi trường.
-- Mặc định ưu tiên đọc biến từ Hệ thống (Docker/OS). Nếu chạy local, nó sẽ tự tìm file `.env`.
-
-## 3. Những lưu ý kỹ thuật (Gotchas / Security)
-
-- **Bảo mật AI:** Biến `AI_API_KEY` là bắt buộc (Required). Không có biến này thì FastAPI sẽ ném ngoại lệ (Exception) lúc khởi chạy.
-- Khác với NestJS, Pydantic tự động ép kiểu dữ liệu (Ví dụ: truyền chuỗi `"6379"` vào biến `REDIS_PORT: int`, nó sẽ tự hiểu là số).
-
-## 4. Hệ thống Logging (Loguru)
-
-- Cấu hình Logging đã được chuyển sang `loguru` (`logger.py`).
-- Tự động thay đổi Log Level dựa trên môi trường (ENVIRONMENT / NODE_ENV):
-  - **Dev:** `DEBUG` (hiển thị các thông tin debug cần thiết).
-  - **Prod:** `INFO` (chỉ hiển thị logs từ mức INFO trở lên).
-- Logs được in trực tiếp ra Console với màu sắc (Colorize) để dễ debug.
-- File log lưu tại thư mục `logs/` (đã được ignore trên Git) dưới định dạng `app_{time}.log`.
-- Thiết lập giới hạn kích thước file 10MB (`rotation="10 MB"`) và tự động nén zip (chỉ giữ trong 14 ngày).
-- **Middleware Log Request:** Đã định nghĩa HTTP middleware tại `main.py` để tự động ghi log mọi request kèm thời gian xử lý (ms) và HTTP status code.
-
-## 5. Tình trạng (TODOs)
-
-- Đã cấu hình xong `BaseSettings` (Pydantic).
-- Hệ thống Logging (Loguru) đã tích hợp thành công.
+Không commit `.env` hoặc log secrets, URL ảnh đã ký. Xem `.env.example` và `apps/fastapi-ai/README.md` để cấu hình môi trường. `logger.py` cấu hình Loguru; không giả định có middleware ghi mọi HTTP request nếu code `main.py` không định nghĩa.

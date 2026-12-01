@@ -2,26 +2,53 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Resend } from 'resend';
 import { SendEmailPayload } from '@findkids/ts-types';
+import { render } from '@react-email/render';
+import { OtpEmail } from './templates/otp-email';
 
 @Injectable()
 export class EmailService {
   private readonly resend: Resend;
   private readonly logger = new Logger(EmailService.name);
 
+  /**
+   * Khởi tạo EmailService và kết nối với dịch vụ Resend.
+   * Lấy API Key từ biến môi trường `RESEND_API_KEY`.
+   * @param configService - Service quản lý cấu hình môi trường của NestJS.
+   */
   constructor(private configService: ConfigService) {
     const apiKey = this.configService.get<string>('RESEND_API_KEY');
     this.resend = new Resend(apiKey);
   }
 
   /**
-   * Xử lý lệnh gửi Email thật sự qua API Resend
+   * Xử lý lệnh gửi Email thực tế qua API của nhà cung cấp Resend.
+   * Nếu không tìm thấy cấu hình `RESEND_API_KEY`, hệ thống sẽ giả lập (Mock) gửi email
+   * và in nội dung ra console (phục vụ cho quá trình phát triển/testing).
+   *
+   * @param payload - Đối tượng chứa thông tin gửi email bao gồm người nhận (`to`), tiêu đề (`subject`), và nội dung (`html` hoặc `text`).
+   * @throws {Error} Ném ra lỗi nếu API Resend trả về lỗi hoặc quá trình gửi gặp sự cố mạng.
+   * @returns {Promise<void>} Trả về Promise hoàn thành khi email đã được đưa vào hàng đợi gửi của Resend.
    */
   async sendEmail(payload: SendEmailPayload): Promise<void> {
     try {
       this.logger.log(`Sending email to ${payload.to}...`);
 
+      const apiKey = this.configService.get<string>('RESEND_API_KEY');
+
+      // LOG CONTENT FOR DEV/TESTING (Để có thể lấy mã OTP dễ dàng qua terminal ngay cả khi không có mạng/API Resend)
+      this.logger.log(
+        `[EMAIL CONTENT TO ${payload.to}]: ${payload.html || payload.text}`,
+      );
+
+      if (!apiKey) {
+        this.logger.warn(
+          `[MOCK EMAIL] RESEND_API_KEY is not configured. Mocking email delivery.`,
+        );
+        return;
+      }
+
       const { data, error } = await this.resend.emails.send({
-        from: 'FindKids Chore <onboarding@resend.dev>', // Thay bằng domain thật sau này
+        from: 'FindKids Chore <onboarding@rumlongan.id.vn>', // Đã cập nhật sang domain thật của dự án
         to: payload.to,
         subject: payload.subject,
         html: payload.html || `<p>${payload.text}</p>`,
@@ -40,19 +67,21 @@ export class EmailService {
   }
 
   /**
-   * Template tiện ích: Gửi OTP
+   * Hàm tiện ích (Wrapper): Render giao diện React-Email và gửi mã OTP qua Email.
+   * Hàm này sẽ render component `OtpEmail` thành chuỗi HTML chuẩn và gọi thẳng `sendEmail` để thực hiện gửi.
+   *
+   * @param email - Địa chỉ email của người nhận (Ví dụ: phụ huynh đăng ký tài khoản).
+   * @param otp - Mã xác thực OTP gồm 6 chữ số cần gửi.
+   * @returns {Promise<void>} Trả về Promise hoàn thành sau khi quá trình gửi qua Resend kết thúc.
+   *
+   * @note Không đẩy job vào BullMQ tại hàm này, vì bản thân hàm này được thiết kế
+   * để Worker (Processor) gọi khi đã ở sẵn trong môi trường nền chạy ẩn.
    */
-  async sendOtpEmail(email: string, otp: string) {
-    const html = `
-      <div style="font-family: Arial, sans-serif; padding: 20px;">
-        <h2>FindKids Chore - Xác thực tài khoản</h2>
-        <p>Mã xác thực (OTP) của bạn là:</p>
-        <h1 style="color: #4CAF50; letter-spacing: 5px;">${otp}</h1>
-        <p>Mã này sẽ hết hạn sau 10 phút. Vui lòng không chia sẻ mã này cho bất kỳ ai.</p>
-      </div>
-    `;
+  async sendOtpEmail(email: string, otp: string): Promise<void> {
+    // Biến đổi React Component thành mã HTML tĩnh
+    const html = await render(OtpEmail({ otpCode: otp }));
 
-    // Lưu ý: Không ném vào Queue ở đây, gọi thẳng logic Send (để processor gọi)
+    // Gọi thẳng logic SendEmail
     await this.sendEmail({
       to: email,
       subject: 'Mã xác thực OTP - FindKids Chore',

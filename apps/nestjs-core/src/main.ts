@@ -4,8 +4,10 @@ import { WINSTON_MODULE_NEST_PROVIDER } from 'nest-winston';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 
+import { RedisIoAdapter } from './shared/redis/redis-io.adapter';
+
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
 
   // Gắn Winston làm logger mặc định của NestJS
   app.useLogger(app.get(WINSTON_MODULE_NEST_PROVIDER));
@@ -21,6 +23,14 @@ async function bootstrap() {
 
   const configService = app.get(ConfigService);
   const port = configService.get<number>('PORT') || 3000;
+
+  // Khởi tạo Redis Adapter cho Socket.io
+  const redisHost = configService.get<string>('REDIS_HOST', 'localhost');
+  const redisPort = configService.get<number>('REDIS_PORT', 6379);
+  const redisIoAdapter = new RedisIoAdapter(app);
+  await redisIoAdapter.connectToRedis(redisHost, redisPort);
+  app.useWebSocketAdapter(redisIoAdapter);
+
   await app.listen(port);
 
   console.log(`🚀 Application is running on: http://localhost:${port}`);

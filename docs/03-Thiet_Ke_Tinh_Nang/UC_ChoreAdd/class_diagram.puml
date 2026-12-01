@@ -1,0 +1,54 @@
+@startuml uc_chore_add_class
+title Sơ đồ Lớp (Class Diagram) - Giao việc nhà
+header Tham chiếu Usecase: Giao việc nhà (UC_ChoreAdd)
+
+class ChoreController {
+  + createChore(req: Request, dto: CreateChoreDto): Promise<AssignedChore>
+}
+
+class ChoreService {
+  - prisma: PrismaService
+  - notificationService: NotificationService
+  + createChore(parentId: string, familyId: string, dto: CreateChoreDto): Promise<AssignedChore>
+}
+
+class CreateChoreDto {
+  + kidId: string
+  + title: string
+  + starsReward: number
+  + dueDate: string
+  + timeOfDay?: string
+  + alarmTime?: string
+  + requireProof?: boolean
+  + aiReview?: boolean
+  + repeatSchedule?: string
+  + description?: string
+}
+
+class AssignedChore {
+  + id: string
+  + familyId: string
+  + parentId: string
+  + kidId: string
+  + title: string
+  + starsReward: number
+  + dueDate: Date
+  + timeOfDay: TimeOfDay
+  + alarmTime: string
+  + requireProof: boolean
+  + aiReview: boolean
+  + repeatSchedule: string
+  + description: string
+  + status: ChoreStatus
+}
+
+class NotificationService {
+  + queuePush(data: PushNotificationDto): Promise<void>
+}
+
+ChoreController --> ChoreService : Gọi xử lý nghiệp vụ
+ChoreController ..> CreateChoreDto : Sử dụng (Input)
+ChoreService ..> AssignedChore : Tạo & Trả về (Output)
+ChoreService --> NotificationService : Gửi thông báo cho Kid
+
+@enduml

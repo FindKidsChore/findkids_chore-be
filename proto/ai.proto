@@ -3,10 +3,15 @@ syntax = "proto3";
 package ai;
 
 service AIService {
+  rpc HealthCheck (HealthCheckRequest) returns (HealthCheckResponse);
+  rpc GenerateInsights (GenerateInsightsRequest) returns (GenerateInsightsResponse);
   rpc AnalyzeImage (AnalyzeImageRequest) returns (AnalyzeImageResponse);
+  rpc GenerateFamilyRecap (GenerateFamilyRecapRequest) returns (GenerateFamilyRecapResponse);
+  rpc DetectPromiseIntent (DetectPromiseIntentRequest) returns (DetectPromiseIntentResponse);
 }
 
 message AnalyzeImageRequest {
+  string submissionId = 3; // Optional correlation for a single proof; never an image URL.
   string imageUrl = 1;
   string choreType = 2; // Ví dụ: "CLEAN_ROOM", "WASH_DISHES", có thể gửi để model nhận biết context nếu cần
 }
@@ -15,4 +20,37 @@ message AnalyzeImageResponse {
   bool isApproved = 1;
   float confidence = 2;
   string message = 3;
+  string detectedLabel = 4;
+  string modelVersion = 5;
+  string route = 6;
+  string feedback = 7;
+  string stateAnalysis = 8;
+  string rubricVersion = 9;
+  string vlmModel = 10;
 }
+
+message GenerateFamilyRecapRequest {
+  string familyId = 1;
+  int32 completedChoresCount = 2;
+  int32 totalStarsEarned = 3;
+}
+
+message GenerateFamilyRecapResponse {
+  string recapMessage = 1;
+}
+
+message DetectPromiseIntentRequest {
+  string content = 1;
+}
+
+message DetectPromiseIntentResponse {
+  bool isPromise = 1;
+  string reward = 2;
+  int32 targetStars = 3;
+}
+
+
+message HealthCheckRequest {}
+message HealthCheckResponse { bool healthy = 1; string modelVersion = 2; }
+message GenerateInsightsRequest { string data = 1; }
+message GenerateInsightsResponse { string insightsJson = 1; }

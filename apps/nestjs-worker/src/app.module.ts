@@ -13,6 +13,7 @@ import { SharedModule } from './shared/shared.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { ChoreCronModule } from './modules/chore-cron/chore-cron.module';
 import { AnalyticsCronModule } from './modules/analytics-cron/analytics-cron.module';
+import { AiModule } from './modules/ai/ai.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { AnalyticsCronModule } from './modules/analytics-cron/analytics-cron.mod
     BullModule.forRootAsync({
       imports: [ConfigModule],
       useFactory: (configService: ConfigService) => ({
+        defaultJobOptions: { removeOnComplete: { count: 250 }, removeOnFail: { count: 100 } },
         connection: {
           host: configService.get<string>('REDIS_HOST'),
           port: configService.get<number>('REDIS_PORT'),
@@ -41,6 +43,7 @@ import { AnalyticsCronModule } from './modules/analytics-cron/analytics-cron.mod
     NotificationsModule,
     ChoreCronModule,
     AnalyticsCronModule,
+    AiModule,
   ],
 })
 export class AppModule implements NestModule {
