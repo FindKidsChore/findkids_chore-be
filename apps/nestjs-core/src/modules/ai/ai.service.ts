@@ -16,6 +16,7 @@ export const COCO_TARGET_LABELS: Record<string, readonly string[]> = {
 };
 
 export interface AnalyzeImageRequest {
+  language?: 'vi' | 'en';
   submissionId?: string;
   imageUrl: string;
   choreType: string;
@@ -120,6 +121,7 @@ export class AiService implements OnModuleInit {
     imageUrl: string,
     choreType: string,
     submissionId?: string,
+    language?: 'vi' | 'en',
   ): Promise<AnalyzeImageResponse> {
     if (PAUSED_AI_CHORE_TYPES.has(choreType)) {
       return {
@@ -139,7 +141,7 @@ export class AiService implements OnModuleInit {
       this.logger.debug('Sending chore proof for AI analysis');
       const result = await lastValueFrom(
         this.aiGrpcService
-          .analyzeImage({ imageUrl, choreType, submissionId })
+          .analyzeImage({ imageUrl, choreType, submissionId, ...(language && { language }) })
           .pipe(timeout(this.requestTimeout)),
       );
       this.logger.log(

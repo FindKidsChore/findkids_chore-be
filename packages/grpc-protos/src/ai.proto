@@ -11,6 +11,7 @@ service AIService {
 }
 
 message AnalyzeImageRequest {
+  string language = 4; // Optional locale for feedback. Legacy callers use Vietnamese.
   string submissionId = 3; // Optional correlation for a single proof; never an image URL.
   string imageUrl = 1;
   string choreType = 2; // Ví dụ: "CLEAN_ROOM", "WASH_DISHES", có thể gửi để model nhận biết context nếu cần

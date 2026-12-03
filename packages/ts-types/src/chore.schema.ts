@@ -27,6 +27,9 @@ export const CreateChoreSchema = z.object({
 });
 
 export const UpdateChoreSchema = CreateChoreSchema.partial();
+export const CreateCatalogChoreSchema = CreateChoreSchema.extend({
+  catalogTemplateId: z.string().max(100).optional(),
+});
 
 export const SubmitChoreSchema = z.object({
   submissionId: z.string().uuid().optional(),

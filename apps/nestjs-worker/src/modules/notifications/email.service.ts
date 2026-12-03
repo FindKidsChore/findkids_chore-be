@@ -4,6 +4,8 @@ import { Resend } from 'resend';
 import { SendEmailPayload } from '@findkids/ts-types';
 import { render } from '@react-email/render';
 import { OtpEmail } from './templates/otp-email';
+import { otpCopy } from './localization';
+import { PrismaService } from '../../shared/prisma/prisma.service';
 
 @Injectable()
 export class EmailService {
@@ -15,7 +17,7 @@ export class EmailService {
    * Lấy API Key từ biến môi trường `RESEND_API_KEY`.
    * @param configService - Service quản lý cấu hình môi trường của NestJS.
    */
-  constructor(private configService: ConfigService) {
+  constructor(private configService: ConfigService, private readonly prisma: PrismaService) {
     const apiKey = this.configService.get<string>('RESEND_API_KEY');
     this.resend = new Resend(apiKey);
   }
@@ -34,11 +36,6 @@ export class EmailService {
       this.logger.log(`Sending email to ${payload.to}...`);
 
       const apiKey = this.configService.get<string>('RESEND_API_KEY');
-
-      // LOG CONTENT FOR DEV/TESTING (Để có thể lấy mã OTP dễ dàng qua terminal ngay cả khi không có mạng/API Resend)
-      this.logger.log(
-        `[EMAIL CONTENT TO ${payload.to}]: ${payload.html || payload.text}`,
-      );
 
       if (!apiKey) {
         this.logger.warn(
@@ -77,14 +74,18 @@ export class EmailService {
    * @note Không đẩy job vào BullMQ tại hàm này, vì bản thân hàm này được thiết kế
    * để Worker (Processor) gọi khi đã ở sẵn trong môi trường nền chạy ẩn.
    */
-  async sendOtpEmail(email: string, otp: string): Promise<void> {
-    // Biến đổi React Component thành mã HTML tĩnh
-    const html = await render(OtpEmail({ otpCode: otp }));
+  async sendOtpEmail(email: string, otp: string, fallback?: string, userId?: string): Promise<void> {
+    const user = userId ? await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { language: true, role: true },
+    }) : null;
+    const language = user?.role === 'KID' ? 'vi' : user?.language ?? fallback;
+    const html = await render(OtpEmail({ otpCode: otp, language }));
 
     // Gọi thẳng logic SendEmail
     await this.sendEmail({
       to: email,
-      subject: 'Mã xác thực OTP - FindKids Chore',
+      subject: otpCopy(language).subject,
       html,
     });
   }

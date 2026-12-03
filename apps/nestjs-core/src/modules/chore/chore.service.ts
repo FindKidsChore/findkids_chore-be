@@ -84,12 +84,19 @@ export class ChoreService {
     if (!kid) throw new NotFoundException('NOT_FOUND_KID_IN_FAMILY');
 
     this.validateAiConfig(dto.aiReview, dto.requireProof, dto.aiChoreType);
+    const catalog = dto.catalogTemplateId
+      ? await this.prisma.taskTemplate.findFirst({
+          where: { id: dto.catalogTemplateId, title: dto.title },
+          select: { id: true },
+        })
+      : null;
     const chore = await this.prisma.assignedChore.create({
       data: {
         familyId,
         parentId,
         kidId: dto.kidId,
         title: dto.title,
+        ...(catalog && { catalogTemplateId: catalog.id }),
         starsReward: dto.starsReward,
         dueDate: new Date(dto.dueDate),
         timeOfDay: dto.timeOfDay as any,
@@ -121,6 +128,7 @@ export class ChoreService {
           parentId,
           kidId: dto.kidId,
           title: dto.title,
+          ...(catalog && { catalogTemplateId: catalog.id }),
           starsReward: dto.starsReward,
           status: ChoreStatus.PENDING,
           timeOfDay: dto.timeOfDay as any,
@@ -146,6 +154,7 @@ export class ChoreService {
     this.eventsGateway.emitToFamily(familyId, 'chore_created', {
       choreId: chore.id,
       title: chore.title,
+      catalogTemplateId: chore.catalogTemplateId,
       kidId: dto.kidId,
       kidName,
       parentName,
@@ -157,6 +166,7 @@ export class ChoreService {
       userId: dto.kidId,
       title: 'Việc nhà mới! 🧹',
       body: notifyMsg,
+      template: { key: 'CHORE_ASSIGNED', params: { kid: kidName, parent: parentName, task: chore.title, taskCatalogId: chore.catalogTemplateId ?? '' } },
       data: { choreId: chore.id, type: 'CHORE_ASSIGNED' },
     });
 
@@ -706,6 +716,10 @@ export class ChoreService {
         body: approved
           ? `AI đã duyệt việc ${chore.title}.`
           : `Phụ huynh kiểm tra việc ${chore.title} nhé!`,
+        template: {
+          key: approved ? 'CHORE_AUTO_APPROVED' : 'CHORE_WAITING_APPROVAL',
+          params: { task: chore.title, taskCatalogId: chore.catalogTemplateId ?? '' },
+        },
         data: {
           choreId,
           type: approved ? 'CHORE_AUTO_APPROVED' : 'CHORE_WAITING_APPROVAL',
@@ -721,6 +735,7 @@ export class ChoreService {
           userId: chore.parentId,
           title: 'Bé đã nộp bài! 📸',
           body: `Phụ huynh kiểm tra việc ${chore.title} nhé!`,
+          template: { key: 'CHORE_WAITING_APPROVAL', params: { task: chore.title, taskCatalogId: chore.catalogTemplateId ?? '' } },
           data: {
             choreId: chore.id,
             type: 'CHORE_WAITING_APPROVAL',
@@ -778,6 +793,7 @@ export class ChoreService {
       this.eventsGateway.emitToFamily(familyId, 'chore_reviewed', {
         choreId,
         title: chore.title,
+        catalogTemplateId: chore.catalogTemplateId,
         kidId: chore.kidId,
         status: 'APPROVED',
         starsAwarded: chore.starsReward,
@@ -786,6 +802,7 @@ export class ChoreService {
         userId: chore.kidId,
         title: 'Tuyệt vời! 🎉',
         body: `Con đã được cộng ${chore.starsReward} sao cho việc ${chore.title}.`,
+        template: { key: 'CHORE_APPROVED', params: { task: chore.title, taskCatalogId: chore.catalogTemplateId ?? '', stars: chore.starsReward } },
         data: { choreId, type: 'CHORE_APPROVED' },
       });
       return result;
@@ -798,6 +815,7 @@ export class ChoreService {
       this.eventsGateway.emitToFamily(familyId, 'chore_reviewed', {
         choreId,
         title: chore.title,
+        catalogTemplateId: chore.catalogTemplateId,
         kidId: chore.kidId,
         status: 'REJECTED',
         feedback: dto.parentFeedback,
@@ -806,6 +824,7 @@ export class ChoreService {
         userId: chore.kidId,
         title: 'Cố lên nào! 💪',
         body: `Việc ${chore.title} chưa đạt, bố mẹ có để lại lời nhắn cho con đó.`,
+        template: { key: 'CHORE_REJECTED', params: { task: chore.title, taskCatalogId: chore.catalogTemplateId ?? '' } },
         data: { choreId, type: 'CHORE_REJECTED' },
       });
       return result;
@@ -1034,6 +1053,7 @@ export class ChoreService {
               parentId: template.parentId,
               kidId: template.kidId,
               title: template.title,
+              catalogTemplateId: template.catalogTemplateId,
               starsReward: template.starsReward,
               timeOfDay: template.timeOfDay,
               alarmTime: template.alarmTime,
@@ -1100,6 +1120,7 @@ export class ChoreService {
               parentId: template.parentId,
               kidId: template.kidId,
               title: template.title,
+              catalogTemplateId: template.catalogTemplateId,
               starsReward: template.starsReward,
               timeOfDay: template.timeOfDay,
               alarmTime: template.alarmTime,

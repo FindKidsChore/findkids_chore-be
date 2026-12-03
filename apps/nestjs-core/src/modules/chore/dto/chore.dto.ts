@@ -2,18 +2,19 @@ import { AiChoreType, ReviewSource } from '@prisma/client';
 import { createZodDto } from 'nestjs-zod';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
-  CreateChoreSchema,
+  CreateCatalogChoreSchema,
   UpdateChoreSchema,
   SubmitChoreSchema,
   ReviewChoreSchema,
 } from '@findkids/ts-types';
 
-export class CreateChoreDto extends createZodDto(CreateChoreSchema) {}
+export class CreateChoreDto extends createZodDto(CreateCatalogChoreSchema) {}
 export class UpdateChoreDto extends createZodDto(UpdateChoreSchema) {}
 export class SubmitChoreDto extends createZodDto(SubmitChoreSchema) {}
 export class ReviewChoreDto extends createZodDto(ReviewChoreSchema) {}
 
 export class ChoreDto {
+  @ApiPropertyOptional({ type: String, nullable: true }) catalogTemplateId?: string | null;
   @ApiPropertyOptional({ type: Boolean }) aiAssessmentAvailable?: boolean;
   @ApiPropertyOptional({ type: Number }) aiAttemptCount?: number;
   @ApiPropertyOptional({ type: String, nullable: true }) aiFeedback?:

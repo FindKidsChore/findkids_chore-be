@@ -1,5 +1,13 @@
 import { z } from 'zod';
 
+export const LanguageSchema = z.enum(['vi', 'en']);
+export type Language = z.infer<typeof LanguageSchema>;
+
+export const UpdateLanguageSchema = z.object({
+  language: LanguageSchema,
+  initialize: z.boolean().optional(),
+});
+
 export const RegisterSchema = z.object({
   email: z.string().email(),
   password: z.string().min(6),

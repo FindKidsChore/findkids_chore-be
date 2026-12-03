@@ -12,6 +12,7 @@ import {
   Res,
   Req,
   HttpCode,
+  Headers,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -37,6 +38,8 @@ import {
   InviteCodeResponseDto,
   AuthUserDto,
   UpdateParentProfileDto,
+  UpdateLanguageDto,
+  LanguageDto,
 } from './dto/auth.dto';
 import { SessionResponseDto } from './dto/session.dto';
 import { SuccessResponseDto } from '../family/dto/family.dto';
@@ -60,8 +63,8 @@ export class AuthController {
     description: 'Register successful',
   })
   @ApiResponse({ status: 400, description: 'Email already in use' })
-  async register(@Body() dto: RegisterDto) {
-    return this.authService.register(dto);
+  async register(@Body() dto: RegisterDto, @Headers('accept-language') language?: string) {
+    return this.authService.register(dto, language);
   }
 
   /**
@@ -79,8 +82,8 @@ export class AuthController {
     status: 401,
     description: 'Invalid credentials or UNVERIFIED_EMAIL',
   })
-  async login(@Body() dto: LoginDto) {
-    return this.authService.login(dto);
+  async login(@Body() dto: LoginDto, @Headers('accept-language') language?: string) {
+    return this.authService.login(dto, language);
   }
 
   /**
@@ -279,6 +282,23 @@ export class AuthController {
     return profile;
   }
 
+  @Patch('me/language')
+  @UseGuards(JwtAuthGuard)
+  @UsePipes(ZodValidationPipe)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Set or initialize the language of the signed-in parent' })
+  @ApiResponse({ status: 200, type: LanguageDto })
+  @ApiResponse({ status: 400, description: 'Invalid language' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Parent access required' })
+  async updateLanguage(
+    @CurrentUser() user: { id: string; role: Role },
+    @Body() dto: UpdateLanguageDto,
+  ) {
+    if (user.role !== Role.PARENT) throw new ForbiddenException();
+    return this.authService.updateLanguage(user.id, dto);
+  }
+
   @Patch('me')
   @UseGuards(JwtAuthGuard)
   @UsePipes(ZodValidationPipe)
@@ -306,8 +326,8 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'OTP sent successfully' })
   @ApiResponse({ status: 400, description: 'Failed to queue OTP email' })
   @ApiResponse({ status: 404, description: 'BAD_REQUEST_USER_NOT_FOUND' })
-  async sendOtp(@Body() dto: SendOtpDto) {
-    return this.authService.sendOtp(dto);
+  async sendOtp(@Body() dto: SendOtpDto, @Headers('accept-language') language?: string) {
+    return this.authService.sendOtp(dto, language);
   }
 
   /**

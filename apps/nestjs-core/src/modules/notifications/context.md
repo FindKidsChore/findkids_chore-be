@@ -15,6 +15,9 @@ Nó **không trực tiếp** thực hiện việc gửi Email hay Push Notificat
 
 ## Lưu ý quan trọng
 
+- Job push mới giữ `title` và `body` để tương thích, đồng thời kèm `template.key` và `template.params`. Worker dùng `vi` cho Bé. Với Phụ huynh, Worker lấy `User.language` ngay trước khi gửi và dùng `en` nếu chưa có lựa chọn. Nội dung chat trong push chỉ báo có tin nhắn, giữ phần văn bản người dùng trong cuộc trò chuyện.
+- Job email OTP mang ngôn ngữ dự phòng từ `Accept-Language` và ID tài khoản. Worker ưu tiên ngôn ngữ đã lưu của tài khoản. Triển khai Worker đọc được cả hai dạng job trước Core.
+
 - `POST /notifications/device-token` chuyển quyền sở hữu push token sang tài khoản đang đăng nhập trong một transaction; gỡ token đó khỏi các user cũ trước khi thêm vào user mới. Một thiết bị dùng luân phiên Parent/Kid không được nhận push dành cho vai trò trước. Lock theo token tránh hai request đăng ký đồng thời tạo hai chủ sở hữu. Không log giá trị token.
 - **Tuyệt đối không** import các thư viện nặng như `firebase-admin` hay `resend` vào đây.
 - Nhiệm vụ nặng nề đã được chuyển giao cho ứng dụng `nestjs-worker`.

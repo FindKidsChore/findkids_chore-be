@@ -1,4 +1,5 @@
 import React from 'react';
+import { otpCopy } from '../localization';
 import {
   Body,
   Container,
@@ -12,33 +13,27 @@ import {
 
 interface OtpEmailProps {
   otpCode: string;
-  userName?: string;
+  language?: string;
 }
 
 export const OtpEmail = ({
   otpCode = '123456',
-  userName = 'Phụ huynh',
+  language,
 }: OtpEmailProps) => {
+  const copy = otpCopy(language);
   return (
-    <Html>
+    <Html lang={language === 'vi' ? 'vi' : 'en'}>
       <Head />
-      <Preview>Mã xác thực FindKids Chore của bạn là {otpCode}</Preview>
+      <Preview>{copy.preview}</Preview>
       <Body style={main}>
         <Container style={container}>
-          <Heading style={h1}>Xác thực Email</Heading>
-          <Text style={text}>Chào {userName},</Text>
-          <Text style={text}>
-            Cảm ơn bạn đã đăng ký tài khoản FindKids Chore. Để hoàn tất việc xác thực, vui lòng nhập mã OTP gồm 6 chữ số dưới đây vào ứng dụng:
-          </Text>
+          <Heading style={h1}>{copy.heading}</Heading>
+          <Text style={text}>{copy.instructions}</Text>
           <Section style={otpSection}>
             <Text style={otpText}>{otpCode}</Text>
           </Section>
-          <Text style={text}>
-            Mã OTP này có hiệu lực trong vòng 5 phút. Vui lòng không chia sẻ mã này cho bất kỳ ai.
-          </Text>
-          <Text style={footer}>
-            Nếu bạn không yêu cầu mã này, vui lòng bỏ qua email.
-          </Text>
+          <Text style={text}>{copy.expiry}</Text>
+          <Text style={footer}>{copy.footer}</Text>
         </Container>
       </Body>
     </Html>

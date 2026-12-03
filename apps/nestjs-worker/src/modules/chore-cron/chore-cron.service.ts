@@ -107,6 +107,7 @@ export class ChoreCronService {
                 kidId: template.kidId,
                 parentId: template.parentId,
                 title: template.title,
+                catalogTemplateId: template.catalogTemplateId,
                 starsReward: template.starsReward,
                 status: 'PENDING',
                 timeOfDay: template.timeOfDay,
@@ -182,6 +183,7 @@ export class ChoreCronService {
               userId: chore.kidId,
               title: '⏰ Đến giờ làm việc rồi bé ơi!',
               body: `Nhiệm vụ "${chore.title}" đang chờ bé hoàn thành để nhận +${chore.starsReward} ⭐ đấy! Mở app ngay nào!`,
+              template: { key: 'CHORE_REMINDER', params: { task: chore.title, taskCatalogId: chore.catalogTemplateId ?? '', stars: chore.starsReward } },
               data: {
                 choreId: chore.id,
                 type: 'CHORE_REMINDER',

@@ -224,3 +224,7 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
 - **Cập nhật `AuthService` (Publisher - Máy phát sóng)**:
   - Bổ sung `EventEmitter2`. Trong luồng đăng ký bằng Email (`register`) và luồng Đăng nhập Google (tạo tài khoản mới `verifyGoogleToken`), sau khi bản ghi `Family` được khởi tạo, hệ thống sẽ tự động phát (emit) sự kiện `family.created` ra toàn hệ thống.
 - **Mục đích**: Thông báo cho `ChatModule` tự động khởi tạo luồng Group Chat Gia đình mặc định trên DynamoDB. Giải pháp này giúp Module Auth hoàn toàn không phụ thuộc (Decoupled) vào Module Chat, đảm bảo tính đóng gói của Clean Architecture.
+
+## 22. Ngôn ngữ tài khoản
+
+`GET /api/v1/auth/me` trả về `language` và luôn trả `vi` cho Bé. Chỉ Phụ huynh cập nhật lựa chọn qua `PATCH /api/v1/auth/me/language`. Giá trị `initialize: true` chỉ ghi nếu cột còn `null`. Chọn thủ công ghi đè giá trị hiện tại. Các luồng gửi OTP chuyển ngôn ngữ giao diện từ `Accept-Language` cho Worker dùng khi hồ sơ chưa có lựa chọn.

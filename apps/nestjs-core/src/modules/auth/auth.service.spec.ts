@@ -235,7 +235,7 @@ describe('AuthService', () => {
       expect(mockPrisma.user.create.mock.calls[0][0].data).not.toHaveProperty(
         'birthday',
       );
-      expect(sendOtp).toHaveBeenCalledWith({ email: 'parent@example.com' });
+      expect(sendOtp).toHaveBeenCalledWith({ email: 'parent@example.com' }, undefined);
     });
   });
 

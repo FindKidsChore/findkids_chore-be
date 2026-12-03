@@ -19,6 +19,7 @@ import {
   RegisterDto,
   LoginDto,
   UpdateParentProfileDto,
+  UpdateLanguageDto,
 } from './dto/auth.dto';
 import { SessionResponseDto } from './dto/session.dto';
 import * as bcrypt from 'bcrypt';
@@ -48,7 +49,7 @@ export class AuthService {
    * Đăng ký tài khoản Phụ huynh bằng Email và Mật khẩu.
    * Sinh mã OTP và gửi qua Email.
    */
-  async register(dto: RegisterDto) {
+  async register(dto: RegisterDto, language?: string) {
     const existingUser = await this.prisma.user.findUnique({
       where: { email: dto.email },
     });
@@ -81,7 +82,7 @@ export class AuthService {
     );
 
     // Send OTP
-    await this.sendOtp({ email: dto.email });
+    await this.sendOtp({ email: dto.email }, language);
     return {
       success: true,
       message: 'User registered. OTP sent to email.',
@@ -92,7 +93,7 @@ export class AuthService {
   /**
    * Đăng nhập bằng Email và Mật khẩu.
    */
-  async login(dto: LoginDto) {
+  async login(dto: LoginDto, language?: string) {
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email },
     });
@@ -108,7 +109,7 @@ export class AuthService {
 
     if (!user.isVerified) {
       // Gửi lại OTP nếu chưa verify
-      await this.sendOtp({ email: dto.email });
+      await this.sendOtp({ email: dto.email }, language);
       throw new UnauthorizedException('UNVERIFIED_EMAIL');
     }
 
@@ -677,6 +678,7 @@ export class AuthService {
         email: true,
         name: true,
         parentAlias: true,
+        language: true,
         role: true,
         familyId: true,
         avatarUrl: true,
@@ -689,7 +691,29 @@ export class AuthService {
     return {
       ...user,
       fullName: user.name,
+      language: user.role === Role.KID ? 'vi' : user.language,
     };
+  }
+
+  async updateLanguage(userId: string, dto: UpdateLanguageDto) {
+    if (!dto.initialize) {
+      return this.prisma.user.update({
+        where: { id: userId, role: Role.PARENT },
+        data: { language: dto.language },
+        select: { language: true },
+      });
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      await tx.user.updateMany({
+        where: { id: userId, role: Role.PARENT, language: null },
+        data: { language: dto.language },
+      });
+      return tx.user.findUniqueOrThrow({
+        where: { id: userId, role: Role.PARENT },
+        select: { language: true },
+      });
+    });
   }
 
   async updateParentProfile(userId: string, dto: UpdateParentProfileDto) {
@@ -706,7 +730,7 @@ export class AuthService {
    * Mã OTP có hiệu lực trong vòng 15 phút.
    * @param dto Chứa email cần gửi mã.
    */
-  async sendOtp(dto: SendOtpDto) {
+  async sendOtp(dto: SendOtpDto, requestLanguage?: string) {
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email },
     });
@@ -730,6 +754,9 @@ export class AuthService {
     try {
       await this.notificationService.queueEmail({
         to: dto.email,
+        userId: user.id,
+        language: requestLanguage === 'vi' ? 'vi' : 'en',
+        otp: otpCode,
         subject: 'Your OTP Code - FindKids Chore',
         html: `<p>Your OTP code is: <strong>${otpCode}</strong>. It expires in 15 minutes.</p>`,
       });
