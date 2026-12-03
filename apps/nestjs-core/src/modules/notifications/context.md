@@ -15,6 +15,7 @@ Nó **không trực tiếp** thực hiện việc gửi Email hay Push Notificat
 
 ## Lưu ý quan trọng
 
+- `POST /notifications/device-token` chuyển quyền sở hữu push token sang tài khoản đang đăng nhập trong một transaction; gỡ token đó khỏi các user cũ trước khi thêm vào user mới. Một thiết bị dùng luân phiên Parent/Kid không được nhận push dành cho vai trò trước. Lock theo token tránh hai request đăng ký đồng thời tạo hai chủ sở hữu. Không log giá trị token.
 - **Tuyệt đối không** import các thư viện nặng như `firebase-admin` hay `resend` vào đây.
 - Nhiệm vụ nặng nề đã được chuyển giao cho ứng dụng `nestjs-worker`.
 

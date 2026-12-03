@@ -8,6 +8,7 @@ Quản lý các nghiệp vụ liên quan đến Cửa hàng Đổi thưởng (Sh
 
 ### 2.1. Cấu trúc Prisma Schema (Model `ShopItem` & `Inventory`)
 
+- `RewardTemplate` là danh mục 24 gợi ý toàn hệ thống, tách khỏi `ShopItem`: bé không thể mua một gợi ý trước khi phụ huynh tạo quà thật. `GET /api/v1/reward-templates` trả `id`, `name`, `iconUrl`, `defaultPoints` cho form phụ huynh. `npm run seed:reward-templates --workspace=apps/nestjs-core` upsert theo ID cố định, không xóa quà đang bán.
 - Bảng `ShopItem`: Lưu danh mục vật phẩm.
   - `type`: `ItemType` (`REAL_REWARD`, `AVATAR_HEAD`, v.v.).
   - `priceStars`: Giá bán tính bằng sao.

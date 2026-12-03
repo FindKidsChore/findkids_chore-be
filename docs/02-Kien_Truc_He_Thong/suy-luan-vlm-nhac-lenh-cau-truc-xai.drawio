@@ -1,0 +1,90 @@
+<mxfile host="Electron">
+  <diagram name="Page-1" id="1ykO1Gmm26AKSz_Tp7Bt">
+    <mxGraphModel dx="1919" dy="1452" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#132B5E;strokeColor=#132B5E;fontColor=#FFFFFF;fontSize=23;fontStyle=1;arcSize=10;" value="SUY LUẬN VLM, NHẮC LỆNH CÓ CẤU TRÚC VÀ PHẢN HỒI GIẢI THÍCH (XAI)" vertex="1">
+          <mxGeometry height="70" width="1540" x="60" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#204B78;strokeWidth=2;arcSize=8;" value="" vertex="1">
+          <mxGeometry height="790" width="650" x="30" y="110" as="geometry" />
+        </mxCell>
+        <mxCell id="4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#204B78;strokeColor=#204B78;fontColor=#FFFFFF;fontSize=17;fontStyle=1;arcSize=8;" value="A. TRÍCH XUẤT ROI CÓ ĐỆM NGỮ CẢNH (TẦNG 1)" vertex="1">
+          <mxGeometry height="50" width="650" x="30" y="110" as="geometry" />
+        </mxCell>
+        <mxCell id="5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EAF3FB;strokeColor=#7CB5E8;fontColor=#173B61;fontSize=16;fontStyle=1;arcSize=8;" value="Không gian phòng ngủ thực tế" vertex="1">
+          <mxGeometry height="45" width="590" x="60" y="180" as="geometry" />
+        </mxCell>
+        <mxCell id="6" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E4F7E8;strokeColor=#2E9D50;strokeWidth=2;fontColor=#176B2C;fontSize=15;fontStyle=1;arcSize=10;" value="ROI mở rộng đệm ngữ cảnh: α = 10%" vertex="1">
+          <mxGeometry height="45" width="410" x="150" y="245" as="geometry" />
+        </mxCell>
+        <mxCell id="7" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FBFEFB;strokeColor=#2E9D50;strokeWidth=3;dashed=1;dashPattern=6 4;arcSize=8;" value="" vertex="1">
+          <mxGeometry height="335" width="570" x="70" y="310" as="geometry" />
+        </mxCell>
+        <mxCell id="8" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#E53935;strokeWidth=3;" value="" vertex="1">
+          <mxGeometry height="210" width="430" x="135" y="375" as="geometry" />
+        </mxCell>
+        <mxCell id="9" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#CDE8FA;strokeColor=#2388D1;strokeWidth=2;fontColor=#123B63;fontSize=16;arcSize=10;" value="&lt;b&gt;Vùng trung tâm: Chiếc giường&lt;/b&gt;&lt;br&gt;(đã gấp chăn phẳng)" vertex="1">
+          <mxGeometry height="110" width="260" x="220" y="425" as="geometry" />
+        </mxCell>
+        <mxCell id="10" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FDEAEA;strokeColor=#E53935;strokeWidth=2;fontColor=#C62828;fontSize=14;fontStyle=1;arcSize=8;" value="Hộp bao YOLOv8: target = bed, c = 0.92" vertex="1">
+          <mxGeometry height="40" width="430" x="135" y="325" as="geometry" />
+        </mxCell>
+        <mxCell id="11" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF1CC;strokeColor=#F0A51A;strokeWidth=2;fontColor=#8A5700;fontSize=14;arcSize=10;" value="&lt;b&gt;Ngữ cảnh bổ sung&lt;/b&gt;&lt;br&gt;Gối rơi dưới sàn" vertex="1">
+          <mxGeometry height="45" width="220" x="395" y="590" as="geometry" />
+        </mxCell>
+        <mxCell id="12" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=18;fillColor=#F3F7FB;strokeColor=#7CB5E8;strokeWidth=2;fontColor=#203040;fontSize=14;arcSize=8;" value="&lt;b&gt;GHI CHÚ KỸ THUẬT&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#C62828&quot;&gt;■ Khung đỏ:&lt;/font&gt; YOLOv8 phát hiện đối tượng&lt;br&gt;&lt;font color=&quot;#176B2C&quot;&gt;■ Khung xanh:&lt;/font&gt; ROI mở rộng để giữ lại ngữ cảnh xung quanh&lt;br&gt;&lt;font color=&quot;#204B78&quot;&gt;■ Ý nghĩa:&lt;/font&gt; giảm hiện tượng duyệt sai (False Positives)" vertex="1">
+          <mxGeometry height="175" width="590" x="60" y="680" as="geometry" />
+        </mxCell>
+        <mxCell id="20" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6B2B91;strokeWidth=2;arcSize=8;" value="" vertex="1">
+          <mxGeometry height="790" width="810" x="825" y="110" as="geometry" />
+        </mxCell>
+        <mxCell id="21" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#6B2B91;strokeColor=#6B2B91;fontColor=#FFFFFF;fontSize=17;fontStyle=1;arcSize=8;" value="B. SUY LUẬN NGỮ NGHĨA SÂU BẰNG VLM (TẦNG 2)" vertex="1">
+          <mxGeometry height="50" width="810" x="825" y="110" as="geometry" />
+        </mxCell>
+        <mxCell id="22" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=18;fillColor=#F1EBF8;strokeColor=#9B72BD;strokeWidth=2;fontColor=#2D1745;fontSize=14;arcSize=8;" value="&lt;b&gt;1. STRUCTURED PROMPTING&lt;/b&gt;&lt;br&gt;■ &lt;b&gt;Vai trò:&lt;/b&gt; Chuyên gia giáo dục và giám định không gian gia đình&lt;br&gt;■ &lt;b&gt;RUBRIC:&lt;/b&gt; chăn gấp vuông vức; gối đặt ngay ngắn; ga giường phẳng; không có đồ vương vãi" vertex="1">
+          <mxGeometry height="145" width="750" x="855" y="180" as="geometry" />
+        </mxCell>
+        <mxCell id="23" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=18;fillColor=#F1EBF8;strokeColor=#9B72BD;strokeWidth=2;fontColor=#2D1745;fontSize=14;arcSize=8;" value="&lt;b&gt;2. FEW-SHOT EXEMPLARS&lt;/b&gt;&lt;br&gt;■ Mẫu &lt;font color=&quot;#188038&quot;&gt;&lt;b&gt;ĐẠT&lt;/b&gt;&lt;/font&gt; chuẩn + lý do&lt;br&gt;■ Mẫu &lt;font color=&quot;#C62828&quot;&gt;&lt;b&gt;KHÔNG ĐẠT&lt;/b&gt;&lt;/font&gt; + lý do&lt;br&gt;■ Chuẩn hóa thang đo đánh giá" vertex="1">
+          <mxGeometry height="115" width="750" x="855" y="350" as="geometry" />
+        </mxCell>
+        <mxCell id="24" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=18;fillColor=#F8F6FB;strokeColor=#9B72BD;strokeWidth=2;fontColor=#2D1745;fontSize=14;arcSize=8;" value="&lt;b&gt;3. STRICT JSON SCHEMA&lt;/b&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;{&lt;br&gt;&amp;nbsp;&amp;nbsp;&quot;is_approved&quot;: &lt;font color=&quot;#C62828&quot;&gt;&lt;b&gt;false&lt;/b&gt;&lt;/font&gt;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&quot;confidence_score&quot;: 0.87,&lt;br&gt;&amp;nbsp;&amp;nbsp;&quot;state_analysis&quot;: &quot;Gối rơi dưới sàn cạnh giường&quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&quot;feedback&quot;: &quot;Bé hãy đặt lại gối và vuốt phẳng ga giường nhé!&quot;&lt;br&gt;}&lt;/font&gt;" vertex="1">
+          <mxGeometry height="185" width="750" x="855" y="490" as="geometry" />
+        </mxCell>
+        <mxCell id="25" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=18;fillColor=#F1EBF8;strokeColor=#9B72BD;strokeWidth=2;fontColor=#2D1745;fontSize=14;arcSize=8;" value="&lt;b&gt;4. EXPLAINABLE AI (XAI)&lt;/b&gt;&lt;br&gt;■ Phản hồi sư phạm thân thiện&lt;br&gt;■ Giải thích rõ lý do Đạt/Không đạt&lt;br&gt;■ Khuyến khích trẻ sửa sai tích cực" vertex="1">
+          <mxGeometry height="110" width="750" x="855" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="26" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF2F2;strokeColor=#E53935;strokeWidth=2;fontColor=#2D1745;fontSize=14;arcSize=8;" value="&lt;b&gt;KẾT QUẢ: &lt;font color=&quot;#C62828&quot;&gt;KHÔNG ĐẠT&lt;/font&gt;&lt;/b&gt;&amp;nbsp;&amp;nbsp; | &amp;nbsp;&amp;nbsp;confidence_score = 0.87&amp;nbsp;&amp;nbsp; | &amp;nbsp;&amp;nbsp;feedback → “Bé hãy đặt lại gối và vuốt phẳng ga giường nhé!”" vertex="1">
+          <mxGeometry height="45" width="750" x="855" y="835" as="geometry" />
+        </mxCell>
+        <mxCell id="27" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#4C3A8A;strokeColor=#4C3A8A;fontColor=#FFFFFF;fontSize=14;fontStyle=1;arcSize=12;" value="&lt;b&gt;ROI → VLM&lt;/b&gt;&lt;br&gt;Prompt" vertex="1">
+          <mxGeometry height="70" width="90" x="700" y="400" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#4C3A8A;strokeWidth=3;endArrow=block;endFill=1;" target="27">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="27" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#4C3A8A;strokeWidth=3;endArrow=block;endFill=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" target="22">
+          <mxGeometry relative="1" x="-0.0626" as="geometry">
+            <Array as="points">
+              <mxPoint x="810" y="435" />
+              <mxPoint x="810" y="252.5" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="22" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#6B2B91;strokeWidth=3;endArrow=block;endFill=1;" target="23">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="23" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#6B2B91;strokeWidth=3;endArrow=block;endFill=1;" target="24">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="24" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#6B2B91;strokeWidth=3;endArrow=block;endFill=1;" target="25">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="25" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#6B2B91;strokeWidth=3;endArrow=block;endFill=1;" target="26">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

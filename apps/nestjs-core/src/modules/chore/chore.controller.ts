@@ -9,6 +9,7 @@ import {
   Param,
   Query,
   UseGuards,
+  UsePipes,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -18,6 +19,7 @@ import {
   ApiResponse,
 } from '@nestjs/swagger';
 import { ChoreService } from './chore.service';
+import { ZodValidationPipe } from 'nestjs-zod';
 import {
   CreateChoreDto,
   UpdateChoreDto,
@@ -33,6 +35,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 @ApiTags('Chores Management')
 @Controller('api/v1/chores')
 @UseGuards(JwtAuthGuard)
+@UsePipes(ZodValidationPipe)
 @ApiBearerAuth()
 export class ChoreController {
   constructor(private readonly choreService: ChoreService) {}
@@ -83,6 +86,20 @@ export class ChoreController {
    * @param date Ngày muốn lọc (YYYY-MM-DD)
    */
   @Get('family')
+  @ApiQuery({
+    name: 'dateFrom',
+    required: false,
+    type: String,
+    description:
+      'UTC instant bounding the local calendar day; supply both bounds (maximum 25 hours).',
+  })
+  @ApiQuery({
+    name: 'dateTo',
+    required: false,
+    type: String,
+    description:
+      'UTC instant bounding the local calendar day; supply both bounds (maximum 25 hours).',
+  })
   @ApiOperation({ summary: 'Get all chores for the family' })
   @ApiQuery({
     name: 'date',
@@ -99,8 +116,10 @@ export class ChoreController {
   async getFamilyChores(
     @CurrentUser() user: any,
     @Query('date') date?: string,
+    @Query('dateFrom') from?: string,
+    @Query('dateTo') to?: string,
   ) {
-    return this.choreService.getFamilyChores(user.familyId, date);
+    return this.choreService.getFamilyChores(user.familyId, date, from, to);
   }
   /**
    * Lấy danh sách việc nhà được giao cho một bé cụ thể.
@@ -108,6 +127,20 @@ export class ChoreController {
    * @param kidId ID của bé
    */
   @Get('kid/:kidId')
+  @ApiQuery({
+    name: 'dateFrom',
+    required: false,
+    type: String,
+    description:
+      'UTC instant bounding the local calendar day; supply both bounds (maximum 25 hours).',
+  })
+  @ApiQuery({
+    name: 'dateTo',
+    required: false,
+    type: String,
+    description:
+      'UTC instant bounding the local calendar day; supply both bounds (maximum 25 hours).',
+  })
   @ApiOperation({ summary: 'Get all chores for a specific kid' })
   @ApiResponse({
     status: 200,
@@ -115,8 +148,13 @@ export class ChoreController {
     description: 'Returns an array of chores assigned to the kid',
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  async getKidChores(@CurrentUser() user: any, @Param('kidId') kidId: string) {
-    return this.choreService.getKidChores(user.familyId, kidId);
+  async getKidChores(
+    @CurrentUser() user: any,
+    @Param('kidId') kidId: string,
+    @Query('dateFrom') from?: string,
+    @Query('dateTo') to?: string,
+  ) {
+    return this.choreService.getKidChores(user.familyId, kidId, from, to);
   }
 
   /**
@@ -130,7 +168,7 @@ export class ChoreController {
   @ApiOperation({ summary: 'Kid submits a chore (Kid only)' })
   @ApiResponse({
     status: 200,
-    type: SuccessResponseDto,
+    type: ChoreDto,
     description:
       'Chore submitted successfully (Waiting for approval or auto-approved)',
   })
@@ -139,6 +177,10 @@ export class ChoreController {
     description: 'Bad Request (e.g., proof required but missing)',
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({
+    status: 409,
+    description: 'Chore changed concurrently; reload before retry',
+  })
   @ApiResponse({ status: 404, description: 'Chore not found' })
   async submitChore(
     @CurrentUser() user: any,
@@ -152,11 +194,15 @@ export class ChoreController {
   @ApiOperation({ summary: 'Parent reviews a chore (Parent only)' })
   @ApiResponse({
     status: 200,
-    type: SuccessResponseDto,
+    type: ChoreDto,
     description: 'Chore reviewed successfully (Stars awarded if approved)',
   })
   @ApiResponse({ status: 400, description: 'Bad Request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({
+    status: 409,
+    description: 'Chore changed concurrently; reload before retry',
+  })
   @ApiResponse({ status: 404, description: 'Chore not found' })
   async reviewChore(
     @CurrentUser() user: any,
@@ -175,13 +221,38 @@ export class ChoreController {
   })
   @ApiResponse({ status: 400, description: 'Bad Request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({
+    status: 409,
+    description: 'Chore changed concurrently; reload before retry',
+  })
   @ApiResponse({ status: 404, description: 'Chore not found' })
+  @ApiQuery({
+    name: 'scope',
+    required: false,
+    enum: ['SINGLE', 'ALL_FOLLOWING', 'ALL'],
+    description: 'Default SINGLE for recurring chores',
+  })
+  @ApiQuery({
+    name: 'targetDate',
+    required: false,
+    type: String,
+    description: 'Selected local calendar date (YYYY-MM-DD)',
+  })
   async updateChore(
     @CurrentUser() user: any,
     @Param('id') choreId: string,
     @Body() dto: UpdateChoreDto,
+    @Query('scope') scope?: string,
+    @Query('targetDate') targetDate?: string,
   ) {
-    return this.choreService.updateChore(user.id, user.familyId, choreId, dto);
+    return this.choreService.updateChore(
+      user.id,
+      user.familyId,
+      choreId,
+      dto,
+      scope,
+      targetDate,
+    );
   }
 
   @Delete(':id')
@@ -192,8 +263,35 @@ export class ChoreController {
     description: 'Chore deleted successfully',
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({
+    status: 409,
+    description: 'Chore changed concurrently; reload before retry',
+  })
   @ApiResponse({ status: 404, description: 'Chore not found' })
-  async deleteChore(@CurrentUser() user: any, @Param('id') choreId: string) {
-    return this.choreService.deleteChore(user.id, user.familyId, choreId);
+  @ApiQuery({
+    name: 'scope',
+    required: false,
+    enum: ['SINGLE', 'ALL_FOLLOWING', 'ALL'],
+    description: 'Default SINGLE for recurring chores',
+  })
+  @ApiQuery({
+    name: 'targetDate',
+    required: false,
+    type: String,
+    description: 'Selected local calendar date (YYYY-MM-DD)',
+  })
+  async deleteChore(
+    @CurrentUser() user: any,
+    @Param('id') choreId: string,
+    @Query('scope') scope?: string,
+    @Query('targetDate') targetDate?: string,
+  ) {
+    return this.choreService.deleteChore(
+      user.id,
+      user.familyId,
+      choreId,
+      scope,
+      targetDate,
+    );
   }
 }

@@ -1,31 +1,34 @@
-@startuml activity_diagram_video_call
+@startuml UC_Chat_VideoCall_Activity
+title Sơ đồ Hoạt động - Gọi thoại/video gia đình
+header Tham chiếu Usecase: Gọi thoại/video gia đình (UC_Chat_VideoCall)
 skinparam style strictuml
-skinparam NoteBackgroundColor #FEFECE
 
 start
-:Người dùng bấm nút "Bắt đầu cuộc gọi";
-:Ứng dụng Mobile gọi API GET /chat/call/token;
-:NestJS Controller tiếp nhận request;
-
-if (Kiểm tra quyền truy cập?) then (Hợp lệ)
-  :Gọi thư viện livekit-server-sdk;
-  :Sử dụng API Key & Secret để ký JWT Token;
-  :Trả JWT Token về cho Client;
-else (Không hợp lệ)
-  :Trả về lỗi 403 Forbidden;
+:Người gọi chọn Audio hoặc Video;
+:Mobile xin quyền microphone/camera;
+if (Quyền được cấp?) then (Có)
+  :Xin LiveKit token từ NestJS;
+  if (Thuộc đúng chat thread/gia đình?) then (Có)
+    :Tạo callId và emit call_initiate;
+    :EventsGateway lưu session/busy state vào Redis;
+    :Phát call_incoming tới USER rooms;
+  else (Không)
+    :Trả 403 Forbidden;
+    stop
+  endif
+else (Không)
+  :Hiển thị hướng dẫn cấp quyền;
   stop
 endif
 
-:Client nạp JWT Token vào LiveKit Client SDK;
-:SDK kết nối thẳng tới LiveKit SFU Server;
-
-if (Kết nối thành công?) then (Có)
-  :Bật Camera và Microphone;
-  :Publish luồng Video/Audio lên SFU Server;
-  :Các thành viên khác nhận được luồng Video qua SFU;
-else (Không)
-  :Hiển thị lỗi mạng;
+if (Người nhận phản hồi trong 30 giây?) then (Chấp nhận)
+  :Emit call_accept;
+  :Hai phía publish/subscribe media qua LiveKit SFU;
+  :Đồng bộ trạng thái CONNECTED;
+  :Một phía emit call_end;
+else (Từ chối/Bận/Timeout)
+  :Đồng bộ REJECTED/BUSY/MISSED;
 endif
-
+:Giải phóng Redis busy keys và native audio session;
 stop
 @enduml

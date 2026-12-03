@@ -82,6 +82,20 @@
         "operationId": "ChoreController_getFamilyChores",
         "parameters": [
           {
+            "name": "dateFrom",
+            "in": "query",
+            "required": false,
+            "description": "UTC instant bounding the local calendar day; supply both bounds (maximum 25 hours).",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "dateTo",
+            "in": "query",
+            "required": false,
+            "description": "UTC instant bounding the local calendar day; supply both bounds (maximum 25 hours).",
+            "schema": { "type": "string" }
+          },
+          {
             "name": "date",
             "required": false,
             "in": "query",
@@ -124,6 +138,20 @@
       "get": {
         "operationId": "ChoreController_getKidChores",
         "parameters": [
+          {
+            "name": "dateFrom",
+            "in": "query",
+            "required": false,
+            "description": "UTC instant bounding the local calendar day; supply both bounds (maximum 25 hours).",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "dateTo",
+            "in": "query",
+            "required": false,
+            "description": "UTC instant bounding the local calendar day; supply both bounds (maximum 25 hours).",
+            "schema": { "type": "string" }
+          },
           {
             "name": "kidId",
             "required": true,

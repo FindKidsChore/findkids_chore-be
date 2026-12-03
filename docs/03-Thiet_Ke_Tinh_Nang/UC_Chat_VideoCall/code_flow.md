@@ -1,25 +1,42 @@
-# Code Flow: Hệ thống Gọi Video (LiveKit WebRTC)
+# Code Flow: Gọi thoại/video gia đình bằng LiveKit
 
-Tài liệu này giải thích chi tiết luồng xử lý code dựa trên các file đã được thiết kế và cập nhật trong Use Case **Video Call (WebRTC)**.
+## Thành phần chính
 
-## 1. Tích hợp Gọi điện Video/Audio (LiveKit)
+- [`EventsGateway.handleCallInitiate`](../../../apps/nestjs-core/src/modules/events/events.gateway.ts#L175): xác thực payload bằng danh tính JWT, tìm người nhận cùng gia đình và phát `call_incoming` vào room cá nhân.
+- [`EventsGateway.handleCallAccept`](../../../apps/nestjs-core/src/modules/events/events.gateway.ts#L257): áp dụng nguyên tắc “người nhận đầu tiên thắng”, giải phóng busy state của các thiết bị chưa nhận và đồng bộ `call_accepted`.
+- [`EventsGateway.handleCallReject`](../../../apps/nestjs-core/src/modules/events/events.gateway.ts#L301): ghi nhận từ chối; cuộc gọi nhóm chỉ kết thúc khi mọi người nhận đều từ chối.
+- [`EventsGateway.handleCallEnd`](../../../apps/nestjs-core/src/modules/events/events.gateway.ts#L344): phát `call_ended` và xóa session/busy keys khỏi Redis.
+- [`CallController.getToken`](../../../apps/nestjs-core/src/modules/call/call.controller.ts#L65): kiểm tra membership DynamoDB và `familyId` trước khi cấp token.
+- [`CallService.generateToken`](../../../apps/nestjs-core/src/modules/call/call.service.ts#L31): ký LiveKit JWT với quyền join, publish và subscribe.
 
-Cung cấp Token xác thực cho WebRTC SDK ở phía Client.
+## Luồng xử lý
 
-- File: [call.service.ts](../../../apps/nestjs-core/src/modules/call/call.service.ts) và [call.controller.ts](../../../apps/nestjs-core/src/modules/call/call.controller.ts)
-- Hàm: `getToken` (Controller) -> `generateToken` (Service)
-- **Chi tiết luồng bảo mật (Zero Trust):**
-  1. `CallController` nhận request `GET /chat/call/token?roomName=...` kèm JWT.
-  2. Bóc tách `threadId` từ `roomName`.
-  3. **Kiểm tra cấp 1 (DynamoDB)**: Gọi `ChatService.verifyUserInThread` để đảm bảo User thực sự nằm trong luồng chat.
-  4. **Kiểm tra cấp 2 (PostgreSQL)**: Ngăn chặn cuộc gọi chéo gia đình.
-     - Nếu gọi nhóm (`FAMILY#`): Đảm bảo `roomName` khớp với `familyId` của User.
-     - Nếu gọi đơn (`USER#`): Dùng `PrismaService` query User đối diện, đảm bảo cả 2 có chung `familyId`.
-  5. Trích xuất thành công -> Chuyển sang `CallService`.
-  6. Khởi tạo đối tượng `AccessToken` (từ `livekit-server-sdk`) với `LIVEKIT_API_KEY` và `LIVEKIT_API_SECRET`.
-  7. Phân quyền (Grant) cho token: `roomJoin: true, room: roomName, canPublish: true, canSubscribe: true`.
-  8. Trả về JWT Token và `wsUrl` cho Frontend tự kết nối tới LiveKit.
+1. Mobile xin quyền microphone/camera và gọi REST API lấy token.
+2. `CallController` xác minh người dùng thuộc thread và không gọi chéo gia đình.
+3. Mobile sinh `callId`, giữ token trong Zustand thay vì route URL, rồi emit `call_initiate`.
+4. `EventsGateway` không tin thông tin caller từ client; danh tính được lấy từ JWT đã gắn trên socket.
+5. Redis lưu `call:session:<callId>` và `call:active:user:<userId>` với TTL để chống gọi trùng và tự phục hồi khi client mất kết nối.
+6. Người nhận accept/reject; Gateway xác thực participant trước khi forward trạng thái.
+7. Media đi trực tiếp giữa Mobile và LiveKit SFU. NestJS chỉ làm signaling và cấp quyền nên không gánh băng thông media.
+8. Khi cancel/end/timeout, hai phía disconnect và giải phóng native audio session cùng Redis keys.
 
-## Các thư viện NPM sử dụng
+## Thư viện NPM
 
-- `livekit-server-sdk`: SDK chính thức của LiveKit dùng để tạo Access Token bảo mật cho WebRTC.
+- `socket.io`: signaling realtime và room cá nhân `USER#<userId>`.
+- `ioredis`: lưu session cuộc gọi, TTL và busy state dùng chung giữa nhiều NestJS instance.
+- `livekit-server-sdk`: ký access token theo mô hình Zero Trust.
+- `@nestjs/websockets`: khai báo các handler `@SubscribeMessage`.
+- `@prisma/client`: xác minh thành viên cùng `familyId`.
+
+## Các nhánh lỗi
+
+- Không thuộc thread/gia đình: REST API trả `403` hoặc signaling trả `call_error`.
+- Người nhận đang bận: trả `call_busy`.
+- Không phản hồi trong 30 giây: Mobile phát `call_cancel` và chuyển `MISSED`.
+- Mất kết nối LiveKit hoặc lỗi media device: FE chuyển `FAILED`, cleanup và hiển thị thông báo thân thiện.
+
+## Bảo vệ cạnh tranh
+
+- Caller, recipient và quyền accept được khóa bằng Redis `SET EX NX`, nên nhiều NestJS instance vẫn chỉ cho một phiên chiếm trạng thái busy và một người thắng group call.
+- Mỗi lượt từ chối dùng key riêng theo `callId/userId`, tránh lost update khi nhiều thành viên từ chối đồng thời.
+- Accept, reject và cancel chỉ hợp lệ khi session còn `RINGING`; packet đến trễ không thể ghi đè phiên đã `CONNECTED`.

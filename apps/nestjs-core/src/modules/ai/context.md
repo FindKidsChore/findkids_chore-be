@@ -1,27 +1,9 @@
-# CONTEXT: AI Module (gRPC Client)
+# NestJS Core AI client context
 
-## 1. Mô tả Module
+`AiModule` đăng ký một gRPC client từ `packages/grpc-protos/src/ai.proto`, dùng `AI_GRPC_URL` và timeout `AI_REQUEST_TIMEOUT_MS`. `ChoreService` gọi `AiService.analyzeChoreImage(proofImageUrl, aiChoreType)`; mã loại việc nhà là enum ổn định, không suy ra từ tiêu đề có thể sửa.
 
-`AiModule` đóng vai trò là "cầu nối" (Client) gRPC để giao tiếp với hệ thống Trí tuệ Nhân tạo (`fastapi-ai`). Nhiệm vụ chính là gửi hình ảnh minh chứng việc nhà sang cho mô hình Computer Vision (YOLOv8) để phân tích, sau đó nhận về kết quả (Đạt/Không đạt, Độ tin cậy) để quyết định cộng sao tự động.
+`TWO_TIER_VISION=true`: FastAPI hiện dùng YOLOv8n tìm vật thể COCO cho `MAKE_BED,CLEAN_DESK,WASH_DISHES`, rồi Gemini đánh giá trạng thái ảnh; checkpoint 14 nhãn tự train vẫn giữ để có thể chọn lại. Core chỉ tin route VLM đủ điểm và nhãn vật thể đúng loại việc mới tự duyệt. Bốn mã `CLEAN_ROOM`, `FEED_PET`, `FOLD_CLOTHES`, `TAKE_OUT_TRASH` tạm chuyển phụ huynh duyệt kể cả việc đã tạo. Client nhận verdict v2 và có circuit breaker; số lượt chỉ ghi trong ChoreService sau verdict hợp lệ. Cùng submissionId không tăng lượt/cộng sao hai lần; lời khuyên lưu ở aiFeedback. Lượt 3 chưa đạt chuyển phụ huynh và tạo ý định push trong cùng transaction. Không coi enqueue là bằng chứng thiết bị đã nhận.
 
-## 2. Luồng Dữ liệu (Data Flow)
+`AnalyzeImage` trả `isApproved`, confidence trong khoảng 0–1, message, nhãn phát hiện và phiên bản mô hình. Client chuẩn hóa/kiểm tra response; confidence không hợp lệ, timeout hoặc gRPC lỗi phải trở thành kết quả không duyệt (`AI_SERVICE_UNAVAILABLE`). Không log presigned image URL.
 
-- **Gọi (Call):** `ChoreService` gọi `AiService.analyzeChoreImage(url, type)`.
-- **Truyền tải (Transport):** `AiService` sử dụng `ClientGrpc` (của NestJS Microservices) truyền request dưới dạng Protobuf (`ai.proto`) qua TCP Port 50051 tới `fastapi-ai`.
-- **Nhận (Receive):** Kết quả trả về gồm `isApproved`, `confidence`, và `message`.
-
-## 3. Những lưu ý kỹ thuật (Gotchas/Security)
-
-- **Protocol Buffers:** File `ai.proto` là hợp đồng giao tiếp duy nhất giữa NestJS và FastAPI. Khi có bất kỳ thay đổi nào về input/output, phải cập nhật file `.proto` này và build lại code Python.
-- **Tính Không đồng bộ (Async/Await):** Quá trình phân tích ảnh bằng YOLO có thể mất từ 100ms - 2s tùy hệ thống. NestJS sử dụng `firstValueFrom` hoặc `lastValueFrom` của RxJS để chuyển đổi Observable thành Promise.
-- **Cơ chế Fallback:** Đây là nguyên tắc quan trọng. Nếu FastAPI chết, hoặc AI phân tích trả về confidence thấp (<0.8), hệ thống **BẮT BUỘC** phải rẽ nhánh (fallback) trạng thái Chore về `WAITING_APPROVAL` để phụ huynh duyệt thủ công. Không được để lỗi AI làm gián đoạn luồng nghiệp vụ của người dùng.
-
-## 4. Tình trạng (TODOs)
-
-- Hiện tại đã hoàn thành luồng gRPC và fallback.
-- Cần tối ưu thời gian timeout cho gRPC request để tránh gián đoạn connection của Client nếu model load chậm.
-
-## Tiêu chuẩn Code (JSDoc)
-
-- Bắt buộc phải có bình luận JSDoc cho tất cả các Controller và Service.
-- Chú thích rõ ràng tham số (@param), kết quả trả về (@returns) và ngoại lệ (@throws) để đảm bảo chất lượng tài liệu nội bộ và quá trình sinh Swagger tự động.
+Chỉ `ChoreService` quyết định trạng thái và sao: cần `AI_APPROVED`, nhãn dương khớp loại việc, phiên bản mô hình và confidence >= `AI_APPROVAL_THRESHOLD` mới được tự duyệt. Mọi kết quả khác chuyển `WAITING_APPROVAL` để phụ huynh xét; không tự `REJECTED`. Quy tắc cộng sao và Ledger nằm trong `chore` module, không nằm ở gRPC client.

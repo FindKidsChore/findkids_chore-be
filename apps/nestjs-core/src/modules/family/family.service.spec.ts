@@ -3,17 +3,20 @@ import { FamilyService } from './family.service';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { UnauthorizedException, NotFoundException } from '@nestjs/common';
 import { Role } from '@prisma/client';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 describe('FamilyService', () => {
   let service: FamilyService;
   let prisma: PrismaService;
 
   const mockPrisma = {
+    $transaction: jest.fn(),
     family: {
       findUnique: jest.fn(),
     },
     user: {
       findFirst: jest.fn(),
+      create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
     },
@@ -23,6 +26,7 @@ describe('FamilyService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         FamilyService,
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
         { provide: PrismaService, useValue: mockPrisma },
       ],
     }).compile();
@@ -49,11 +53,43 @@ describe('FamilyService', () => {
       const mockFamily = {
         id: 'f1',
         name: 'Fam',
-        users: [{ id: 'u1', name: 'John', role: Role.PARENT }],
+        users: [
+          { id: 'u1', name: 'John', role: Role.PARENT, parentAlias: 'Ba' },
+          { id: 'u2', name: 'Jane', role: Role.PARENT, parentAlias: null },
+        ],
       };
       mockPrisma.family.findUnique.mockResolvedValueOnce(mockFamily);
       const result = await service.getFamilyDetails('f1');
-      expect(result).toEqual(mockFamily);
+      expect(result.members).toEqual([
+        { id: 'u1', name: 'John', role: Role.PARENT, displayName: 'Ba' },
+        { id: 'u2', name: 'Jane', role: Role.PARENT, displayName: 'Jane' },
+      ]);
+      expect(result.users).toEqual(result.members);
+    });
+  });
+
+  it('saves the authenticated parent alias together with the new kid', async () => {
+    const kid = { id: 'kid1', name: 'Bé Bi', role: Role.KID };
+    mockPrisma.user.findFirst.mockResolvedValueOnce({ id: 'p1' });
+    const update = Promise.resolve({ id: 'p1' });
+    const create = Promise.resolve(kid);
+    mockPrisma.user.update.mockReturnValueOnce(update);
+    mockPrisma.user.create.mockReturnValueOnce(create);
+    mockPrisma.$transaction.mockResolvedValueOnce([{ id: 'p1' }, kid]);
+
+    await expect(
+      service.addFamilyMember('p1', 'f1', {
+        role: Role.KID,
+        name: 'Bé Bi',
+        birthday: '2020-01-01T00:00:00.000Z',
+        parentAlias: 'Ba',
+      }),
+    ).resolves.toEqual(kid);
+    expect(mockPrisma.$transaction).toHaveBeenCalledWith([update, create]);
+    expect(mockPrisma.user.update).toHaveBeenCalledWith({
+      where: { id: 'p1', familyId: 'f1', role: Role.PARENT },
+      data: { parentAlias: 'Ba' },
+      select: { id: true },
     });
   });
 

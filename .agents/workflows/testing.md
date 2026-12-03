@@ -22,8 +22,9 @@ Kiến trúc Microservices cực kỳ nhạy cảm với các thay đổi (Break
 
 ## 3. Độ Phủ Mã (Test Coverage) & Các Khu Vực Trọng Yếu
 
-- **Core (Ledger, Auth, Yolo):** Các nghiệp vụ liên quan đến cộng/trừ tiền tệ (Sao) và bảo mật dữ liệu trẻ em yêu cầu độ phủ **100%**. Phải viết test cho mọi luồng ngoại lệ (Edge cases): Mua đồ khi thiếu sao, Trừ sao số âm, v.v.
-- **Các tính năng khác (Locket, Chat):** Yêu cầu độ phủ tối thiểu **80%**.
+- Không tuyên bố ngưỡng coverage cứng nếu CI chưa cấu hình enforce. Ưu tiên test theo rủi ro.
+- **Core (Ledger, Auth, Call, Upload):** Phải bao phủ các invariant quan trọng, quyền truy cập, retry/idempotency và các edge case liên quan đến sao hoặc dữ liệu trẻ em.
+- **Các tính năng khác:** Bao phủ các nhánh nghiệp vụ bị thay đổi và regression có khả năng xảy ra.
 - **Giao tiếp gRPC:** Viết integration test để đảm bảo NestJS gửi và nhận dữ liệu chính xác từ FastAPI.
 - **Bảo mật (Guards):** Phải viết Test giả lập (Mock) JWT Token của tài khoản Kid để đảm bảo chúng không bao giờ lách luật gọi được API dành cho Parent.
 

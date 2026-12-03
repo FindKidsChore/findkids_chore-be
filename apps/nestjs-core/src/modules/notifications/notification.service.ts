@@ -38,8 +38,9 @@ export class NotificationService {
    * @param payload - Dữ liệu gửi (userId, title, body, metadata...).
    * @returns {Promise<void>}
    */
-  async queuePush(payload: SendPushPayload) {
+  async queuePush(payload: SendPushPayload, jobId?: string) {
     await this.notificationQueue.add('send-push', payload, {
+      ...(jobId ? { jobId, removeOnComplete: { age: 7 * 86400 } } : {}),
       attempts: 3,
       backoff: { type: 'exponential', delay: 2000 },
     });

@@ -1,21 +1,11 @@
-# GRPC SERVER CONTEXT
+# FastAPI AI gRPC context
 
-## 1. Mô tả Module
+Khi `TWO_TIER_VISION=true`, `TwoTierEngine` nạp `OBJECT_MODEL_PATH=yolov8n.pt` cho tầng 1 và dùng Gemini làm tầng 2. Ba loại việc đang bật: `MAKE_BED` (bed), `CLEAN_DESK` (dining table), `WASH_DISHES` (bowl/cup/sink). COCO chỉ phát hiện vật thể liên quan; Gemini nhận ảnh đầy đủ và quyết định trạng thái. Không thấy vật thể trả `NO_TARGET`/`AI_UNCERTAIN` không tiêu lượt. Bốn loại còn lại tạm chuyển phụ huynh. Checkpoint tự train 14 nhãn vẫn được giữ, engine có thể nạp lại khi đổi đường dẫn. Readiness chỉ kiểm tra model và cấu hình provider, không chứng minh Gemini hoạt động hay còn quota.
 
-Module này chịu trách nhiệm chạy một gRPC Server song song với ứng dụng FastAPI để giao tiếp nội bộ với `nestjs-core`. Cụ thể, module cung cấp dịch vụ `AiService` để nhận và đánh giá hình ảnh chứng minh công việc nhà.
+`main.py` nạp mô hình đã huấn luyện `models/findkids-chore-v1.pt` một lần trong FastAPI lifespan, khởi chạy `grpc.aio.server` trên cổng `AI_GRPC_PORT` (mặc định 50051) và dừng server khi shutdown. Chạy một Uvicorn worker; HTTP `GET /health/ready` chỉ trả 200 khi mô hình đã nạp thành công.
 
-## 2. Luồng Dữ liệu (Data Flow)
+Hợp đồng gRPC chuẩn là `packages/grpc-protos/src/ai.proto` ở root Backend; `proto/ai.proto` là bản mirror. Sau khi sửa proto, chạy `apps/fastapi-ai/scripts/generate_proto.py` để tạo lại Python stubs. RPC `AnalyzeImage` nhận `imageUrl` và mã `choreType` ổn định, trả `isApproved`, `confidence`, `message`, `detectedLabel`, `modelVersion`. `HealthCheck` phản ánh trạng thái mô hình. Các RPC recap, intent và insights vẫn có trong contract, nhưng không phải căn cứ duyệt ảnh; không coi stub insights là kết quả phân tích thật.
 
-- **AI Chấm điểm (YOLOv8):** Nhận request gRPC `AnalyzeChoreImage`. Sử dụng thư viện `ultralytics` dự đoán ảnh. Trả về `isApproved`, `confidence`, `message`.
-- **AI Recap (LLM Gemini 3.5 Flash Lite):** Nhận request gRPC `GenerateFamilyRecap`. Trả về bản tin tối 21h `recapMessage`.
-- **AI Nhận diện Lời hứa (LLM Gemini 2.5 Flash):** Nhận request gRPC `DetectPromiseIntent`. Phân tích câu chat dưới định dạng Structured Output (JSON) xem có phải lời hứa phần thưởng không. Trả về `isPromise`, `reward`, `targetStars`.
+`ImageLoader` chỉ nhận HTTPS từ các hostname chính xác trong `ALLOWED_IMAGE_HOSTS`, giới hạn kích thước/định dạng ảnh, chặn địa chỉ mạng nội bộ và redirect. Danh sách host rỗng nghĩa là không tải ảnh. Với ảnh từ host tin cậy thiếu `Content-Type`, loader kiểm tra định dạng ảnh thật bằng Pillow; MIME được khai báo nhưng sai vẫn bị từ chối. `ChoreInferenceEngine` ánh xạ bảy mã việc nhà sang cặp nhãn hoàn thành/chưa hoàn thành; chỉ trả `AI_APPROVED` khi có bằng chứng đúng lớp, confidence đủ ngưỡng và không có nhãn đối nghịch. Ảnh mơ hồ, mã không hỗ trợ, lỗi tải ảnh, timeout hoặc mô hình lỗi đều trả kết quả không duyệt để NestJS chuyển sang phụ huynh, **không tự từ chối**.
 
-## 3. Những lưu ý kỹ thuật (Gotchas/Security)
-
-- gRPC Server được khởi chạy nền bằng `grpc.aio.server()` trong sự kiện `startup` của FastAPI. Không được gọi `await server.wait_for_termination()` vì nó sẽ block event loop, khiến cho REST API của FastAPI không thể hoạt động.
-- Cần cẩn thận khi import các module protobuf (như `ai_pb2`, `ai_pb2_grpc`). Đường dẫn `sys.path` đã được xử lý ở `main.py` để tránh lỗi "ModuleNotFoundError", nên sử dụng absolute import từ gốc ứng dụng (`from app.grpc_server import ai_pb2_grpc`).
-
-## 4. Tình trạng (TODOs)
-
-- Đã hoàn thành tích hợp YOLOv8n (n model) để nhận diện nhanh vật thể trong ảnh chứng minh việc nhà.
-- Cần tối ưu thêm dataset và fine-tune YOLO model cho các nghiệp vụ đặc thù (rửa bát, lau nhà...) trong tương lai thay vì dùng pre-trained model chung chung.
+Mỗi yêu cầu `AnalyzeImage` ghi một dòng log gồm mã loại việc đã xác thực, kết quả, cờ duyệt, confidence và thời gian xử lý; lỗi tải ảnh/suy luận ghi thêm giai đoạn và tên loại ngoại lệ. Sau khi YOLO suy luận, engine ghi thêm `AI vision` với tổng số detection, tối đa 5 nhãn/điểm cao nhất, điểm cao nhất của nhãn đúng và nhãn đối nghịch, hai ngưỡng và lý do quyết định. `top_detections=none` nghĩa là không có box nào qua ngưỡng phát hiện (mặc định 0,50), không chứng minh ảnh sai. `confidence=0.000` trong `AI_SERVICE_UNAVAILABLE`, `AI_TIMEOUT` hoặc `AI_BUSY` là giá trị mặc định khi chưa có điểm hợp lệ, không phải bằng chứng ảnh sai; với `AI_UNCERTAIN`, mô hình đã chạy nhưng không có phát hiện đủ tin cậy. Không ghi URL ảnh đã ký, nội dung ảnh hoặc credentials vào log. Hướng dẫn chạy, cấu hình và smoke test ở `apps/fastapi-ai/README.md`. Chưa xác nhận độ chính xác trên bộ ảnh thực tế của thiết bị.

@@ -22,7 +22,7 @@
 - **Xác thực phiên (RSA 256 + Redis)**: Token JWT được gửi qua `handshake.auth.token` hoặc `headers`. Gateway sẽ truy xuất Public Key từ Redis (dựa trên sessionId) để giải mã. Nếu hết phiên hoặc giả mạo, ngắt kết nối lập tức.
 - **Hỗ trợ Scale ngang (RedisIoAdapter)**: Gateway đã được cấu hình chạy qua Redis Pub/Sub, cho phép nhiều instance NestJS đồng bộ tín hiệu Socket.io với nhau mượt mà.
 - **Tracking Online/Offline (Redis Presence)**: Mỗi khi User kết nối, SocketID được lưu vào Redis Map `user:presence`. Khi Disconnect, SocketID bị xóa.
-- **Tách bạch Room**: User sẽ được gia nhập vào Room Family (`familyId`), Room cá nhân (`USER#userId`), và Thread Room (`thread:FAMILY#familyId`).
+- **Tách bạch Room**: User sẽ được gia nhập vào Room Family (`familyId`), Room cá nhân (`USER#userId`), và Thread Room (`thread:FAMILY_familyId`).
 
 ## 4. Tình trạng (TODOs)
 
@@ -31,3 +31,20 @@
 - **ĐÃ XONG**: Tích hợp các Event cho Chat (typing, receive_message, message_status_update).
 - **ĐÃ XONG**: Chuyển đổi sang `RedisIoAdapter` để scale đa máy chủ.
 - **ĐÃ XONG**: Thiết lập hệ thống `RedisService.setPresence` theo dõi online/offline.
+- **ĐÃ XONG (Mới nhất) - Call Signaling**: Bổ sung lifecycle `call_initiate`, `call_accept`, `call_reject`, `call_cancel`, `call_end` và các event phản hồi tương ứng. Gateway lấy caller identity từ JWT socket, xác minh target cùng gia đình và chỉ phát vào room cá nhân `USER#<userId>`.
+- **ĐÃ XONG (Mới nhất) - Redis Call State**: Lưu `call:session:<callId>` và `call:active:user:<userId>` có TTL để chống gọi trùng, xử lý busy, người nhận đầu tiên trong group call và cleanup sau khi kết thúc.
+- **ĐÃ XONG - Atomic Call Locks**: `RedisService.setIfAbsent` dùng lệnh `SET EX NX` để khóa caller/recipient và quyền accept trên toàn cụm server. Các lượt từ chối group call được lưu thành key độc lập theo user, tránh lost update khi nhiều thành viên phản hồi đồng thời.
+- **Rào chắn trạng thái**: Chỉ cho phép accept/reject/cancel khi session còn `RINGING`; packet đến trễ không thể làm hỏng phiên `CONNECTED`.
+
+## Call production readiness (2026-10-17)
+
+- Phiên gọi được lưu tại `call:session:<callId>`. Khi `CONNECTED`, client gửi `call_heartbeat`; mỗi heartbeat gia hạn phiên và busy lock 90 giây, nhờ đó tiến trình crash sẽ tự được Redis dọn dẹp.
+- Gateway xếp hàng push `INCOMING_CALL`, `CALL_ANSWERED_ELSEWHERE`, `CALL_CANCELLED` và `CALL_ENDED`. Token thiết bị được đăng ký qua `POST /notifications/device-token` và giới hạn 10 token gần nhất mỗi user.
+- `CallLog` lưu trạng thái và thời lượng cuộc gọi trong PostgreSQL. Việc ghi lịch sử là best-effort để lỗi database không chặn signaling; API `GET /chat/call/history` chỉ trả bản ghi thuộc family và có user hiện tại tham gia.
+- `GET /chat/call/session/:callId` phục vụ khôi phục notification/deep link và luôn kiểm tra quyền participant.
+
+## Group conference và LiveKit webhook (2026-10-17)
+
+- Phiên gọi phân biệt `DIRECT` và `GROUP`. Direct call tiếp tục dùng atomic accepted lock; group call dùng Redis Set `call:participants:<callId>` để nhiều thành viên join/leave độc lập.
+- `POST /webhooks/livekit` xác minh authorization/checksum bằng `WebhookReceiver`. Các event participant join/leave và room finished cập nhật CallLog, duration và cleanup Redis theo hướng idempotent.
+- Mapping `call:room:<roomName>` liên kết webhook LiveKit với call session và được gia hạn theo heartbeat.

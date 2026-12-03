@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x08\x61i.proto\x12\x02\x61i\":\n\x13\x41nalyzeImageRequest\x12\x10\n\x08imageUrl\x18\x01 \x01(\t\x12\x11\n\tchoreType\x18\x02 \x01(\t\"O\n\x14\x41nalyzeImageResponse\x12\x12\n\nisApproved\x18\x01 \x01(\x08\x12\x12\n\nconfidence\x18\x02 \x01(\x02\x12\x0f\n\x07message\x18\x03 \x01(\t\"f\n\x1aGenerateFamilyRecapRequest\x12\x10\n\x08\x66\x61milyId\x18\x01 \x01(\t\x12\x1c\n\x14\x63ompletedChoresCount\x18\x02 \x01(\x05\x12\x18\n\x10totalStarsEarned\x18\x03 \x01(\x05\"3\n\x1bGenerateFamilyRecapResponse\x12\x14\n\x0crecapMessage\x18\x01 \x01(\t\"-\n\x1a\x44\x65tectPromiseIntentRequest\x12\x0f\n\x07\x63ontent\x18\x01 \x01(\t\"U\n\x1b\x44\x65tectPromiseIntentResponse\x12\x11\n\tisPromise\x18\x01 \x01(\x08\x12\x0e\n\x06reward\x18\x02 \x01(\t\x12\x13\n\x0btargetStars\x18\x03 \x01(\x05\x32\xfe\x01\n\tAIService\x12\x41\n\x0c\x41nalyzeImage\x12\x17.ai.AnalyzeImageRequest\x1a\x18.ai.AnalyzeImageResponse\x12V\n\x13GenerateFamilyRecap\x12\x1e.ai.GenerateFamilyRecapRequest\x1a\x1f.ai.GenerateFamilyRecapResponse\x12V\n\x13\x44\x65tectPromiseIntent\x12\x1e.ai.DetectPromiseIntentRequest\x1a\x1f.ai.DetectPromiseIntentResponseb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x08\x61i.proto\x12\x02\x61i\"P\n\x13\x41nalyzeImageRequest\x12\x14\n\x0csubmissionId\x18\x03 \x01(\t\x12\x10\n\x08imageUrl\x18\x01 \x01(\t\x12\x11\n\tchoreType\x18\x02 \x01(\t\"\xdd\x01\n\x14\x41nalyzeImageResponse\x12\x12\n\nisApproved\x18\x01 \x01(\x08\x12\x12\n\nconfidence\x18\x02 \x01(\x02\x12\x0f\n\x07message\x18\x03 \x01(\t\x12\x15\n\rdetectedLabel\x18\x04 \x01(\t\x12\x14\n\x0cmodelVersion\x18\x05 \x01(\t\x12\r\n\x05route\x18\x06 \x01(\t\x12\x10\n\x08\x66\x65\x65\x64\x62\x61\x63k\x18\x07 \x01(\t\x12\x15\n\rstateAnalysis\x18\x08 \x01(\t\x12\x15\n\rrubricVersion\x18\t \x01(\t\x12\x10\n\x08vlmModel\x18\n \x01(\t\"f\n\x1aGenerateFamilyRecapRequest\x12\x10\n\x08\x66\x61milyId\x18\x01 \x01(\t\x12\x1c\n\x14\x63ompletedChoresCount\x18\x02 \x01(\x05\x12\x18\n\x10totalStarsEarned\x18\x03 \x01(\x05\"3\n\x1bGenerateFamilyRecapResponse\x12\x14\n\x0crecapMessage\x18\x01 \x01(\t\"-\n\x1a\x44\x65tectPromiseIntentRequest\x12\x0f\n\x07\x63ontent\x18\x01 \x01(\t\"U\n\x1b\x44\x65tectPromiseIntentResponse\x12\x11\n\tisPromise\x18\x01 \x01(\x08\x12\x0e\n\x06reward\x18\x02 \x01(\t\x12\x13\n\x0btargetStars\x18\x03 \x01(\x05\"\x14\n\x12HealthCheckRequest\"<\n\x13HealthCheckResponse\x12\x0f\n\x07healthy\x18\x01 \x01(\x08\x12\x14\n\x0cmodelVersion\x18\x02 \x01(\t\"\'\n\x17GenerateInsightsRequest\x12\x0c\n\x04\x64\x61ta\x18\x01 \x01(\t\"0\n\x18GenerateInsightsResponse\x12\x14\n\x0cinsightsJson\x18\x01 \x01(\t2\x8d\x03\n\tAIService\x12>\n\x0bHealthCheck\x12\x16.ai.HealthCheckRequest\x1a\x17.ai.HealthCheckResponse\x12M\n\x10GenerateInsights\x12\x1b.ai.GenerateInsightsRequest\x1a\x1c.ai.GenerateInsightsResponse\x12\x41\n\x0c\x41nalyzeImage\x12\x17.ai.AnalyzeImageRequest\x1a\x18.ai.AnalyzeImageResponse\x12V\n\x13GenerateFamilyRecap\x12\x1e.ai.GenerateFamilyRecapRequest\x1a\x1f.ai.GenerateFamilyRecapResponse\x12V\n\x13\x44\x65tectPromiseIntent\x12\x1e.ai.DetectPromiseIntentRequest\x1a\x1f.ai.DetectPromiseIntentResponseb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -32,17 +32,25 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'ai_pb2', _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
   DESCRIPTOR._loaded_options = None
   _globals['_ANALYZEIMAGEREQUEST']._serialized_start=16
-  _globals['_ANALYZEIMAGEREQUEST']._serialized_end=74
-  _globals['_ANALYZEIMAGERESPONSE']._serialized_start=76
-  _globals['_ANALYZEIMAGERESPONSE']._serialized_end=155
-  _globals['_GENERATEFAMILYRECAPREQUEST']._serialized_start=157
-  _globals['_GENERATEFAMILYRECAPREQUEST']._serialized_end=259
-  _globals['_GENERATEFAMILYRECAPRESPONSE']._serialized_start=261
-  _globals['_GENERATEFAMILYRECAPRESPONSE']._serialized_end=312
-  _globals['_DETECTPROMISEINTENTREQUEST']._serialized_start=314
-  _globals['_DETECTPROMISEINTENTREQUEST']._serialized_end=359
-  _globals['_DETECTPROMISEINTENTRESPONSE']._serialized_start=361
-  _globals['_DETECTPROMISEINTENTRESPONSE']._serialized_end=446
-  _globals['_AISERVICE']._serialized_start=449
-  _globals['_AISERVICE']._serialized_end=703
+  _globals['_ANALYZEIMAGEREQUEST']._serialized_end=96
+  _globals['_ANALYZEIMAGERESPONSE']._serialized_start=99
+  _globals['_ANALYZEIMAGERESPONSE']._serialized_end=320
+  _globals['_GENERATEFAMILYRECAPREQUEST']._serialized_start=322
+  _globals['_GENERATEFAMILYRECAPREQUEST']._serialized_end=424
+  _globals['_GENERATEFAMILYRECAPRESPONSE']._serialized_start=426
+  _globals['_GENERATEFAMILYRECAPRESPONSE']._serialized_end=477
+  _globals['_DETECTPROMISEINTENTREQUEST']._serialized_start=479
+  _globals['_DETECTPROMISEINTENTREQUEST']._serialized_end=524
+  _globals['_DETECTPROMISEINTENTRESPONSE']._serialized_start=526
+  _globals['_DETECTPROMISEINTENTRESPONSE']._serialized_end=611
+  _globals['_HEALTHCHECKREQUEST']._serialized_start=613
+  _globals['_HEALTHCHECKREQUEST']._serialized_end=633
+  _globals['_HEALTHCHECKRESPONSE']._serialized_start=635
+  _globals['_HEALTHCHECKRESPONSE']._serialized_end=695
+  _globals['_GENERATEINSIGHTSREQUEST']._serialized_start=697
+  _globals['_GENERATEINSIGHTSREQUEST']._serialized_end=736
+  _globals['_GENERATEINSIGHTSRESPONSE']._serialized_start=738
+  _globals['_GENERATEINSIGHTSRESPONSE']._serialized_end=786
+  _globals['_AISERVICE']._serialized_start=789
+  _globals['_AISERVICE']._serialized_end=1186
 # @@protoc_insertion_point(module_scope)

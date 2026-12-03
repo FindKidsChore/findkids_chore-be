@@ -3,7 +3,7 @@
 import grpc
 import warnings
 
-import ai_pb2 as ai__pb2
+from . import ai_pb2 as ai__pb2
 
 GRPC_GENERATED_VERSION = '1.81.1'
 GRPC_VERSION = grpc.__version__
@@ -34,6 +34,16 @@ class AIServiceStub:
         Args:
             channel: A grpc.Channel.
         """
+        self.HealthCheck = channel.unary_unary(
+                '/ai.AIService/HealthCheck',
+                request_serializer=ai__pb2.HealthCheckRequest.SerializeToString,
+                response_deserializer=ai__pb2.HealthCheckResponse.FromString,
+                _registered_method=True)
+        self.GenerateInsights = channel.unary_unary(
+                '/ai.AIService/GenerateInsights',
+                request_serializer=ai__pb2.GenerateInsightsRequest.SerializeToString,
+                response_deserializer=ai__pb2.GenerateInsightsResponse.FromString,
+                _registered_method=True)
         self.AnalyzeImage = channel.unary_unary(
                 '/ai.AIService/AnalyzeImage',
                 request_serializer=ai__pb2.AnalyzeImageRequest.SerializeToString,
@@ -53,6 +63,18 @@ class AIServiceStub:
 
 class AIServiceServicer:
     """Missing associated documentation comment in .proto file."""
+
+    def HealthCheck(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def GenerateInsights(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
 
     def AnalyzeImage(self, request, context):
         """Missing associated documentation comment in .proto file."""
@@ -75,6 +97,16 @@ class AIServiceServicer:
 
 def add_AIServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
+            'HealthCheck': grpc.unary_unary_rpc_method_handler(
+                    servicer.HealthCheck,
+                    request_deserializer=ai__pb2.HealthCheckRequest.FromString,
+                    response_serializer=ai__pb2.HealthCheckResponse.SerializeToString,
+            ),
+            'GenerateInsights': grpc.unary_unary_rpc_method_handler(
+                    servicer.GenerateInsights,
+                    request_deserializer=ai__pb2.GenerateInsightsRequest.FromString,
+                    response_serializer=ai__pb2.GenerateInsightsResponse.SerializeToString,
+            ),
             'AnalyzeImage': grpc.unary_unary_rpc_method_handler(
                     servicer.AnalyzeImage,
                     request_deserializer=ai__pb2.AnalyzeImageRequest.FromString,
@@ -100,6 +132,60 @@ def add_AIServiceServicer_to_server(servicer, server):
  # This class is part of an EXPERIMENTAL API.
 class AIService:
     """Missing associated documentation comment in .proto file."""
+
+    @staticmethod
+    def HealthCheck(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ai.AIService/HealthCheck',
+            ai__pb2.HealthCheckRequest.SerializeToString,
+            ai__pb2.HealthCheckResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GenerateInsights(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/ai.AIService/GenerateInsights',
+            ai__pb2.GenerateInsightsRequest.SerializeToString,
+            ai__pb2.GenerateInsightsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
 
     @staticmethod
     def AnalyzeImage(request,

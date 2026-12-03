@@ -65,26 +65,31 @@ describe('LedgerController', () => {
   });
 
   describe('getHistory', () => {
-    it('should call ledgerService.getHistory with correct params', async () => {
-      const mockReq = { user: { familyId: 'family-1' } };
-      const childId = 'kid-1';
-      const mockQuery: TransactionHistoryQueryDto = {
-        page: 2,
-        limit: 15,
-      };
+    it.each([undefined, 'SPEND'] as const)(
+      'should forward pagination and type %s',
+      async (type) => {
+        const mockReq = { user: { familyId: 'family-1' } };
+        const childId = 'kid-1';
+        const mockQuery: TransactionHistoryQueryDto = {
+          page: 2,
+          limit: 15,
+          type,
+        };
 
-      const expectedResult = { data: [], meta: {} };
-      mockLedgerService.getHistory.mockResolvedValueOnce(expectedResult);
+        const expectedResult = { data: [], meta: {} };
+        mockLedgerService.getHistory.mockResolvedValueOnce(expectedResult);
 
-      const result = await controller.getHistory(mockReq, childId, mockQuery);
+        const result = await controller.getHistory(mockReq, childId, mockQuery);
 
-      expect(service.getHistory).toHaveBeenCalledWith(
-        mockReq.user.familyId,
-        childId,
-        mockQuery.page,
-        mockQuery.limit,
-      );
-      expect(result).toEqual(expectedResult);
-    });
+        expect(service.getHistory).toHaveBeenCalledWith(
+          mockReq.user.familyId,
+          childId,
+          mockQuery.page,
+          mockQuery.limit,
+          type,
+        );
+        expect(result).toEqual(expectedResult);
+      },
+    );
   });
 });

@@ -117,14 +117,16 @@ export class ChatService implements OnModuleInit {
         }
 
         if (userIds.length > 0) {
-          const edges = await Promise.all(
-            userIds.map((uId) =>
-              this.chatModel.get({
-                pk: `USER#${uId}`,
-                sk: `THREAD#${threadId}`,
-              }),
-            ),
-          );
+          const edges: { pk: string; lastReadMessageId?: string }[] = [];
+          for (let i = 0; i < userIds.length; i += 100) {
+            let keys = userIds.slice(i, i + 100).map(id => ({ pk: `USER#${id}`, sk: `THREAD#${threadId}` }));
+            for (let attempt = 0; keys.length && attempt < 3; attempt++) {
+              if (attempt) await new Promise(resolve => setTimeout(resolve, attempt * 25));
+              const page = await this.chatModel.batchGet(keys);
+              edges.push(...page);
+              keys = (page.unprocessedKeys ?? []).map(key => ({pk: key.pk, sk: key.sk}));
+            }
+          }
           edges.forEach((edge) => {
             if (edge && edge.lastReadMessageId) {
               readReceipts[edge.pk.replace('USER#', '')] =

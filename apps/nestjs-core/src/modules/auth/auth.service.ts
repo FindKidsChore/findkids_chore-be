@@ -18,6 +18,7 @@ import {
   VerifyOtpDto,
   RegisterDto,
   LoginDto,
+  UpdateParentProfileDto,
 } from './dto/auth.dto';
 import { SessionResponseDto } from './dto/session.dto';
 import * as bcrypt from 'bcrypt';
@@ -69,8 +70,8 @@ export class AuthService {
         familyId: family.id,
         isOwner: true,
         isVerified: false,
-        birthday: new Date(dto.birthday),
-      } as any,
+        ...(dto.birthday ? { birthday: new Date(dto.birthday) } : {}),
+      },
     });
 
     // Bắn sự kiện tạo Family để tự động tạo Chat Group
@@ -325,8 +326,7 @@ export class AuthService {
     const keys = await this.redisService.keys(`jwt:session_meta:${userId}:*`);
     const sessions: SessionResponseDto[] = [];
 
-    for (const key of keys) {
-      const metaJson = await this.redisService.get(key);
+    for (const metaJson of await this.redisService.getMany(keys)) {
       if (metaJson) {
         try {
           const meta = JSON.parse(metaJson);
@@ -676,6 +676,7 @@ export class AuthService {
         id: true,
         email: true,
         name: true,
+        parentAlias: true,
         role: true,
         familyId: true,
         avatarUrl: true,
@@ -689,6 +690,15 @@ export class AuthService {
       ...user,
       fullName: user.name,
     };
+  }
+
+  async updateParentProfile(userId: string, dto: UpdateParentProfileDto) {
+    const user = await this.prisma.user.update({
+      where: { id: userId, role: Role.PARENT },
+      data: { name: dto.fullName, parentAlias: dto.parentAlias },
+      select: { id: true, name: true, parentAlias: true, role: true },
+    });
+    return { ...user, fullName: user.name };
   }
 
   /**

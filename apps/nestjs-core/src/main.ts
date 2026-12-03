@@ -7,7 +7,7 @@ import { ConfigService } from '@nestjs/config';
 import { RedisIoAdapter } from './shared/redis/redis-io.adapter';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
 
   // Gắn Winston làm logger mặc định của NestJS
   app.useLogger(app.get(WINSTON_MODULE_NEST_PROVIDER));

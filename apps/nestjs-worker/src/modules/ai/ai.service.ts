@@ -1,6 +1,7 @@
 import { Injectable, Inject, OnModuleInit, Logger } from '@nestjs/common';
 import type { ClientGrpc } from '@nestjs/microservices';
-import { Observable, lastValueFrom } from 'rxjs';
+import { Observable, lastValueFrom, timeout } from 'rxjs';
+import { ConfigService } from '@nestjs/config';
 
 export interface AnalyzeImageRequest {
   imageUrl: string;
@@ -8,6 +9,8 @@ export interface AnalyzeImageRequest {
 }
 
 export interface AnalyzeImageResponse {
+  detectedLabel?: string;
+  modelVersion?: string;
   isApproved: boolean;
   confidence: number;
   message: string;
@@ -53,7 +56,10 @@ export class AiService implements OnModuleInit {
   private readonly logger = new Logger(AiService.name);
   private aiGrpcService: AiGrpcService;
 
-  constructor(@Inject('AI_PACKAGE') private client: ClientGrpc) {}
+  constructor(@Inject('AI_PACKAGE') private client: ClientGrpc, private config: ConfigService) {}
+
+  get approvalThreshold(): number { return this.config.get<number>('AI_APPROVAL_THRESHOLD', 0.8); }
+  private get requestTimeout(): number { return this.config.get<number>('AI_REQUEST_TIMEOUT_MS', 10000); }
 
   /**
    * Khởi tạo kết nối gRPC tới AI Service khi module được load.
@@ -75,21 +81,24 @@ export class AiService implements OnModuleInit {
     choreType: string,
   ): Promise<AnalyzeImageResponse> {
     try {
-      this.logger.log(`Sending image to AI for analysis: ${imageUrl}`);
+      this.logger.debug("Sending chore proof for AI analysis");
       const result = await lastValueFrom(
-        this.aiGrpcService.analyzeImage({ imageUrl, choreType }),
+        this.aiGrpcService.analyzeImage({ imageUrl, choreType }).pipe(timeout(this.requestTimeout)),
       );
       this.logger.log(
         `AI Result: Approved=${result.isApproved}, Confidence=${result.confidence}`,
       );
+      if (!Number.isFinite(result.confidence) || result.confidence < 0 || result.confidence > 1) {
+        throw new Error('Invalid AI confidence');
+      }
       return result;
     } catch (error) {
-      this.logger.error(`Failed to analyze image via gRPC: ${error.message}`);
+      this.logger.warn("AI analysis unavailable; manual review required");
       // Fallback response if AI is down
       return {
         isApproved: false,
         confidence: 0,
-        message: 'AI Service is unavailable. Needs manual review.',
+        message: 'AI_SERVICE_UNAVAILABLE',
       };
     }
   }
@@ -105,7 +114,7 @@ export class AiService implements OnModuleInit {
     try {
       this.logger.log(`Sending dashboard data to AI for insights generation`);
       const result = await lastValueFrom(
-        this.aiGrpcService.generateInsights({ data: promptData }),
+        this.aiGrpcService.generateInsights({ data: promptData }).pipe(timeout(this.requestTimeout)),
       );
       this.logger.log(`AI Insights generated successfully`);
       return result.insightsJson;
@@ -136,7 +145,7 @@ export class AiService implements OnModuleInit {
           familyId,
           completedChoresCount,
           totalStarsEarned,
-        }),
+        }).pipe(timeout(this.requestTimeout)),
       );
       return result.recapMessage;
     } catch (error) {
@@ -156,7 +165,7 @@ export class AiService implements OnModuleInit {
     try {
       this.logger.log(`Detecting promise intent for content...`);
       const result = await lastValueFrom(
-        this.aiGrpcService.detectPromiseIntent({ content }),
+        this.aiGrpcService.detectPromiseIntent({ content }).pipe(timeout(this.requestTimeout)),
       );
       return result;
     } catch (error) {

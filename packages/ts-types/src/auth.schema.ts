@@ -5,13 +5,22 @@ export const RegisterSchema = z.object({
   password: z.string().min(6),
   firstName: z.string().min(1),
   lastName: z.string().min(1),
-  birthday: z.string().datetime(),
+  birthday: z.string().datetime().optional(),
 });
 
 export const LoginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(6),
 });
+
+export const ParentAliasSchema = z.string().trim().min(1).max(40);
+
+export const UpdateParentProfileSchema = z.object({
+  fullName: z.string().trim().min(1).max(100),
+  parentAlias: ParentAliasSchema.nullable(),
+});
+
+export type UpdateParentProfileDtoType = z.infer<typeof UpdateParentProfileSchema>;
 
 export const SocialLoginSchema = z.object({
   provider: z.enum(['GOOGLE', 'APPLE']),

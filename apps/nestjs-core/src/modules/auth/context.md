@@ -7,6 +7,7 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
 ## 🔄 Luồng Dữ liệu (Data Flow)
 
 - Nhận dữ liệu từ REST API Endpoint (Frontend).
+- Phụ huynh dùng `PATCH /api/v1/auth/me` để sửa tên và bí danh của chính mình. `GET /api/v1/auth/me` trả tên hồ sơ và `parentAlias` riêng; bí danh `null` dùng tên hồ sơ làm dự phòng.
 - Tương tác trực tiếp với **PostgreSQL** qua Prisma để tạo/cập nhật `User`, `Family`.
 - Giao tiếp với **Resend API** (Bên thứ ba) để gửi thư chứa mã OTP.
 - Trả kết quả (Token/Profile) về cho Client thông qua chuẩn REST JSON.

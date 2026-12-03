@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { GamificationService, TITLES_ROADMAP } from './gamification.service';
+import { GamificationService } from './gamification.service';
+import { NotificationService } from '../notifications/notification.service';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { EventsGateway } from '../events/events.gateway';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
@@ -25,6 +26,7 @@ describe('GamificationService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         GamificationService,
+        { provide: NotificationService, useValue: { queuePush: jest.fn() } },
         { provide: PrismaService, useValue: mockPrisma },
         { provide: EventsGateway, useValue: mockEventsGateway },
       ],

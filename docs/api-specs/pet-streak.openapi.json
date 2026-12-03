@@ -1,0 +1,219 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/pet-streak": {
+      "get": {
+        "operationId": "PetStreakController_getStatus",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetStreakStatusDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Kid family membership required"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the current kid pet streak",
+        "tags": [
+          "Pet Streak"
+        ]
+      }
+    },
+    "/api/v1/pet-streak/name": {
+      "patch": {
+        "operationId": "PetStreakController_rename",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenamePetDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetNameDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid pet name"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Kid family membership required"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change the current kid pet name",
+        "tags": [
+          "Pet Streak"
+        ]
+      }
+    },
+    "/api/v1/pet-streak/restore": {
+      "post": {
+        "operationId": "PetStreakController_restore",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetStreakStatusDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Kid family membership required"
+          },
+          "409": {
+            "description": "Pet cannot be restored or monthly limit reached"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Restore the current kid pet",
+        "tags": [
+          "Pet Streak"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "FindKids Chore Pet Streak API",
+    "description": "",
+    "version": "1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "PetStreakStatusDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 24,
+            "description": "Null before the first rename. Empty means use the default name."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "LOCKED",
+              "ACTIVE",
+              "FROZEN",
+              "LOST"
+            ]
+          },
+          "currentStreak": {
+            "type": "number"
+          },
+          "bestStreak": {
+            "type": "number"
+          },
+          "phase": {
+            "type": "number",
+            "enum": [
+              0,
+              1,
+              2,
+              3
+            ]
+          },
+          "restoresRemaining": {
+            "type": "number"
+          },
+          "nextTransitionAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "name",
+          "state",
+          "currentStreak",
+          "bestStreak",
+          "phase",
+          "restoresRemaining",
+          "nextTransitionAt",
+          "serverTime"
+        ]
+      },
+      "RenamePetDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 24
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "PetNameDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 24
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    }
+  }
+}

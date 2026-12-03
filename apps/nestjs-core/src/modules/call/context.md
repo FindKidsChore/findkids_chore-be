@@ -37,3 +37,5 @@ Vai trò của `CallModule` là **Cấp phép (Gác cổng)**. Module này sẽ 
 - **ĐÃ XONG**: Tích hợp SDK LiveKit.
 - **ĐÃ XONG**: API cấp phát Token với luồng Security Zero Trust chặt chẽ.
 - **ĐÃ XONG**: JSDoc và Swagger Documentation.
+- **ĐÃ XONG (Mới nhất)**: Sửa định dạng thread gia đình thành `FAMILY_<familyId>` đồng nhất với `ChatService`; token chỉ được cấp sau khi vượt qua kiểm tra membership DynamoDB và cô lập `familyId`.
+- **ĐÃ XONG (Mới nhất)**: Mobile không còn truyền LiveKit token trong query URL; token chỉ tồn tại tạm thời trong Zustand trong suốt phiên gọi.

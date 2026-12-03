@@ -18,6 +18,13 @@ export class ShopService {
     private eventsGateway: EventsGateway,
   ) {}
 
+  async getRewardTemplates() {
+    return this.prisma.rewardTemplate.findMany({
+      select: { id: true, name: true, iconUrl: true, defaultPoints: true },
+      orderBy: { id: 'asc' },
+    });
+  }
+
   /**
    * Lấy danh sách các vật phẩm trong Shop.
    * Bao gồm các vật phẩm hệ thống mặc định (familyId = null) và các vật phẩm custom do phụ huynh tạo.
@@ -309,7 +316,7 @@ export class ShopService {
           userId: kid.id,
           type: TransactionType.SPEND, // Loại: Tiêu sao
           amount: -item.priceStars, // Lưu số âm cho nhất quán với ledger
-          description: `Bought item: ${item.name}`,
+          description: `Đã đổi: ${item.name}`,
           referenceId: item.id,
         },
       });

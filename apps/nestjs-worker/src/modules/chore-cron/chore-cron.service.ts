@@ -14,7 +14,7 @@ export class ChoreCronService {
   constructor(
     private readonly prisma: PrismaService,
     @InjectQueue('notifications') private readonly notificationQueue: Queue,
-  ) { }
+  ) {}
 
   /**
    * Chạy Cronjob định kỳ mỗi phút một lần.
@@ -24,7 +24,7 @@ export class ChoreCronService {
    *
    * @returns {Promise<void>}
    */
-  @Cron(CronExpression.EVERY_MINUTE)
+  @Cron(CronExpression.EVERY_MINUTE, { waitForCompletion: true })
   async handleRecurringChores() {
     try {
       const now = new Date();
@@ -61,57 +61,69 @@ export class ChoreCronService {
       const endOfToday = new Date(now);
       endOfToday.setHours(23, 59, 59, 999);
 
-      for (const template of templates) {
-        try {
-          // Kiểm tra xem lịch lặp lại có bao gồm thứ hôm nay không
-          const schedule = template.repeatSchedule as string[];
-          if (!Array.isArray(schedule) || !schedule.includes(currentDayStr)) {
-            continue;
-          }
-
-          // Kiểm tra xem đã tạo clone cho chore này trong ngày hôm nay chưa (tránh duplicate nếu bị chạy đè)
-          const existingClone = await this.prisma.assignedChore.findFirst({
-            where: {
-              baseChoreId: template.id,
-              createdAt: {
-                gte: startOfToday,
-                lte: endOfToday,
+      const dateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const todaysTemplates = templates.filter(
+        (t) =>
+          Array.isArray(t.repeatSchedule) &&
+          t.repeatSchedule.includes(currentDayStr) &&
+          t.dueDate <= endOfToday &&
+          (!t.endDate || t.endDate >= startOfToday) &&
+          !t.excludedDates?.includes(dateKey),
+      );
+      for (let i = 0; i < todaysTemplates.length; i += 250) {
+        const batch = todaysTemplates.slice(i, i + 250);
+        await this.prisma.$transaction(
+          async (tx) => {
+            // Serialize the check + insert across recurring workers; the lock is released on rollback too.
+            await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(18492, 73001)`;
+            // A parent may have edited/deleted the series after the first scan.
+            const currentTemplates = await tx.assignedChore.findMany({
+              where: { id: { in: batch.map((t) => t.id) } },
+            });
+            const activeBatch = currentTemplates.filter(
+              (t) =>
+                Array.isArray(t.repeatSchedule) &&
+                t.repeatSchedule.includes(currentDayStr) &&
+                t.dueDate <= endOfToday &&
+                (!t.endDate || t.endDate >= startOfToday) &&
+                !t.excludedDates?.includes(dateKey) &&
+                (isDev ||
+                  t.alarmTime === currentTime ||
+                  (currentTime === '00:00' && t.alarmTime === null)),
+            );
+            if (!activeBatch.length) return;
+            const existing = await tx.assignedChore.findMany({
+              where: {
+                baseChoreId: { in: activeBatch.map((t) => t.id) },
+                dueDate: { gte: startOfToday, lte: endOfToday },
               },
-            },
-          });
-
-          if (existingClone) continue;
-
-          // Sinh bản sao (clone) cho bé thực hiện hôm nay
-          await this.prisma.assignedChore.create({
-            data: {
-              familyId: template.familyId,
-              kidId: template.kidId,
-              parentId: template.parentId,
-              title: template.title,
-              starsReward: template.starsReward,
-              status: 'PENDING',
-              timeOfDay: template.timeOfDay,
-              alarmTime: template.alarmTime,
-              reminderOffset: template.reminderOffset,
-              streakTarget: template.streakTarget,
-              requireProof: template.requireProof,
-              aiReview: template.aiReview,
-              repeatSchedule: Prisma.DbNull, // Clone thì không lặp lại nữa
-              baseChoreId: template.id, // Liên kết lại với template gốc
-              dueDate: endOfToday, // Hạn chót là cuối ngày hôm nay
-            },
-          });
-
-          this.logger.log(
-            `Generated chore instance for template ID ${template.id} (Kid: ${template.kidId})`,
-          );
-        } catch (err) {
-          this.logger.error(
-            `Error cloning chore template ${template.id}:`,
-            err,
-          );
-        }
+              select: { baseChoreId: true },
+            });
+            const generated = new Set(existing.map((row) => row.baseChoreId));
+            const data: Prisma.AssignedChoreCreateManyInput[] = activeBatch
+              .filter((t) => !generated.has(t.id))
+              .map((template) => ({
+                familyId: template.familyId,
+                kidId: template.kidId,
+                parentId: template.parentId,
+                title: template.title,
+                starsReward: template.starsReward,
+                status: 'PENDING',
+                timeOfDay: template.timeOfDay,
+                alarmTime: template.alarmTime,
+                reminderOffset: template.reminderOffset,
+                streakTarget: template.streakTarget,
+                requireProof: template.requireProof,
+                aiReview: template.aiReview,
+                aiChoreType: template.aiChoreType,
+                repeatSchedule: Prisma.DbNull, // Clone thì không lặp lại nữa
+                baseChoreId: template.id, // Liên kết lại với template gốc
+                dueDate: endOfToday, // Hạn chót là cuối ngày hôm nay
+              }));
+            if (data.length > 0) await tx.assignedChore.createMany({ data });
+          },
+          { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+        );
       }
     } catch (error) {
       this.logger.error('Failed to run chore cron:', error);
@@ -156,6 +168,13 @@ export class ChoreCronService {
       );
 
       for (const chore of dueChores) {
+        // The recurring template is only a rule; reminders belong to its daily instance.
+        if (
+          !chore.baseChoreId &&
+          Array.isArray(chore.repeatSchedule) &&
+          chore.repeatSchedule.length > 0
+        )
+          continue;
         try {
           await this.notificationQueue.add(
             'send-push',

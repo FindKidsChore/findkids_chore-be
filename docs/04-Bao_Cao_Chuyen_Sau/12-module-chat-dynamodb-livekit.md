@@ -140,3 +140,49 @@ Thiết kế của chúng em tận dụng triệt để kiến trúc **Single-Ta
 
 **Kết quả & Tương lai (Outcome & Future work):**
 Tính năng không chỉ giải quyết triệt để vấn đề thông báo (chấm đỏ) bị sai lệch mà còn giúp trải nghiệm người dùng liền mạch hơn. Trong tương lai, chúng em có thể mở rộng cơ chế này qua WebSockets (Socket.io) để phát (broadcast) sự kiện "Đang gõ..." hoặc "Vừa xem xong" ngay trong thời gian thực (Real-time).
+
+---
+
+## 7. Hoàn thiện vòng đời cuộc gọi LiveKit
+
+### Phần 1: File đã tạo/chỉnh sửa
+
+- [MODIFY] `events.gateway.ts`: signaling an toàn, Redis TTL/busy state, distributed lock và cleanup.
+- [MODIFY] `redis.service.ts`: bổ sung primitive `SET EX NX` cho atomic lock đa instance.
+- [MODIFY] `call.controller.ts`: đồng bộ định dạng thread `FAMILY_<id>`.
+- [NEW] `events.gateway.spec.ts`: kiểm thử happy path, cross-family, group accept/reject đồng thời.
+- [MODIFY] Mobile `call.tsx`, `IncomingCallBanner.tsx`, `useCallStore.ts`: native media lifecycle và state machine.
+
+### Phần 2: Luồng kiến trúc
+
+```mermaid
+sequenceDiagram
+    actor Caller as Người gọi
+    boundary CallerApp as Mobile Caller
+    control Gateway as EventsGateway
+    database Redis as Redis Call State
+    boundary CalleeApp as Mobile Callee
+    control LiveKit as LiveKit SFU
+
+    Caller->>CallerApp: Chọn Audio/Video
+    CallerApp->>Gateway: call_initiate(callId, threadId)
+    Gateway->>Redis: Atomic lock session và busy keys có TTL
+    Gateway-->>CalleeApp: call_incoming
+    CalleeApp->>Gateway: call_accept(callId)
+    Gateway->>Redis: SET NX quyền accept, cập nhật CONNECTED
+    Gateway-->>CallerApp: call_accepted
+    CallerApp->>LiveKit: Publish media
+    CalleeApp->>LiveKit: Publish media
+    LiveKit-->>CallerApp: Remote tracks
+    LiveKit-->>CalleeApp: Remote tracks
+```
+
+### Phần 3: Kịch bản thuyết trình
+
+**Vấn đề:** LiveKit chỉ vận chuyển media, không tự cung cấp chuông gọi, accept/reject hay cơ chế chống gọi chéo gia đình.
+
+**Giải pháp:** Hệ thống tách signaling sang Socket.IO, cấp quyền media qua REST/LiveKit token và lưu lifecycle ngắn hạn trong Redis. Caller identity luôn lấy từ JWT đã xác thực, còn mọi recipient đều được kiểm tra theo `familyId`.
+
+**Điểm nhấn:** Kiến trúc này tách Control Plane (NestJS + Socket.IO + Redis) khỏi Media Plane (LiveKit SFU), hỗ trợ scale ngang, giảm tải NestJS và giữ hình ảnh trẻ em trong phạm vi gia đình. Redis `SET EX NX` bảo đảm chỉ một recipient thắng group call ngay cả khi hai request accept đến hai NestJS instance cùng lúc; rejection key theo từng user tránh lost update khi cả nhóm từ chối đồng thời.
+
+**Kết quả:** Hai thiết bị có thể gọi, nhận, từ chối, báo bận, timeout và cúp máy đồng bộ; mobile chủ động quản lý quyền, audio session và cleanup media native.

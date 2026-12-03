@@ -29,6 +29,7 @@ import { AiModule } from './modules/ai/ai.module';
     BullModule.forRootAsync({
       imports: [ConfigModule],
       useFactory: (configService: ConfigService) => ({
+        defaultJobOptions: { removeOnComplete: { count: 250 }, removeOnFail: { count: 100 } },
         connection: {
           host: configService.get<string>('REDIS_HOST'),
           port: configService.get<number>('REDIS_PORT'),

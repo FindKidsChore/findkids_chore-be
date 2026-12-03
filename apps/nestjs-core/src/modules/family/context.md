@@ -6,6 +6,7 @@ Module Family chịu trách nhiệm quản lý thông tin Gia đình và các th
 
 - Lấy thông tin gia đình kèm danh sách thành viên (getFamilyDetails).
 - Thêm thành viên mới vào gia đình (addFamilyMember).
+- Khi tạo bé từ onboarding, `parentAlias` (nếu gửi) cập nhật cho phụ huynh đang xác thực trong cùng giao dịch tạo bé. Dữ liệu thành viên trả thêm `displayName` ưu tiên bí danh, giữ nguyên `name` là tên hồ sơ.
 - Cập nhật thông tin gia đình & hồ sơ của trẻ (updateKidProfile).
 - Quản lý mã mời gia đình (Invite Code).
 - Xử lý luồng phụ huynh rời khỏi gia đình (leaveFamily).

@@ -1,49 +1,51 @@
-@startuml
-title Class Diagram: Cấu trúc Socket.io & LiveKit
+@startuml UC_Chat_VideoCall_Class
+title Sơ đồ Lớp - Signaling và cấp quyền LiveKit
+header Tham chiếu Usecase: Gọi thoại/video gia đình (UC_Chat_VideoCall)
+skinparam style strictuml
 
-package "Socket.io (Real-time)" {
-  class EventsGateway {
-    - jwtService: JwtService
-    - prisma: PrismaService
-    - redisService: RedisService
-    + handleConnection(client: Socket)
-    + handleDisconnect(client: Socket)
-    + broadcastNewMessage(threadId, messageData)
-    + broadcastUserTyping(threadId, userId, isTyping)
-    + handleLocationUpdate(payload, client)
-  }
+class EventsGateway {
+  - server: SocketIOServer
+  - prisma: PrismaService
+  - redisService: RedisService
+  + handleCallInitiate(payload, client): Promise<void>
+  + handleCallAccept(payload, client): Promise<void>
+  + handleCallReject(payload, client): Promise<void>
+  + handleCallCancel(payload, client): Promise<void>
+  + handleCallEnd(payload, client): Promise<void>
+  - resolveCallTargets(threadId, callerId, familyId): Promise<string[]>
+  - saveCallRecord(call, ttlSeconds): Promise<void>
+  - clearCallRecord(call): Promise<void>
 }
 
-package "Redis & Adapter" {
-  class RedisService {
-    - redisClient: Redis
-    + setPresence(userId, socketId)
-    + removePresence(userId, socketId)
-    + isOnline(userId): boolean
-  }
-
-  class RedisIoAdapter {
-    - pubClient: Redis
-    - subClient: Redis
-    + connectToRedis(host, port)
-    + createIOServer(port, options)
-  }
+class ActiveCallRecord {
+  + callId: string
+  + threadId: string
+  + roomName: string
+  + callerId: string
+  + callerName: string
+  + callType: AUDIO | VIDEO
+  + targetUserIds: string[]
+  + rejectedUserIds: string[]
+  + status: RINGING | CONNECTED
+  + createdAt: string
 }
 
-package "Call (WebRTC)" {
-  class CallController {
-    - callService: CallService
-    + getToken(req, roomName): {token, wsUrl}
-  }
-
-  class CallService {
-    - configService: ConfigService
-    + generateToken(roomName, userName, userId): string
-  }
+class CallController {
+  + getToken(request, roomName): Promise<LiveKitTokenResponse>
 }
 
-EventsGateway ..> RedisService : uses
-RedisIoAdapter ..> RedisService : depends on Redis
-CallController --> CallService : uses
+class CallService {
+  + generateToken(roomName, participantName, participantId): Promise<string>
+}
 
+class RedisService {
+  + setEx(key, ttl, value): Promise<OK>
+  + get(key): Promise<string | null>
+  + del(keys): Promise<number>
+}
+
+EventsGateway *-- ActiveCallRecord : quản lý lifecycle
+EventsGateway --> RedisService : lưu session/busy state
+CallController --> CallService : yêu cầu token
+CallController ..> EventsGateway : cùng bảo vệ participant/thread
 @enduml

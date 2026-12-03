@@ -1,109 +1,96 @@
+import asyncio
 import random
-import os
-import urllib.request
-from ultralytics import YOLO
-import app.grpc_server.ai_pb2 as ai_pb2
-import app.grpc_server.ai_pb2_grpc as ai_pb2_grpc
-from app.core.logger import setup_logging
+from time import perf_counter
+from uuid import UUID
+from loguru import logger
+from app.grpc_server import ai_pb2, ai_pb2_grpc
+from app.inference.chore_mapping import CHORE_CLASS_MAP
 
-logger = setup_logging()
-
-# Khởi tạo model YOLOv8n (nếu chưa có sẽ tự down)
-MODEL_PATH = "yolov8n.pt"
-try:
-    model = YOLO(MODEL_PATH)
-    logger.info(f"Loaded YOLO model from {MODEL_PATH}")
-except Exception as e:
-    logger.error(f"Error loading YOLO model: {e}")
-    model = None
 
 class AiServiceServicer(ai_pb2_grpc.AIServiceServicer):
-    """
-    gRPC Servicer xử lý các request phân tích hình ảnh từ NestJS Core.
-    Sử dụng kiến trúc Microservices để cô lập khối lượng tính toán (CPU Bound) của AI
-    khỏi luồng xử lý IO (I/O Bound) của API Node.js.
-    """
-    async def AnalyzeImage(self, request, context):
-        """
-        Hàm chính nhận ảnh việc nhà và đưa qua mô hình AI (YOLOv8) để phân tích.
-        
-        Quy trình xử lý (Call Flow):
-        1. Nhận URL ảnh từ NestJS qua gRPC request.
-        2. Tải ảnh tạm thời xuống bộ nhớ cục bộ bằng urllib.
-        3. Đưa ảnh qua mô hình YOLOv8 để nhận diện đối tượng (Object Detection).
-        4. Tính toán độ tin cậy (Confidence Score) của Bounding Box cao nhất.
-        5. Đưa ra quyết định:
-           - Tự động duyệt (Approved) nếu Confidence > 0.6.
-           - Đẩy về cho Phụ huynh duyệt tay nếu thấp hơn.
-        6. Dọn dẹp tệp ảnh tạm thời để tránh tràn ổ cứng.
-        
-        Cơ chế Fallback (An toàn): Nếu AI sập (model None), hệ thống vẫn trả kết quả 
-        (Mock) thay vì làm gãy (Crash) phía NodeJS REST API.
-        """
-        logger.info(f"Received request to analyze chore image: {request.choreType} with URL: {request.imageUrl}")
-        
-        is_approved = False
-        confidence = 0.0
-        message = "Không nhận diện được nội dung hợp lệ."
-        
-        # Nếu không có URL hợp lệ
-        if not request.imageUrl or not request.imageUrl.startswith("http"):
-            return ai_pb2.AnalyzeImageResponse(
-                isApproved=False,
-                confidence=0.0,
-                message="URL hình ảnh không hợp lệ."
-            )
-            
-        # Download hình ảnh tạm thời
-        temp_img_path = "temp_chore_img.jpg"
+    def __init__(self, engine, image_loader, settings):
+        self.engine = engine
+        self.image_loader = image_loader
+        self.settings = settings
+        self.active = None
+
+    def response(self, **kwargs):
+        return ai_pb2.AnalyzeImageResponse(modelVersion=getattr(self.engine, "version", "findkids-chore-v1"), **kwargs)
+
+    async def _analyze(self, request):
+        start = perf_counter()
         try:
-            urllib.request.urlretrieve(request.imageUrl, temp_img_path)
-            
-            if model:
-                # Thực hiện predict bằng YOLOv8
-                results = model(temp_img_path)
-                
-                # Logic xác định Approval:
-                # Trong thực tế, AI Model (YOLO) cần được huấn luyện Fine-Tuning với tệp dữ liệu hình ảnh 
-                # việc nhà thực tế (VD: Chổi quét, Bát đĩa rửa, Giường xếp gọn).
-                # Tại đây sử dụng mô hình mẫu YOLOv8n để kiểm chứng kiến trúc Pipeline.
-                if len(results) > 0 and len(results[0].boxes) > 0:
-                    # Lấy bounding box có confidence cao nhất
-                    best_box = max(results[0].boxes, key=lambda b: float(b.conf[0]))
-                    confidence = float(best_box.conf[0])
-                    
-                    if confidence > 0.6:
-                        is_approved = True
-                        message = f"Phân tích hoàn tất. Tìm thấy đối tượng với độ tin cậy {confidence:.2f}"
-                    elif confidence > 0.3:
-                        is_approved = False
-                        message = f"Độ tin cậy thấp ({confidence:.2f}). Cần phụ huynh duyệt lại."
-                    else:
-                        is_approved = False
-                        message = "AI không chắc chắn về hình ảnh này."
-                else:
-                    is_approved = False
-                    message = "Không phát hiện đối tượng liên quan trong ảnh."
+            image = await self.image_loader.download(request.imageUrl)
+        except Exception as error:
+            logger.warning("AI review stage=download error_type={}", type(error).__name__)
+            raise
+        downloaded = perf_counter()
+        logger.info("AI review stage=download duration_ms={:.0f}", (downloaded - start) * 1000)
+        try:
+            try:
+                result = await asyncio.to_thread(self.engine.analyze, image, request.choreType)
+            except Exception as error:
+                logger.warning("AI review stage=inference error_type={}", type(error).__name__)
+                raise
+            logger.info("AI review stage=inference duration_ms={:.0f}", (perf_counter() - downloaded) * 1000)
+            return self.response(isApproved=result.is_approved, confidence=result.confidence,
+                                 detectedLabel=result.detected_label, message=result.message,
+                                 route=getattr(result, "route", ""), feedback=getattr(result, "feedback", ""),
+                                 stateAnalysis=getattr(result, "analysis", ""),
+                                 rubricVersion=getattr(self.engine, "rubric_version", ""),
+                                 vlmModel=(self.settings.GEMINI_VLM_MODEL if self.settings.VLM_PROVIDER == "gemini"
+                                           else self.settings.LOCAL_VLM_MODEL) if getattr(result, "route", "") == "VLM" else "")
+        finally:
+            image.close()
+
+    async def AnalyzeImage(self, request, context):
+        started = perf_counter()
+        response = None
+        chore_type = request.choreType if request.choreType in CHORE_CLASS_MAP else "UNSUPPORTED"
+        try:
+            correlation = str(UUID(request.submissionId))
+        except (ValueError, AttributeError, TypeError):
+            correlation = "-"
+        try:
+            if chore_type == "UNSUPPORTED":
+                response = self.response(message="UNSUPPORTED_CHORE_TYPE")
+            elif not self.engine.ready:
+                response = self.response(message="AI_SERVICE_UNAVAILABLE")
+            # Bounded admission: a timed-out request keeps its slot until inference finishes.
+            elif self.active is not None and not self.active.done():
+                response = self.response(message="AI_BUSY")
             else:
-                # Fallback MOCK logic nếu không load được model
-                logger.warning("YOLO model not loaded, using Mock fallback logic.")
-                confidence = random.uniform(0.1, 0.99)
-                is_approved = confidence > 0.6
-                message = "Mock feedback."
-                
-            os.remove(temp_img_path)
-            
-        except Exception as e:
-            logger.error(f"Error processing image {request.imageUrl}: {e}")
-            message = "Lỗi trong quá trình xử lý hình ảnh."
+                self.active = asyncio.create_task(self._analyze(request))
+                self.active.add_done_callback(lambda task: task.exception() if not task.cancelled() else None)
+                try:
+                    response = await asyncio.wait_for(asyncio.shield(self.active),
+                                                      self.settings.AI_ANALYSIS_TIMEOUT_SECONDS)
+                except asyncio.TimeoutError:
+                    logger.warning("AI review stage=grpc_wait submission={} chore_type={} result=AI_TIMEOUT", correlation, chore_type)
+                    response = self.response(message="AI_TIMEOUT")
+                except Exception as error:
+                    # Exception messages may contain provider payloads or signed URLs.
+                    logger.warning("AI review stage=grpc_wait submission={} chore_type={} error_type={} result=AI_SERVICE_UNAVAILABLE",
+                                   correlation, chore_type, type(error).__name__)
+                    response = self.response(message="AI_SERVICE_UNAVAILABLE")
+            return response
+        finally:
+            logger.info("AI review submission={} version={} route={} chore_type={} result={} approved={} confidence={:.3f} duration_ms={:.0f}",
+                        correlation, response.modelVersion if response else "-", response.route if response else "-",
+                        chore_type, response.message if response else "CANCELLED",
+                        response.isApproved if response else False,
+                        response.confidence if response else 0,
+                        (perf_counter() - started) * 1000)
 
-        logger.info(f"Result - Approved: {is_approved}, Confidence: {confidence:.2f}")
+    async def HealthCheck(self, request, context):
+        healthy = self.engine.ready
+        if healthy and hasattr(self.engine, "vlm_ready"):
+            healthy = await asyncio.to_thread(self.engine.vlm_ready)
+        return ai_pb2.HealthCheckResponse(healthy=healthy, modelVersion=getattr(self.engine, "version", "findkids-chore-v1"))
 
-        return ai_pb2.AnalyzeImageResponse(
-            isApproved=is_approved,
-            confidence=confidence,
-            message=message
-        )
+    async def GenerateInsights(self, request, context):
+        # This RPC was referenced by clients but never implemented. Do not fabricate insights.
+        return ai_pb2.GenerateInsightsResponse(insightsJson="[]")
 
     async def GenerateFamilyRecap(self, request, context):
         """
@@ -128,9 +115,9 @@ class AiServiceServicer(ai_pb2_grpc.AIServiceServicer):
             Hôm nay gia đình đã hoàn thành {request.completedChoresCount} việc nhà và kiếm được {request.totalStarsEarned} Sao lấp lánh!
             """
             
-            logger.info("Calling Gemini 3.5 Flash Lite API...")
+            logger.info("Calling Gemini recap model...")
             response = client.models.generate_content(
-                model='gemini-3.5-flash-lite',
+                model=settings.GEMINI_RECAP_MODEL,
                 contents=prompt,
             )
             
@@ -154,7 +141,7 @@ class AiServiceServicer(ai_pb2_grpc.AIServiceServicer):
         """
         Sử dụng Gemini để nhận diện ý định "Lời hứa phần thưởng" trong câu chat.
         """
-        logger.info(f"Received request to DetectPromiseIntent for content: {request.content}")
+        logger.info("Received promise intent request")
         try:
             from google import genai
             from google.genai import types
@@ -175,7 +162,7 @@ class AiServiceServicer(ai_pb2_grpc.AIServiceServicer):
             
             # Yêu cầu trả về dạng JSON Structure
             response = client.models.generate_content(
-                model='gemini-2.5-flash',
+                model=settings.GEMINI_CHAT_INTENT_MODEL,
                 contents=prompt,
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
@@ -193,7 +180,7 @@ class AiServiceServicer(ai_pb2_grpc.AIServiceServicer):
             
             import json
             data = json.loads(response.text)
-            logger.info(f"Gemini intent result: {data}")
+            logger.info("Promise intent analysis complete")
             
             return ai_pb2.DetectPromiseIntentResponse(
                 isPromise=data.get('isPromise', False),

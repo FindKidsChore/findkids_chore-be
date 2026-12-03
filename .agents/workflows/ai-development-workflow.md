@@ -1,55 +1,41 @@
 ---
-description: 
+description: Quy trình phát triển backend phù hợp với repository hiện tại
 ---
 
-# WORKFLOW: QUY TRÌNH PHÁT TRIỂN TÍNH NĂNG MỚI DÀNH CHO AI (AI DEVELOPMENT WORKFLOW)
+# Backend Development Workflow
 
-Để đảm bảo tính tổ chức, tránh sai sót và quản lý mã nguồn chặt chẽ, AI **BẮT BUỘC** phải tuân thủ quy trình sau mỗi khi nhận yêu cầu code một tính năng (feature) hoặc sửa lỗi (bug/fix) mới:
+Root `AGENTS.md` và `.agents/skills/findkids-backend-development/SKILL.md` là hướng dẫn ưu tiên. Workflow này không tự cấp quyền tạo branch, commit, push hoặc deployment.
 
-## 1. Đọc Bối Cảnh và Lập Kế Hoạch (Context & Planning)
+## 1. Hiểu phạm vi
 
-- Đối với các tính năng hoặc module đã từng được phát triển trước đó, AI **BẮT BUỘC** phải tìm và đọc kỹ file `context.md` của module đó để hiểu rõ kiến trúc và logic hiện tại trước khi suy nghĩ phương án.
-- Sau khi nắm rõ bối cảnh, AI **BẮT BUỘC** phải phân tích yêu cầu của User và tạo một **Bản Kế Hoạch Triển Khai (Implementation Plan)** chi tiết.
-- Trình bày kế hoạch này và đợi User xem xét. AI **KHÔNG ĐƯỢC PHÉP** tự ý viết code, sửa file hay thực thi lệnh khi kế hoạch chưa được User chốt (approve).
+- Đọc module, `context.md` nếu có, DTO/schema, caller, test và migration liên quan.
+- Xác định database/infrastructure thật được dùng trong luồng: Prisma, MongoDB, DynamoDB, Redis, BullMQ, Socket.IO, LiveKit hoặc gRPC.
+- Với thay đổi API Mobile-facing, kiểm tra tác động Swagger và Orval.
+- Lập kế hoạch nội bộ phù hợp độ phức tạp; chỉ cần chờ phê duyệt riêng khi người dùng yêu cầu plan trước hoặc quyết định còn thiếu làm thay đổi đáng kể kết quả.
 
-## 2. Tạo và Chuyển Nhánh (Git Branching)
+## 2. Thực thi
 
-- **Chỉ sau khi User đã chốt bản kế hoạch**, AI mới được tiến hành bước tiếp theo.
-- Trước khi thực hiện viết hoặc sửa bất kỳ dòng code nào, AI **BẮT BUỘC** phải tạo và chuyển sang một nhánh Git mới tương ứng với tính năng/lỗi đó.
-- Tên nhánh phải tuân thủ quy tắc quy định tại file `git-standards.md` (Ví dụ: `git checkout -b feature/auth-login` hoặc `git checkout -b bugfix/fix-jwt-error`).
+- Giữ controller mỏng, đặt nghiệp vụ trong service và bảo toàn ranh giới authorization/transaction/idempotency.
+- Không tạo branch hoặc thay đổi Git history nếu chưa được yêu cầu.
+- Không sửa migration đã áp dụng hoặc generated client bằng tay.
+- Nếu dùng mass edit, kiểm tra diff và các trường hợp ngoại lệ sau khi chạy.
+- Comment/JSDoc cho invariant, concurrency, retry hoặc public contract phức tạp; không bắt buộc comment mọi hàm.
 
-## 3. Thực Thi Code (Execution)
+## 3. Xác minh
 
-- Sau khi đã chắc chắn đang ở đúng nhánh (branch) mới tạo và có kế hoạch đã được duyệt, AI mới chính thức bắt đầu thực thi việc sinh code, sửa file và áp dụng các thay đổi vào hệ thống.
-- **Kiểm tra Hậu kiểm (Post-validation) với Script:** Nếu AI sử dụng các đoạn Script tự động để sửa đổi file hàng loạt (Mass Edit/Regex), AI **BẮT BUỘC** phải kiểm tra kỹ các trường hợp ngoại lệ (Edge cases) hoặc dùng công cụ View File kiểm tra ngẫu nhiên để đảm bảo script không bỏ sót. Tuyệt đối không tự tin 100% vào Script.
-- **Kiểm tra Kỹ năng (Skill Checks):** Trước khi bắt tay vào viết code, AI **BẮT BUỘC** phải rà soát qua thư mục `.agents/skills/` (Ví dụ: `swagger-documentation`) để xem dự án có yêu cầu bắt buộc nào về mặt kỹ thuật không. AI phải áp dụng chính xác các thư viện, decorator và kiến trúc đã được quy định trong các file SKILL này.
-- **Quy tắc Comment Code:** Trong quá trình viết code, AI **BẮT BUỘC** phải thêm các comment (chú thích) rõ ràng cho các dòng code xử lý logic phức tạp, đồng thời phải viết comment chuẩn (như JSDoc/Docstring) để giải thích chi tiết mục đích và chức năng của các hàm. Điều này đảm bảo User hoặc các AI khác khi đọc lại code sau này sẽ hiểu ngay lập tức.
+- Chạy build, unit test và E2E theo phạm vi/rủi ro và theo dependency sẵn có.
+- Script lint có `--fix`; kiểm tra diff sau khi chạy.
+- Không tuyên bố đã kiểm thử integration nếu service phụ thuộc không khả dụng.
+- Kiểm tra Swagger/contract khi endpoint thay đổi và regenerate Mobile Orval khi có artifact phù hợp.
 
-## 4. Cập Nhật Kho Tài Liệu Học Thuật & Bối Cảnh (Documentation Updates)
+## 4. Tài liệu khóa luận
 
-- Ngay sau khi hoàn thành code, AI **BẮT BUỘC** phải cập nhật lại file `context.md` của module vừa xử lý để bảo toàn "bộ não" kỹ thuật cho các lần làm việc sau (tham khảo `feature-context.md`).
-- **Cập nhật Mục lục (README/Index):** BẤT CỨ KHI NÀO AI thêm mới, xóa bỏ, hoặc gộp (merge) các file trong một thư mục (đặc biệt là `docs/`), AI **BẮT BUỘC** phải rà soát và cập nhật file `README.md` hoặc file Mục lục của thư mục đó (nếu có) để đảm bảo đồng bộ.
-- Đặc biệt chú ý hệ thống thư mục `docs/`. Vì dự án phục vụ cho việc học tập, nghiên cứu khoa học và bảo vệ Khóa luận, AI **BẮT BUỘC** phải rà soát và tự động sinh thêm/cập nhật tài liệu vào các thư mục sau (nếu tính năng có liên quan):
-  - **LƯU Ý VỀ MERMAID:** Mọi sơ đồ sinh ra trong các file Markdown (`.md`) thuộc thư mục `docs/` **BẮT BUỘC** phải tuân thủ quy tắc tại `rules/mermaid-diagram-standards.md`.
-  - **`docs/03-Thiet_Ke_Tinh_Nang/UC_<Tên_Usecase>/`**: [QUAN TRỌNG TỐI CAO] AI **BẮT BUỘC** phải đọc và tuân thủ tuyệt đối bộ luật tại `rules/feature-diagram-standards.md` để sinh ra bộ 3 sơ đồ PlantUML (Activity, Sequence, Class) vào thư mục riêng biệt, trong đó bắt buộc phải có thẻ Header ghi chú tính năng tham chiếu tới Usecase nào.
-  - **`docs/03-Thiet_Ke_Tinh_Nang/`**: [QUAN TRỌNG] AI **BẮT BUỘC** phải tuân thủ luật tại `rules/code-flow-documentation-standards.md` để sinh ra tài liệu giải thích luồng code (Code Flow) phục vụ ôn tập, trong đó BẮT BUỘC phải có siêu liên kết tương đối (Relative Path) trỏ trực tiếp đến số dòng code.
-  - **`docs/02-Kien_Truc_He_Thong/`**: [QUAN TRỌNG] Nếu tính năng mới sinh ra thêm Actor mới, Use Case mới, hoặc Table/Model mới, AI **BẮT BUỘC** phải mò vào thư mục này để nối thêm/sửa đổi các file sơ đồ tổng quan của toàn bộ hệ thống (`overall_usecase.puml`, `overall_class_diagram.puml`, `overall_database_erd.puml`) để đảm bảo tính nhất quán của hệ thống tài liệu.
-  - `docs/03-Thiet_Ke_Tinh_Nang/`: Viết tài liệu giải thích các quyết định thiết kế kiến trúc, thuật toán lõi, hoặc cách giải quyết vấn đề khó (ví dụ: gRPC vs REST, Race Condition, Cronjob Pattern).
-  - `docs/02-Kien_Truc_He_Thong/`: Nếu có cập nhật về cấu trúc CSDL (thêm/sửa bảng) hoặc mô hình mạng lưới, phải cập nhật file ERD/Topology tại đây.
-  - `docs/api-specs/`: Nếu có REST API hoặc gRPC Contract mới, phải cập nhật tài liệu đặc tả tương ứng.
-  - `docs/01-Co_So_Ly_Thuyet/`: Nếu dùng công nghệ/thư viện mới, sinh file giải thích lý thuyết (tuân thủ `concept-documentation.md`).
+- Áp dụng `.agents/rules/thesis-documentation.md` khi thay đổi là use case mới, thay đổi kiến trúc hoặc làm tài liệu hiện tại sai.
+- Mermaid và PlantUML phải theo các rule render tương ứng.
+- Cập nhật `context.md`, ERD, API spec hoặc mục lục khi thay đổi thực sự ảnh hưởng nội dung đó; không tạo tài liệu/sơ đồ hình thức cho bugfix nhỏ.
 
-## 5. Tổng Kết và Thuyết Trình (Feature Presentation)
+## 5. Bàn giao
 
-- Cuối cùng, AI **BẮT BUỘC** phải thực thi quy trình tại file `feature-presentation.md` để tạo báo cáo tổng kết và kịch bản thuyết trình bảo vệ trước hội đồng (lưu vào `docs/04-Bao_Cao_Chuyen_Sau/`).
-
-## 6. Quy Tắc Chặt Chẽ Về Lưu Trữ (Commit & Push)
-
-- AI **TUYỆT ĐỐI KHÔNG ĐƯỢC TỰ ĐỘNG** thực hiện lệnh `git commit` hay `git push` sau khi code xong.
-- Các lệnh lưu lịch sử mã nguồn (commit/push) chỉ được phép thực thi **KHI VÀ CHỈ KHI** User có yêu cầu rõ ràng. Mặc định AI chỉ được viết code và dừng lại chờ User đánh giá.
-
-## 7. Quy trình Đóng Phiên Làm Việc (Session Wrap-up)
-
-- BẤT CỨ KHI NÀO User thông báo đi vắng, đi ngủ, hoặc sử dụng từ khóa **"Nghỉ ngơi"**, AI **BẮT BUỘC** phải chủ động tổng hợp toàn bộ các công việc (code, fix bug, docs, tối ưu hóa) đã làm được trong phiên đó và sinh ra một **Mẫu Task GitHub (GitHub Issue/Task Markdown)**.
-- Mẫu này phải chứa đầy đủ: Tiêu đề, Story Points, Sprint (đã được cài đặt 2 tuần, bắt đầu từ 20/6/2026), Status (Done), Start date, Target date, Mô tả chi tiết, Danh sách công việc (Checklist), và Tiêu chí nghiệm thu (Acceptance Criteria).
-- Mục đích là để User có sẵn nội dung chuẩn mực dán ngay lên Project/Kanban Board để báo cáo tiến độ.
+- Báo cáo file đã đổi, hành vi, migration/contract impact và lệnh kiểm tra đã chạy.
+- Nêu rõ kiểm thử nào chưa chạy và lý do.
+- Chỉ commit/push khi người dùng yêu cầu rõ ràng.

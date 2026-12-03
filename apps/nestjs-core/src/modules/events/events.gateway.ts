@@ -14,6 +14,37 @@ import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
 import { RedisService } from '../../shared/redis/redis.service';
+import { NotificationService } from '../notifications/notification.service';
+
+type CallType = 'AUDIO' | 'VIDEO';
+type CallStatus = 'RINGING' | 'CONNECTED';
+type CallMode = 'DIRECT' | 'GROUP';
+
+interface CallSignalPayload {
+  callId: string;
+  threadId: string;
+  roomName: string;
+  callType: CallType;
+  callMode?: CallMode;
+}
+
+interface ActiveCallRecord extends CallSignalPayload {
+  callMode: CallMode;
+  callerId: string;
+  callerName: string;
+  callerAvatarUrl?: string;
+  familyId: string;
+  targetUserIds: string[];
+  participantUserIds: string[];
+  rejectedUserIds: string[];
+  status: CallStatus;
+  createdAt: string;
+  lastHeartbeatAt?: string;
+  connectedAt?: string;
+}
+
+const CALL_TTL_SECONDS = 120;
+const CONNECTED_CALL_TTL_SECONDS = 90;
 
 /**
  * Gateway quản lý kết nối WebSocket cho toàn bộ hệ thống FINDKIDS CHORE.
@@ -38,6 +69,7 @@ export class EventsGateway
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
     private readonly redisService: RedisService,
+    private readonly notificationService: NotificationService,
   ) {}
 
   /**
@@ -100,7 +132,7 @@ export class EventsGateway
         client.join(familyId);
 
         // Room riêng cho Thread Chat
-        client.join(`thread:FAMILY#${familyId}`);
+        client.join(this.chatRooms(`FAMILY_${familyId}`)[0]);
         this.logger.log(`Client ${client.id} joined family rooms ${familyId}`);
       }
 
@@ -143,6 +175,614 @@ export class EventsGateway
     }
   }
 
+  /**
+   * Khởi tạo tín hiệu cuộc gọi sau khi xác minh thread và danh tính từ JWT.
+   * Caller identity luôn lấy từ socket để client không thể giả mạo người gọi.
+   */
+  @SubscribeMessage('call_initiate')
+  async handleCallInitiate(
+    @MessageBody() payload: CallSignalPayload,
+    @ConnectedSocket() client: Socket,
+  ) {
+    const caller = this.getAuthenticatedCallUser(client);
+    if (!caller || !this.isValidCallPayload(payload)) return;
+
+    const targetUserIds = await this.resolveCallTargets(
+      payload.threadId,
+      caller.sub,
+      caller.familyId,
+    );
+    if (targetUserIds.length === 0) {
+      client.emit('call_error', {
+        callId: payload.callId,
+        message: 'Không tìm thấy thành viên hợp lệ trong cuộc trò chuyện.',
+      });
+      return;
+    }
+
+    const callerLockKey = `call:active:user:${caller.sub}`;
+    const callerLockAcquired = await this.redisService.setIfAbsent(
+      callerLockKey,
+      CALL_TTL_SECONDS,
+      payload.callId,
+    );
+    if (!callerLockAcquired) {
+      client.emit('call_busy', { callId: payload.callId });
+      return;
+    }
+
+    const targetLockResults = await Promise.all(
+      targetUserIds.map(async (userId) => ({
+        userId,
+        acquired: await this.redisService.setIfAbsent(
+          `call:active:user:${userId}`,
+          CALL_TTL_SECONDS,
+          payload.callId,
+        ),
+      })),
+    );
+    const availableTargetIds = targetLockResults
+      .filter(({ acquired }) => acquired)
+      .map(({ userId }) => userId);
+    if (availableTargetIds.length === 0) {
+      await this.redisService.del(callerLockKey);
+      client.emit('call_busy', { callId: payload.callId });
+      return;
+    }
+    const user = await this.prisma.user.findUnique({
+      where: { id: caller.sub },
+      select: { name: true, parentAlias: true, avatarUrl: true },
+    });
+    const record: ActiveCallRecord = {
+      ...payload,
+      callMode: payload.threadId.startsWith('FAMILY_') ? 'GROUP' : 'DIRECT',
+      callerId: caller.sub,
+      callerName: user?.parentAlias || user?.name || 'Người thân',
+      callerAvatarUrl: user?.avatarUrl || undefined,
+      familyId: caller.familyId,
+      targetUserIds: availableTargetIds,
+      participantUserIds: [caller.sub],
+      rejectedUserIds: [],
+      status: 'RINGING',
+      createdAt: new Date().toISOString(),
+    };
+
+    await this.saveCallRecord(record, CALL_TTL_SECONDS);
+    await Promise.all([
+      this.redisService.setEx(
+        `call:room:${record.roomName}`,
+        CALL_TTL_SECONDS,
+        record.callId,
+      ),
+      this.redisService.addSetMember(
+        `call:participants:${record.callId}`,
+        caller.sub,
+        CALL_TTL_SECONDS,
+      ),
+    ]);
+    await this.persistCallLog('create', record.callId, () =>
+      this.prisma.callLog.create({
+        data: {
+          callId: record.callId,
+          familyId: record.familyId,
+          threadId: record.threadId,
+          callerId: record.callerId,
+          targetUserIds: record.targetUserIds,
+          participantUserIds: [record.callerId],
+          callMode: record.callMode,
+          callType: record.callType,
+        },
+      }),
+    );
+    availableTargetIds.forEach((userId) => {
+      this.server.to(`USER#${userId}`).emit('call_incoming', record);
+    });
+    await Promise.allSettled(
+      availableTargetIds.map((userId) =>
+        this.notificationService.queuePush({
+          userId,
+          title: `${record.callerName} đang gọi`,
+          body:
+            record.callType === 'VIDEO'
+              ? 'Cuộc gọi video gia đình đang chờ bạn.'
+              : 'Cuộc gọi thoại gia đình đang chờ bạn.',
+          data: {
+            type: 'INCOMING_CALL',
+            callId: record.callId,
+            threadId: record.threadId,
+            roomName: record.roomName,
+            callType: record.callType,
+            callMode: record.callMode,
+            callerId: record.callerId,
+            callerName: record.callerName,
+            callerAvatarUrl: record.callerAvatarUrl || '',
+          },
+        }),
+      ),
+    );
+    client.emit('call_ringing', record);
+  }
+
+  /** Chấp nhận cuộc gọi; direct call chỉ một người thắng, group call cho phép nhiều người join. */
+  @SubscribeMessage('call_accept')
+  async handleCallAccept(
+    @MessageBody() payload: { callId: string },
+    @ConnectedSocket() client: Socket,
+  ) {
+    const user = this.getAuthenticatedCallUser(client);
+    const call = user ? await this.getCallRecord(payload?.callId) : null;
+    if (
+      !user ||
+      !call ||
+      !['RINGING', 'CONNECTED'].includes(call.status) ||
+      !call.targetUserIds.includes(user.sub)
+    )
+      return;
+
+    if (call.callMode === 'DIRECT') {
+      const accepted = await this.redisService.setIfAbsent(
+        `call:accepted:${call.callId}`,
+        CONNECTED_CALL_TTL_SECONDS,
+        user.sub,
+      );
+      if (!accepted) {
+        client.emit('call_cancelled', {
+          callId: call.callId,
+          reason: 'ANSWERED_ELSEWHERE',
+        });
+        return;
+      }
+    }
+
+    const joined = await this.redisService.addSetMember(
+      `call:participants:${call.callId}`,
+      user.sub,
+      CONNECTED_CALL_TTL_SECONDS,
+    );
+    if (!joined && call.participantUserIds.includes(user.sub)) return;
+
+    const unansweredTargetIds = call.targetUserIds.filter(
+      (targetId) => targetId !== user.sub,
+    );
+    call.status = 'CONNECTED';
+    call.lastHeartbeatAt = new Date().toISOString();
+    call.connectedAt = call.lastHeartbeatAt;
+    const connectedAt = new Date(call.connectedAt);
+    call.participantUserIds = await this.redisService.getSetMembers(
+      `call:participants:${call.callId}`,
+    );
+    await this.saveCallRecord(call, CONNECTED_CALL_TTL_SECONDS);
+    await Promise.all([
+      this.redisService.setEx(
+        `call:active:user:${call.callerId}`,
+        CONNECTED_CALL_TTL_SECONDS,
+        call.callId,
+      ),
+      this.redisService.setEx(
+        `call:active:user:${user.sub}`,
+        CONNECTED_CALL_TTL_SECONDS,
+        call.callId,
+      ),
+      ...(call.callMode === 'DIRECT'
+        ? unansweredTargetIds.map((targetId) =>
+            this.redisService.del(`call:active:user:${targetId}`),
+          )
+        : []),
+    ]);
+    await this.persistCallLog('connect', call.callId, () =>
+      this.prisma.callLog.update({
+        where: { callId: call.callId },
+        data: {
+          status: 'CONNECTED',
+          acceptedBy: user.sub,
+          participantUserIds: call.participantUserIds,
+          connectedAt,
+        },
+      }),
+    );
+
+    this.emitToCallParticipants(call, 'call_accepted', {
+      ...call,
+      acceptedBy: user.sub,
+    });
+    if (call.callMode === 'DIRECT') {
+      unansweredTargetIds.forEach((targetId) => {
+        this.server.to(`USER#${targetId}`).emit('call_cancelled', {
+          callId: call.callId,
+          reason: 'ANSWERED_ELSEWHERE',
+        });
+      });
+      await this.queueCallStatePush(
+        unansweredTargetIds,
+        call,
+        'CALL_ANSWERED_ELSEWHERE',
+        'Cuộc gọi đã được nhận',
+        'Một thiết bị hoặc thành viên khác đã nhận cuộc gọi.',
+      );
+    }
+  }
+
+  /** Gia hạn session khi participant vẫn còn ở trong phòng LiveKit. */
+  @SubscribeMessage('call_heartbeat')
+  async handleCallHeartbeat(
+    @MessageBody() payload: { callId: string },
+    @ConnectedSocket() client: Socket,
+  ) {
+    const user = this.getAuthenticatedCallUser(client);
+    const call = user ? await this.getCallRecord(payload?.callId) : null;
+    const participantIds = call
+      ? await this.redisService.getSetMembers(
+          `call:participants:${call.callId}`,
+        )
+      : [];
+    if (
+      !user ||
+      !call ||
+      call.status !== 'CONNECTED' ||
+      !participantIds.includes(user.sub)
+    )
+      return;
+
+    call.lastHeartbeatAt = new Date().toISOString();
+    call.participantUserIds = participantIds;
+    await this.saveCallRecord(call, CONNECTED_CALL_TTL_SECONDS);
+    await Promise.all([
+      this.redisService.setEx(
+        `call:room:${call.roomName}`,
+        CONNECTED_CALL_TTL_SECONDS,
+        call.callId,
+      ),
+      ...participantIds.map((userId) =>
+        this.redisService.setEx(
+          `call:active:user:${userId}`,
+          CONNECTED_CALL_TTL_SECONDS,
+          call.callId,
+        ),
+      ),
+    ]);
+    client.emit('call_heartbeat_ack', {
+      callId: call.callId,
+      expiresInSeconds: CONNECTED_CALL_TTL_SECONDS,
+    });
+  }
+
+  /** Từ chối cuộc gọi mà không làm kết thúc chuông của thành viên nhóm khác. */
+  @SubscribeMessage('call_reject')
+  async handleCallReject(
+    @MessageBody() payload: { callId: string },
+    @ConnectedSocket() client: Socket,
+  ) {
+    const user = this.getAuthenticatedCallUser(client);
+    const call = user ? await this.getCallRecord(payload?.callId) : null;
+    if (
+      !user ||
+      !call ||
+      (call.status !== 'RINGING' && call.callMode !== 'GROUP') ||
+      !call.targetUserIds.includes(user.sub)
+    )
+      return;
+
+    await this.redisService.setEx(
+      `call:rejected:${call.callId}:${user.sub}`,
+      CALL_TTL_SECONDS,
+      '1',
+    );
+    await this.redisService.del(`call:active:user:${user.sub}`);
+    const rejectionStates = await Promise.all(
+      call.targetUserIds.map(async (targetId) => ({
+        targetId,
+        rejected: Boolean(
+          await this.redisService.get(
+            `call:rejected:${call.callId}:${targetId}`,
+          ),
+        ),
+      })),
+    );
+    call.rejectedUserIds = rejectionStates
+      .filter(({ rejected }) => rejected)
+      .map(({ targetId }) => targetId);
+    const everyoneRejected = rejectionStates.every(({ rejected }) => rejected);
+
+    this.server.to(`USER#${call.callerId}`).emit('call_rejected', {
+      callId: call.callId,
+      rejectedBy: user.sub,
+      isFinal: everyoneRejected && call.status === 'RINGING',
+    });
+    if (everyoneRejected && call.status === 'RINGING') {
+      await this.persistCallLog('reject', call.callId, () =>
+        this.prisma.callLog.update({
+          where: { callId: call.callId },
+          data: {
+            status: 'REJECTED',
+            endedAt: new Date(),
+            endReason: 'ALL_RECIPIENTS_REJECTED',
+          },
+        }),
+      );
+      await this.clearCallRecord(call);
+    } else await this.saveCallRecord(call, CALL_TTL_SECONDS);
+  }
+
+  /** Caller hủy khi cuộc gọi vẫn đang đổ chuông. */
+  @SubscribeMessage('call_cancel')
+  async handleCallCancel(
+    @MessageBody() payload: { callId: string; reason?: 'MISSED' },
+    @ConnectedSocket() client: Socket,
+  ) {
+    const user = this.getAuthenticatedCallUser(client);
+    const call = user ? await this.getCallRecord(payload?.callId) : null;
+    if (
+      !user ||
+      !call ||
+      call.status !== 'RINGING' ||
+      call.callerId !== user.sub
+    )
+      return;
+
+    this.emitToCallParticipants(call, 'call_cancelled', {
+      callId: call.callId,
+    });
+    await this.queueCallStatePush(
+      call.targetUserIds,
+      call,
+      'CALL_CANCELLED',
+      'Cuộc gọi đã kết thúc',
+      'Người gọi đã hủy cuộc gọi.',
+    );
+    await this.persistCallLog('cancel', call.callId, () =>
+      this.prisma.callLog.update({
+        where: { callId: call.callId },
+        data: {
+          status: payload.reason === 'MISSED' ? 'MISSED' : 'CANCELLED',
+          endedAt: new Date(),
+          endReason: payload.reason || 'CALLER_CANCELLED',
+        },
+      }),
+    );
+    await this.clearCallRecord(call);
+  }
+
+  /** Đồng bộ thao tác cúp máy tới tất cả participant và giải phóng busy state. */
+  @SubscribeMessage('call_end')
+  async handleCallEnd(
+    @MessageBody() payload: { callId: string },
+    @ConnectedSocket() client: Socket,
+  ) {
+    const user = this.getAuthenticatedCallUser(client);
+    const call = user ? await this.getCallRecord(payload?.callId) : null;
+    const participantIds = call ? [call.callerId, ...call.targetUserIds] : [];
+    if (!user || !call || !participantIds.includes(user.sub)) return;
+
+    this.emitToCallParticipants(call, 'call_ended', {
+      callId: call.callId,
+      endedBy: user.sub,
+    });
+    await this.queueCallStatePush(
+      participantIds.filter((participantId) => participantId !== user.sub),
+      call,
+      'CALL_ENDED',
+      'Cuộc gọi đã kết thúc',
+      'Cuộc gọi gia đình vừa kết thúc.',
+    );
+    const endedAt = new Date();
+    const connectedAt = call.connectedAt ? new Date(call.connectedAt) : null;
+    await this.persistCallLog('end', call.callId, () =>
+      this.prisma.callLog.update({
+        where: { callId: call.callId },
+        data: {
+          status: 'ENDED',
+          endedAt,
+          durationSeconds: connectedAt
+            ? Math.max(
+                0,
+                Math.floor((endedAt.getTime() - connectedAt.getTime()) / 1000),
+              )
+            : 0,
+          endReason: `ENDED_BY:${user.sub}`,
+        },
+      }),
+    );
+    await this.clearCallRecord(call);
+  }
+
+  /** Rời conference mà không kết thúc phòng của các thành viên còn lại. */
+  @SubscribeMessage('call_leave')
+  async handleCallLeave(
+    @MessageBody() payload: { callId: string },
+    @ConnectedSocket() client: Socket,
+  ) {
+    const user = this.getAuthenticatedCallUser(client);
+    const call = user ? await this.getCallRecord(payload?.callId) : null;
+    const currentParticipantIds = call
+      ? await this.redisService.getSetMembers(
+          `call:participants:${call.callId}`,
+        )
+      : [];
+    if (
+      !user ||
+      !call ||
+      call.callMode !== 'GROUP' ||
+      !currentParticipantIds.includes(user.sub)
+    )
+      return;
+
+    await Promise.all([
+      this.redisService.removeSetMember(
+        `call:participants:${call.callId}`,
+        user.sub,
+      ),
+      this.redisService.del(`call:active:user:${user.sub}`),
+    ]);
+    call.participantUserIds = await this.redisService.getSetMembers(
+      `call:participants:${call.callId}`,
+    );
+    this.emitToCallParticipants(call, 'call_participant_left', {
+      callId: call.callId,
+      userId: user.sub,
+      participantUserIds: call.participantUserIds,
+    });
+
+    if (call.participantUserIds.length > 0) {
+      await this.saveCallRecord(call, CONNECTED_CALL_TTL_SECONDS);
+      await this.persistCallLog('leave', call.callId, () =>
+        this.prisma.callLog.update({
+          where: { callId: call.callId },
+          data: { participantUserIds: call.participantUserIds },
+        }),
+      );
+      return;
+    }
+
+    const endedAt = new Date();
+    const connectedAt = call.connectedAt ? new Date(call.connectedAt) : null;
+    await this.persistCallLog('finish conference', call.callId, () =>
+      this.prisma.callLog.update({
+        where: { callId: call.callId },
+        data: {
+          status: 'ENDED',
+          participantUserIds: [],
+          endedAt,
+          durationSeconds: connectedAt
+            ? Math.max(
+                0,
+                Math.floor((endedAt.getTime() - connectedAt.getTime()) / 1000),
+              )
+            : 0,
+          endReason: 'LAST_PARTICIPANT_LEFT',
+        },
+      }),
+    );
+    await this.clearCallRecord(call);
+  }
+
+  private getAuthenticatedCallUser(client: Socket) {
+    const user = client.data?.user;
+    if (!user?.sub || !user?.familyId) return null;
+    return user as { sub: string; familyId: string };
+  }
+
+  private isValidCallPayload(payload?: CallSignalPayload): boolean {
+    return Boolean(
+      payload &&
+      typeof payload.callId === 'string' &&
+      payload.callId.length >= 8 &&
+      payload.callId.length <= 128 &&
+      typeof payload.threadId === 'string' &&
+      payload.threadId.length > 0 &&
+      payload.threadId.length <= 256 &&
+      payload.roomName === payload.threadId &&
+      (payload.callType === 'AUDIO' || payload.callType === 'VIDEO'),
+    );
+  }
+
+  private async resolveCallTargets(
+    threadId: string,
+    callerId: string,
+    familyId: string,
+  ): Promise<string[]> {
+    if (threadId === `FAMILY_${familyId}`) {
+      const members = await this.prisma.user.findMany({
+        where: { familyId, id: { not: callerId } },
+        select: { id: true },
+      });
+      return members.map(({ id }) => id);
+    }
+
+    const directUserIds = threadId.split('_');
+    if (directUserIds.length !== 2 || !directUserIds.includes(callerId)) {
+      return [];
+    }
+    const targetId = directUserIds.find((id) => id !== callerId);
+    if (!targetId) return [];
+    const target = await this.prisma.user.findFirst({
+      where: { id: targetId, familyId },
+      select: { id: true },
+    });
+    return target ? [target.id] : [];
+  }
+
+  private async getCallRecord(
+    callId?: string,
+  ): Promise<ActiveCallRecord | null> {
+    if (!callId) return null;
+    const raw = await this.redisService.get(`call:session:${callId}`);
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as ActiveCallRecord;
+    } catch {
+      return null;
+    }
+  }
+
+  private async saveCallRecord(
+    call: ActiveCallRecord,
+    ttlSeconds: number,
+  ): Promise<void> {
+    await this.redisService.setEx(
+      `call:session:${call.callId}`,
+      ttlSeconds,
+      JSON.stringify(call),
+    );
+  }
+
+  private emitToCallParticipants(
+    call: ActiveCallRecord,
+    event: string,
+    payload: Record<string, unknown>,
+  ): void {
+    [call.callerId, ...call.targetUserIds].forEach((userId) => {
+      this.server.to(`USER#${userId}`).emit(event, payload);
+    });
+  }
+
+  private async clearCallRecord(call: ActiveCallRecord): Promise<void> {
+    await this.redisService.del([
+      `call:session:${call.callId}`,
+      `call:accepted:${call.callId}`,
+      `call:active:user:${call.callerId}`,
+      `call:room:${call.roomName}`,
+      `call:participants:${call.callId}`,
+      ...call.targetUserIds.map((userId) => `call:active:user:${userId}`),
+      ...call.targetUserIds.map(
+        (userId) => `call:rejected:${call.callId}:${userId}`,
+      ),
+    ]);
+  }
+
+  private async queueCallStatePush(
+    userIds: string[],
+    call: ActiveCallRecord,
+    type: string,
+    title: string,
+    body: string,
+  ): Promise<void> {
+    await Promise.allSettled(
+      userIds.map((userId) =>
+        this.notificationService.queuePush({
+          userId,
+          title,
+          body,
+          data: { type, callId: call.callId },
+        }),
+      ),
+    );
+  }
+
+  private async persistCallLog(
+    operation: string,
+    callId: string,
+    write: () => Promise<unknown>,
+  ): Promise<void> {
+    try {
+      await write();
+    } catch (error) {
+      this.logger.error(
+        `Call history ${operation} failed for ${callId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
+
   // =========================================================================
   // HELPER METHODS FOR CHAT SERVICE (REST API CALLS THIS)
   // =========================================================================
@@ -154,15 +794,13 @@ export class EventsGateway
    * @param threadId - ID của luồng chat (VD: FAMILY#123 hoặc USER#A_USER#B)
    * @param messageData - Toàn bộ dữ liệu của tin nhắn vừa tạo
    */
-  broadcastNewMessage(threadId: string, messageData: any) {
-    this.server.to(`thread:${threadId}`).emit('receive_message', messageData);
+  private chatRooms(threadId: string): string[] {
+    if (threadId.startsWith('FAMILY_')) return [`thread:${threadId}`];
+    return threadId.split('_').map((id) => `USER#${id}`);
+  }
 
-    if (!threadId.startsWith('FAMILY_') && threadId.includes('_')) {
-      const userIds = threadId.split('_');
-      userIds.forEach((uId) => {
-        this.server.to(`USER#${uId}`).emit('receive_message', messageData);
-      });
-    }
+  broadcastNewMessage(threadId: string, messageData: any) {
+    this.server.to(this.chatRooms(threadId)).emit('receive_message', { ...messageData, threadId });
   }
 
   /**
@@ -174,8 +812,8 @@ export class EventsGateway
    */
   broadcastUserTyping(threadId: string, userId: string, isTyping: boolean) {
     this.server
-      .to(`thread:${threadId}`)
-      .emit('user_typing', { userId, isTyping });
+      .to(this.chatRooms(threadId))
+      .emit('user_typing', { threadId, userId, isTyping });
   }
 
   /**
@@ -188,17 +826,8 @@ export class EventsGateway
    */
   broadcastMessageRead(threadId: string, userId: string, messageId: string) {
     this.server
-      .to(`thread:${threadId}`)
-      .emit('message_status_update', { userId, messageId, status: 'READ' });
-
-    if (!threadId.startsWith('FAMILY_') && threadId.includes('_')) {
-      const userIds = threadId.split('_');
-      userIds.forEach((uId) => {
-        this.server
-          .to(`USER#${uId}`)
-          .emit('message_status_update', { userId, messageId, status: 'READ' });
-      });
-    }
+      .to(this.chatRooms(threadId))
+      .emit('message_status_update', { threadId, userId, messageId, status: 'READ' });
   }
 
   /**
@@ -209,8 +838,8 @@ export class EventsGateway
    */
   broadcastMessagePinned(threadId: string, pinnedMessageIds: string[]) {
     this.server
-      .to(`thread:${threadId}`)
-      .emit('message_pinned_update', { pinnedMessageIds });
+      .to(this.chatRooms(threadId))
+      .emit('message_pinned_update', { threadId, pinnedMessageIds });
   }
 
   // =========================================================================
@@ -233,24 +862,13 @@ export class EventsGateway
     if (!payload || typeof payload.threadId !== 'string') return;
     const user = client.data?.user;
     if (!user) return;
-    client.broadcast.to(`thread:${payload.threadId}`).emit('user_typing', {
-      userId: user.sub,
-      isTyping: payload.isTyping,
+    const { threadId } = payload;
+    const direct = threadId.split('_');
+    if (threadId.startsWith('FAMILY_') ? threadId !== `FAMILY_${user.familyId}` :
+      direct.length !== 2 || !direct.includes(user.sub)) return;
+    client.broadcast.to(this.chatRooms(threadId)).emit('user_typing', {
+      threadId, userId: user.sub, isTyping: payload.isTyping,
     });
-    if (
-      !payload.threadId.startsWith('FAMILY_') &&
-      payload.threadId.includes('_')
-    ) {
-      const userIds = payload.threadId.split('_');
-      userIds.forEach((uId) => {
-        if (uId !== user.sub) {
-          client.broadcast.to(`USER#${uId}`).emit('user_typing', {
-            userId: user.sub,
-            isTyping: payload.isTyping,
-          });
-        }
-      });
-    }
   }
 
   /**

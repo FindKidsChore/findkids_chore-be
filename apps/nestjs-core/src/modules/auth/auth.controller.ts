@@ -4,6 +4,9 @@ import {
   Body,
   UseGuards,
   Get,
+  Patch,
+  ForbiddenException,
+  UsePipes,
   Delete,
   Param,
   Res,
@@ -16,6 +19,8 @@ import {
   ApiResponse,
   ApiBearerAuth,
 } from '@nestjs/swagger';
+import { Role } from '@prisma/client';
+import { ZodValidationPipe } from 'nestjs-zod';
 import { AuthService } from './auth.service';
 import {
   SocialLoginDto,
@@ -31,6 +36,7 @@ import {
   RegisterResponseDto,
   InviteCodeResponseDto,
   AuthUserDto,
+  UpdateParentProfileDto,
 } from './dto/auth.dto';
 import { SessionResponseDto } from './dto/session.dto';
 import { SuccessResponseDto } from '../family/dto/family.dto';
@@ -271,6 +277,23 @@ export class AuthController {
     }
 
     return profile;
+  }
+
+  @Patch('me')
+  @UseGuards(JwtAuthGuard)
+  @UsePipes(ZodValidationPipe)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Update the current parent profile' })
+  @ApiResponse({ status: 200, type: AuthUserDto })
+  @ApiResponse({ status: 400, description: 'Invalid name or alias' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Parent access required' })
+  async updateParentProfile(
+    @CurrentUser() user: { id: string; role: Role },
+    @Body() dto: UpdateParentProfileDto,
+  ) {
+    if (user.role !== Role.PARENT) throw new ForbiddenException();
+    return this.authService.updateParentProfile(user.id, dto);
   }
 
   /**
