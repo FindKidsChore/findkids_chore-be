@@ -7,7 +7,15 @@ Các chức năng chính:
 
 - **Thống kê Năng suất (Productivity):** Tính tỷ lệ hoàn thành việc nhà của trẻ (có tính Trend so với kỳ trước).
 - **Thống kê Dòng tiền (Cashflow):** Tính tổng Sao thu/chi, Top người tiêu xài và xuất dữ liệu biểu đồ.
+- **Thống kê từng bé:** `ChildStatisticsModule` được đăng ký trong `AppModule`. API `GET /analytics/children/:kidId/summary?from=YYYY-MM-DD&to=YYYY-MM-DD` phục vụ nút **Xem thống kê** trong Hồ sơ bé. Phụ huynh chỉ truy cập được hồ sơ thuộc gia đình của mình. API giới hạn 366 ngày, dùng múi giờ gia đình và tính đến hôm nay.
 - **AI Insights:** Một Cronjob chạy ngầm lúc 2:00 sáng tự động gửi dữ liệu 7 ngày qua sang AI để sinh ra các nhận xét (Khen ngợi, Cảnh báo, Gợi ý) và lưu trữ lại.
+
+### Dữ liệu báo cáo theo bé
+
+- Báo cáo nhóm các lượt giao đã được ghi nhận theo ngày hạn và ID chuỗi lặp. Sao được đếm từ Ledger theo thời điểm ghi giao dịch. Nhiệm vụ đã nộp chờ duyệt có số đếm riêng.
+- Migration `20261203190000_archive_overdue_chore_occurrences` lưu thông tin tối thiểu của các lượt quá hạn chưa hoàn thành khi bị xóa hoặc chuyển hạn. Trigger hoạt động trong cùng giao dịch, bỏ qua template lặp, các lượt chưa đến hạn và thao tác xóa dây chuyền hồ sơ. Lượt thay thế tồn tại cùng ngày được ưu tiên khi tổng hợp. Cần triển khai migration trước khi chạy báo cáo mới.
+- Các lượt đã xóa trước migration hoặc chưa từng được worker tạo không thể khôi phục từ lịch hiện tại. API cung cấp ngày đầu có dữ liệu xác nhận được trong phạm vi đến cuối kỳ. Giữ bảng lưu trữ khi quay về phiên bản API cũ để bảo toàn lịch sử đã ghi.
+- Xuất lại hợp đồng Mobile sau khi build Backend bằng `node apps/nestjs-core/scripts/export-child-statistics-openapi.cjs`, rồi chạy `npx orval --config orval.child-statistics.config.js` từ repo Mobile.
 
 ## Luồng Dữ liệu (Data Flow)
 

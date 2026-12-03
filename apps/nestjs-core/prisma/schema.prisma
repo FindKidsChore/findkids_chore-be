@@ -136,6 +136,7 @@ model User {
   updatedAt DateTime @updatedAt
 
   choresAsKid     AssignedChore[] @relation("KidChores") // Danh sách việc nhà bé được giao
+  archivedChoreOccurrences ArchivedChoreOccurrence[]
   petStreak       PetStreak?
   choresAsParent  AssignedChore[] @relation("ParentChores") // Danh sách việc nhà do Phụ huynh này tạo
   inventory       Inventory[] // Kho đồ cá nhân của người dùng
@@ -290,6 +291,21 @@ model AssignedChore {
   @@index([familyId])
   @@index([kidId])
   @@index([baseChoreId, dueDate])
+}
+
+model ArchivedChoreOccurrence {
+  id         String
+  familyId   String
+  kidId      String
+  kid        User @relation(fields: [kidId], references: [id], onDelete: Cascade)
+  seriesId   String
+  title      String
+  imageUrl   String?
+  dueDate    DateTime
+  archivedAt DateTime @default(now())
+
+  @@id([id, dueDate])
+  @@index([kidId, dueDate])
 }
 
 // Transactional outbox for a parent review. One key per transition, not per HTTP retry.

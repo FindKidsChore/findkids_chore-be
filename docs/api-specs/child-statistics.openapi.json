@@ -1,0 +1,278 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/analytics/children/{kidId}/summary": {
+      "get": {
+        "operationId": "AnalyticsController_getChildStatistics",
+        "parameters": [
+          {
+            "name": "kidId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChildStatisticsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid date range or child ID"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Parent role required"
+          },
+          "404": {
+            "description": "Child not found in this family"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get statistics for a child in the current family",
+        "tags": [
+          "Analytics"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "FindKids Chore Child Statistics API",
+    "description": "",
+    "version": "1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "ChildStatisticsDto": {
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string",
+            "nullable": true
+          },
+          "firstRecordedDay": {
+            "type": "string",
+            "nullable": true
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer"
+              },
+              "completed": {
+                "type": "integer"
+              },
+              "missed": {
+                "type": "integer"
+              },
+              "waitingApproval": {
+                "type": "integer"
+              },
+              "today": {
+                "type": "object",
+                "properties": {
+                  "total": {
+                    "type": "integer"
+                  },
+                  "completed": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "total",
+                  "completed"
+                ],
+                "nullable": true
+              }
+            },
+            "required": [
+              "total",
+              "completed",
+              "missed",
+              "waitingApproval",
+              "today"
+            ]
+          },
+          "weekdays": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "total": {
+                  "type": "integer"
+                },
+                "completed": {
+                  "type": "integer"
+                },
+                "weekday": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "total",
+                "completed",
+                "weekday"
+              ]
+            }
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "total": {
+                  "type": "integer"
+                },
+                "completed": {
+                  "type": "integer"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "imageUrl": {
+                  "type": "string",
+                  "nullable": true
+                }
+              },
+              "required": [
+                "total",
+                "completed",
+                "id",
+                "title",
+                "imageUrl"
+              ]
+            }
+          },
+          "stars": {
+            "type": "object",
+            "properties": {
+              "earned": {
+                "type": "integer"
+              },
+              "spent": {
+                "type": "integer"
+              },
+              "other": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "PENALTY",
+                        "TRANSFER"
+                      ]
+                    },
+                    "amount": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "amount"
+                  ]
+                }
+              },
+              "rewards": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "name": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "amount": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "amount"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "earned",
+              "spent",
+              "other",
+              "rewards"
+            ]
+          }
+        },
+        "required": [
+          "today",
+          "timeZone",
+          "from",
+          "to",
+          "firstRecordedDay",
+          "summary",
+          "weekdays",
+          "tasks",
+          "stars"
+        ]
+      }
+    }
+  }
+}
