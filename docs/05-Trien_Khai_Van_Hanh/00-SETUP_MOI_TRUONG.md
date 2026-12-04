@@ -44,13 +44,15 @@ _(Lưu ý: Mật khẩu Database trong `.env` phải khớp với cấu hình tr
 
 ## 5. Áp dụng Database Schema (Prisma)
 
-Chạy lệnh Prisma để đẩy cấu trúc bảng vào PostgreSQL và sinh ra (Generate) các Type cho TypeScript:
+Với cơ sở dữ liệu đã có lịch sử migration của dự án, chạy từ thư mục gốc để kiểm tra và áp dụng migration còn thiếu rồi sinh Prisma Client.
 
 ```bash
-# Chạy trong thư mục apps/nestjs-core
-npx prisma db push
-npx prisma generate
+npx prisma migrate status --schema apps/nestjs-core/prisma/schema.prisma
+npx prisma migrate deploy --schema apps/nestjs-core/prisma/schema.prisma
+npx prisma generate --schema apps/nestjs-core/prisma/schema.prisma
 ```
+
+Thống kê từng bé cần migration `20261203190000_archive_overdue_chore_occurrences` để cài trigger lưu các lượt quá hạn. Giao nhiệm vụ nhiều bé cần `20261204100000_add_chore_assignment_batch` để lưu khóa chống giao trùng. `db push` chỉ đồng bộ cấu trúc Prisma và sẽ bỏ qua SQL tạo trigger trong migration.
 
 ## 6. Khởi động Ứng dụng
 

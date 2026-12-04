@@ -29,16 +29,10 @@ Mỗi thư mục UC_<Tên_Usecase>/ bao gồm đủ 4 file:
 
 ### III. Nhóm Nhiệm vụ & Việc nhà (Chore & Task Management)
 
-7. **[UC_ChoreAdd](./UC_ChoreAdd/)**: Phụ huynh giao việc nhà mới (Một lần hoặc Lặp lại theo lịch Cronjob Just-in-time).
+7. **[UC_ChoreAdd](./UC_ChoreAdd/code_flow.md)** — Phụ huynh giao nhiệm vụ một lần hoặc lặp lại cho một hay nhiều bé.
 8. **[UC_ChoreUpdate](./UC_ChoreUpdate/)**: Cập nhật thông tin, thay đổi hạn chót hoặc chỉnh sửa nhiệm vụ việc nhà.
-9. **[UC_ChoreSubmit](./UC_ChoreSubmit/)**: Bé nộp bài làm việc nhà (yêu cầu minh chứng hoặc không) & Phát sự kiện thời gian thực Dual-Emit (WAITING_APPROVAL).
-10. **[UC_ChoreApprove](./UC_ChoreApprove/)**: Phụ huynh kiểm tra minh chứng, phê duyệt hoặc từ chối nhiệm vụ đã nộp (WAITING_APPROVAL).
-
-> [!IMPORTANT]
-> **Ghi chú Chuẩn hóa UX/UI cho Màn hình "Nhiệm vụ" (Phụ huynh - Trạng thái PENDING):**
->
-> - **Vấn đề ghi nhận:** Bên màn hình "Nhiệm vụ" của Phụ huynh, tại tab "Nhiệm vụ" với các task đang ở trạng thái PENDING (chờ làm), khi người dùng nhấn vào một task hiện tại đang hiển thị trực tiếp form Chỉnh sửa (Edit Task) thay vì xem chi tiết.
-> - **Quy ước API & UX/UI:** Backend cung cấp đầy đủ endpoint truy xuất chi tiết nhiệm vụ (GET /chores/:id và GET /tasks/:id) cho tất cả các trạng thái (PENDING, WAITING_APPROVAL, APPROVED, REJECTED). Khi tích hợp FE-BE, luồng UX chuẩn của Phụ huynh khi bấm vào một task PENDING là **Mở màn hình Xem chi tiết (Task Details)** trước (để xem mô tả, số điểm thưởng, hạn chót, ảnh mẫu...), kèm nút "Chỉnh sửa" để mở form Edit khi cần thay đổi.
+9. **[UC_ChoreSubmit](./UC_ChoreSubmit/)** — Bé nộp nhiệm vụ, kèm ảnh minh chứng khi được yêu cầu.
+10. **[UC_ChoreApprove](./UC_ChoreApprove/code_flow.md)** — Phụ huynh kiểm tra bài đã nộp hoặc trực tiếp xác nhận hoàn thành từ danh sách hay màn Chi tiết.
 
 ### IV. Nhóm Trí tuệ Nhân tạo & Minh chứng (AI & Proof Verification)
 
@@ -48,12 +42,12 @@ Mỗi thư mục UC_<Tên_Usecase>/ bao gồm đủ 4 file:
 ### V. Nhóm Kinh tế Gia đình & Thống kê (Economy, Rewards & Analytics)
 
 13. **[UC_Ledger_Transfer](./UC_Ledger_Transfer/)**: Giao dịch điểm/sao (Ledger) đảm bảo tính toàn vẹn ACID chống Double-Spending.
-14. **[UC_BuyReward](./UC_BuyReward/)**: Trẻ đổi sao lấy phần thưởng & Phụ huynh duyệt đổi quà.
+14. **[UC_RewardBuy](./UC_RewardBuy/)** — Trẻ đổi sao lấy phần thưởng và phụ huynh duyệt đổi quà.
 15. **[UC_RewardAdd](./UC_RewardAdd/)**: Phụ huynh tạo phần thưởng mới, chỉ định cho gia đình hoặc bé cụ thể.
 16. **[UC_RewardUpdate](./UC_RewardUpdate/)**: Phụ huynh cập nhật thông tin phần thưởng.
 17. **[UC_RewardDelete](./UC_RewardDelete/)**: Phụ huynh xóa phần thưởng khỏi hệ thống.
 18. **[UC_Badge](./UC_Badge/)**: Hệ thống danh hiệu, huy hiệu & chuỗi ngày chăm chỉ (Streaks).
-19. **[UC_Analytics](./UC_Analytics/)**: Thống kê báo cáo tiến độ và hiệu suất làm việc nhà hàng tuần/tháng.
+19. **[UC_Analytics](./UC_Analytics/code_flow.md)** — Báo cáo nhiệm vụ và sao theo từng bé, theo tuần, kỳ 30 ngày, năm hoặc khoảng tự chọn.
 20. **[UC_Ledger_Management](./UC_Ledger_Management/)**: Quản lý Sổ cái (Ledger): Phụ huynh cộng trừ thủ công, đặt lại số dư, xóa lịch sử và xem biến động sao.
 
 ### VI. Nhóm Giao tiếp & Tương tác (Chat & Real-time)

@@ -2,16 +2,11 @@
 
 ## Phần 1: Sơ đồ Kiến trúc Tổng thể (Visual Diagram)
 
-### 1. Luồng xem thống kê Năng suất & Dòng tiền
+### 1. Luồng xem thống kê từng bé
 
-Khi người dùng truy cập Dashboard:
+Màn **Hồ sơ bé → Xem thống kê** dùng `GET /analytics/children/:kidId/summary`. `ChildStatisticsModule` được đăng ký trong `AppModule`. Backend kiểm tra quyền phụ huynh, phạm vi gia đình và khoảng ngày rồi tổng hợp số liệu PostgreSQL ngay trong request. [Luồng báo cáo từng bé](../03-Thiet_Ke_Tinh_Nang/UC_Analytics/code_flow.md)
 
-1. Client gọi API `GET /analytics/productivity` hoặc `/analytics/cashflow`.
-2. `AnalyticsController` tiếp nhận, xác thực quyền (Parent).
-3. `AnalyticsService` tính toán ngày tháng dựa trên `timeframe` (WEEK/MONTH), truy vấn DB (`AssignedChore` / `Transaction`), và tính trend so sánh với kỳ trước.
-4. Trả về JSON cho Client vẽ biểu đồ.
-
-### 2. Luồng Cronjob sinh Nhận xét Tự động (AI Insights)
+### 2. Sơ đồ xử lý nền của Analytics
 
 ```mermaid
 sequenceDiagram
@@ -39,28 +34,17 @@ sequenceDiagram
 
     Note over Worker: Chạy ngầm độc lập (nestjs-worker)
     Redis->>Worker: Consume Job
-    Worker->>DB: Tính toán tổng Chores & Stars
-    Worker->>DB: (Tương lai) Ghi kết quả vào MongoDB
+    Worker->>DB: Đếm nhiệm vụ đã duyệt và tổng sao tích lũy
+    Note over Worker: Ghi kết quả vào log của worker
 ```
 
 ## Phần 3: Kịch bản Thuyết trình trước Hội đồng (Presentation Pitch)
 
 **1. Vấn đề đặt ra (Problem):**
-Thưa Hội đồng, hệ thống FindKids Chore giúp phụ huynh giao việc nhà và cấp phát sao. Tuy nhiên, nếu thiếu đi một cái nhìn tổng quan, phụ huynh sẽ khó nhận biết được bé đang tiến bộ hay lười đi, cũng như không biết lượng "Sao" trong ứng dụng đang bị lạm phát hay cạn kiệt. Làm thế nào để cha mẹ bận rộn nắm bắt nhanh nhất tình hình của con cái mà không cần dò từng công việc?
+Phụ huynh cần biết bé đã hoàn thành bao nhiêu nhiệm vụ và đã kiếm hoặc dùng bao nhiêu sao trong một khoảng ngày mà không phải mở từng nhiệm vụ hay giao dịch.
 
 **2. Cách giải quyết (Solution):**
-Đó là lý do chúng em phát triển hệ thống **Analytics Dashboard**. Tính năng này cung cấp:
-
-- **Biểu đồ Năng suất:** Cho biết tỷ lệ hoàn thành việc nhà của từng trẻ trong Tuần/Tháng, kèm theo chỉ số "Xu hướng" (Trend) so với kỳ trước để báo hiệu bé đang cố gắng hay xao nhãng.
-- **Dòng tiền Sao (Cashflow):** Bảng cân đối kế toán thu - chi lượng Sao trong gia đình, kèm danh sách "Top Spenders" giúp phụ huynh hiểu rõ dòng tiền.
-- **Đặc biệt, AI Insights:** Một "trợ lý AI" tự động đánh giá thói quen làm việc nhà của trẻ để đưa ra lời khen ngợi (Praise), cảnh báo (Warning), hoặc gợi ý (Suggestion) phù hợp. Phụ huynh cũng có thể chủ động bấm nút "Cập nhật nhanh" khi muốn AI phân tích tức thời.
+Màn thống kê theo từng bé hiển thị tỷ lệ hoàn thành, số lượt bỏ lỡ và chờ duyệt, tiến độ theo thứ và theo nhiệm vụ. Thẻ **Sao** tổng hợp giao dịch trong kỳ, còn huy hiệu trên đầu màn hiển thị số dư hiện tại.
 
 **3. Điểm nhấn Công nghệ (Technical Highlights):**
-Về mặt kiến trúc, hệ thống được thiết kế tối ưu và tách biệt:
-
-- **Xử lý Message Queue bằng BullMQ:** Để tối ưu hóa hệ thống, chúng em đã bóc tách logic tính toán thống kê nặng nề ra khỏi luồng chính (Main API) và chuyển vào một Worker hoàn toàn độc lập (`nestjs-worker`). Producer sẽ đẩy hàng ngàn Job tính toán vào hàng đợi (Redis Queue).
-- **Kiến trúc Producer-Consumer:** Consumer sẽ rút Job ra khỏi hàng đợi một cách tuần tự để tính toán, giúp hệ thống không bao giờ bị sụp đổ (Crash) do Out Of Memory ngay cả khi số lượng Gia đình lên tới hàng trăm ngàn. Dữ liệu tính toán xong sẽ được lưu trữ song song mà không ảnh hưởng tới trải nghiệm người dùng thực.
-- **Tính toán Trend bằng SQL:** Sử dụng sức mạnh truy vấn của Prisma để so sánh đối chiếu số liệu của các mốc thời gian một cách chuẩn xác mà không cần load toàn bộ data vào RAM.
-
-**4. Kết quả & Tương lai (Outcome & Future work):**
-Kết quả mang lại là một trải nghiệm "Gamification" thông minh. Không chỉ dừng lại ở việc giao việc, FindKids Chore giờ đây đóng vai trò như một chuyên gia tư vấn giáo dục dựa trên dữ liệu thật (Data-driven). Trong tương lai, chúng em sẽ mở rộng AI Insights để phân tích dữ liệu qua hàng quý (Quarter) và xây dựng hệ thống Predictive (Dự đoán rủi ro bỏ cuộc của trẻ).
+Core giới hạn phạm vi theo bé, gia đình và khoảng ngày. Báo cáo gộp các lượt nhiệm vụ đã xác nhận được, kể cả lượt quá hạn đã lưu qua trigger. Ngày hạn nhiệm vụ và ngày ghi giao dịch sao được dùng cho hai nhóm số liệu tương ứng.

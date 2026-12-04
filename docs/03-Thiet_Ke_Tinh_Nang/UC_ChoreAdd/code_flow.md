@@ -4,12 +4,21 @@ Tài liệu này giúp bạn ôn tập để trả lời Hội đồng Bảo v�
 
 ## 1. Giao Việc Mới (Chore Add)
 
+Mobile gửi `POST /api/v1/chores/batch` với `kidIds`, `requestId` và cấu hình nhiệm vụ. API [ChoreController](../../../apps/nestjs-core/src/modules/chore/chore.controller.ts) xác thực JWT, còn [ChoreService.createChoreBatch](../../../apps/nestjs-core/src/modules/chore/chore.service.ts) kiểm tra phụ huynh và tất cả hồ sơ bé trong gia đình. API chấp nhận 1–50 ID bé khác nhau.
+
+1. PostgreSQL lưu khóa yêu cầu và toàn bộ bản ghi giao nhiệm vụ trong cùng giao dịch. Nếu một hồ sơ không hợp lệ hoặc ghi dữ liệu thất bại, giao dịch được hoàn tác.
+2. Mỗi bé có bản ghi riêng để lưu tiến độ, minh chứng, kết quả duyệt và sao. Nhiệm vụ lặp có mẫu riêng cho từng bé. Lượt hôm nay được tạo ngay nếu ngày bắt đầu đã đến và trùng ngày lặp.
+3. Sau khi ghi thành công, Core phát `chore_created` đến phòng gia đình và đưa thông báo cho từng bé vào BullMQ. Phản hồi `201` trả `assignedCount`.
+4. Gửi lại cùng yêu cầu trả số bé đã giao. Dùng lại cùng khóa với nội dung khác trả `409`. Khóa được lưu trong `ChoreAssignmentBatch` theo gia đình, phụ huynh và mã yêu cầu.
+
+Migration [`add_chore_assignment_batch`](../../../apps/nestjs-core/prisma/migrations/20261204100000_add_chore_assignment_batch/migration.sql) tạo bảng lưu khóa. API `POST /api/v1/chores` vẫn phục vụ các client giao từng bé.
+
 - **Tên tính năng / Tên hàm xử lý chính**: Tính năng giao việc mới cho trẻ. Hàm xử lý chính là `createChore`.
 - **Vị trí file**: [chore.service.ts: L39-L93](../../../apps/nestjs-core/src/modules/chore/chore.service.ts#L39-L93)
 - **Giải thích thuật toán / Kỹ thuật khó**:
   - **Mô Hình Chuẩn Template & Instance (Mẫu & Thực thi)**: Hệ thống phân tách rõ ràng giữa bản ghi **Bản mẫu Template** (`repeatSchedule != null`, `baseChoreId: null`) lưu giữ quy tắc lặp và các bản ghi **Bản thực thi Instance** (`baseChoreId = template.id`, `repeatSchedule: null`, `status: PENDING`) được sinh ra hàng ngày để trẻ em làm và phụ huynh duyệt.
   - **Khởi tạo Instance Tức thì (Instant Instance Creation)**: Khi phụ huynh giao nhiệm vụ lặp lại mà ngày hôm nay thuộc lịch lặp, `createChore` ngoài việc lưu bản gốc Template sẽ tự động khởi tạo ngay 1 bản ghi Instance cho ngày hôm nay (`dueDate: endOfToday`), giúp bé thấy và thực hiện việc ngay lập tức mà không phải chờ Cronjob đêm.
-  - **Phát Kép Sự Kiện Thời Gian Thực (Dual-Emit WebSocket)**: Khi nhiệm vụ được tạo, `ChoreService` gọi `EventsGateway.emitToFamily(familyId, 'chore_created', payload)` ([events.gateway.ts: L123-L133](../../../apps/nestjs-core/src/modules/events/events.gateway.ts#L123-L133)). Gateway vừa phát sự kiện vào Room gia đình (`server.to(familyId).emit`), vừa phát fallback/broadcast toàn cục kèm `familyId` trong payload để đảm bảo 100% Client di động (Mobile App) nhận được sự kiện ngay lập tức.
+  - **WebSocket** — `EventsGateway.emitToFamily` phát `chore_created` vào phòng gia đình. Mobile làm mới danh sách khi nhận sự kiện.
   - **Hàng đợi Thông báo (BullMQ Push Queue)**: Đồng thời gửi job `queuePush` vào BullMQ thông báo tới thiết bị của bé với lời nhắn thân thiện: `"[Tên bé] ơi, [Tên bố/mẹ] vừa thêm nhiệm vụ mới hãy vào xem nhé"`.
 - **Luồng gọi (Call Flow)**:
   1. Phụ huynh gọi API `POST /api/v1/chores`. `ChoreController` tiếp nhận và gọi sang `ChoreService.createChore()` ([chore.service.ts: L39](../../../apps/nestjs-core/src/modules/chore/chore.service.ts#L39)).

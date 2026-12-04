@@ -1,6 +1,6 @@
 # CHƯƠNG 02: KIẾN TRÚC HỆ THỐNG & CƠ SỞ DỮ LIỆU (SYSTEM ARCHITECTURE & DATABASE ERD)
 
-Thư mục này lưu trữ bộ tài liệu quy hoạch kiến trúc tổng thể, mô hình microservices, sơ đồ quan hệ cơ sở dữ liệu (ERD) và các giải pháp bảo mật, tối ưu hóa chi phí cho hệ thống **FindKids Chore**.
+Thư mục này tập hợp tài liệu **Kiến trúc Lai thực dụng** của FindKids Chore, sơ đồ triển khai, quan hệ cơ sở dữ liệu và các ghi chú thiết kế.
 
 ## Danh sách Tài liệu Kiến trúc:
 
@@ -9,8 +9,8 @@ Thư mục này lưu trữ bộ tài liệu quy hoạch kiến trúc tổng th�
    - **Nội dung:** Mô hình hóa các container Docker, kết nối mạng giữa NestJS Gateway, FastAPI AI, PostgreSQL, MongoDB và Redis.
 
 2. **[02-KIEN_TRUC_HE_THONG.md](./02-KIEN_TRUC_HE_THONG.md)**
-   - **Chủ đề:** Kiến trúc Microservices phân tán & Quy ước giao tiếp Client - Server.
-   - **Nội dung:** Phân định rõ vai trò API Gateway của `nestjs-core`, AI Service của `fastapi-ai`, hệ thống Realtime Socket.io Phát kép (Dual-Emit) và chuẩn hóa API chi tiết nhiệm vụ (đáp ứng trải nghiệm xem chi tiết task PENDING bên màn hình Nhiệm vụ của Phụ huynh trước khi edit).
+   - **Chủ đề** — Kiến trúc Lai thực dụng (Pragmatic Hybrid Architecture).
+   - **Nội dung** — Vai trò của NestJS Core theo mô hình Modular Monolith, NestJS Worker xử lý nền và FastAPI xử lý AI.
 
 3. **[02-database-erd.md](./02-database-erd.md)**
    - **Chủ đề:** Sơ đồ quan hệ thực thể (Entity-Relationship Diagram) và quy ước các bảng Core DB.

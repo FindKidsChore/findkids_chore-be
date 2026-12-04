@@ -18,7 +18,7 @@ Dưới đây là bản đồ hướng dẫn sử dụng các thư mục trong `
 
 ### 2. Dành cho Quản lý Dự án & Phát triển (Dev Team)
 
-- **[`/PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) (Bối cảnh Dự án):** Tổng hợp trạng thái hiện tại của dự án, tiến độ triển khai các module, kiến trúc kỹ thuật và các ghi chú quan trọng về tích hợp FE-BE (như luồng UX/UI cho task PENDING trên màn hình Nhiệm vụ của phụ huynh).
+- **Nghiệp vụ đang chạy** gồm [giao nhiệm vụ](./03-Thiet_Ke_Tinh_Nang/UC_ChoreAdd/code_flow.md), [duyệt và xác nhận hoàn thành](./03-Thiet_Ke_Tinh_Nang/UC_ChoreApprove/code_flow.md), [thống kê từng bé](./03-Thiet_Ke_Tinh_Nang/UC_Analytics/code_flow.md) và [lịch sử sao](./03-Thiet_Ke_Tinh_Nang/UC_Ledger_Management/code_flow.md).
 - **[`/api-specs`](./api-specs/) (Đặc tả API):** Nơi lưu trữ Swagger/OpenAPI Spec, Postman Collection và các file gRPC `.proto`.
 - **[`/archive`](./archive/) (Lưu trữ):** Các tài liệu thiết kế hoặc kế hoạch cũ được lưu trữ lại để phục vụ tra cứu lịch sử mà không làm rác thư mục chính.
 

@@ -11,8 +11,8 @@ sequenceDiagram
     participant DB as Database (Prisma)
     participant Worker as NestJS Worker (Cron)
 
-    P->>Core: POST /chore (kèm repeatSchedule & alarmTime)
-    Core->>DB: Lưu AssignedChore (Template)
+    P->>Core: POST /api/v1/chores/batch (kidIds, requestId, lịch lặp)
+    Core->>DB: Lưu khóa yêu cầu và mẫu riêng cho từng bé
     Note over Worker: Chạy ngầm định kỳ (EVERY_MINUTE)
     Worker->>DB: Quét các Template cần lặp hôm nay & đúng giờ
     DB-->>Worker: Trả về danh sách Templates
@@ -42,20 +42,15 @@ Bố mẹ được hoàn toàn giải phóng khỏi việc giao việc thủ cô
 
 ## Phần 3: Quy ước Giao tiếp FE-BE & Trải nghiệm Màn hình "Nhiệm vụ" (Parent UX)
 
-### 1. Phân tích hiện trạng trải nghiệm (UX Observation)
+### 1. Trải nghiệm danh sách và chi tiết
 
-- Bên màn hình **"Nhiệm vụ"** của Phụ huynh (tại tab **"Nhiệm vụ"**), đối với các nhiệm vụ đang ở trạng thái `PENDING` (chờ làm), khi phụ huynh nhấn vào một thẻ nhiệm vụ trên giao diện, hệ thống hiện tại đang chuyển thẳng sang form **Chỉnh sửa nhiệm vụ (Edit Task)**.
-- Việc mở trực tiếp form Edit gây bất tiện khi phụ huynh chỉ muốn kiểm tra nhanh thông số nhiệm vụ (ví dụ: mô tả chi tiết, số điểm thưởng, hạn chót, giờ nhắc chuông `alarmTime` hay lịch lặp lại `repeatSchedule`).
+- Chạm vào thẻ để mở **Chi tiết nhiệm vụ**. Màn Chi tiết sử dụng bản ghi đã tải từ `GET /api/v1/chores/family`. Nhiệm vụ đang chờ làm có nút **Chỉnh sửa**.
+- Ô tích của nhiệm vụ chưa nộp hoặc cần làm lại mở bảng **Xác nhận đã hoàn thành**. Nhiệm vụ có yêu cầu minh chứng hiển thị icon camera. Ô tích của nhiệm vụ đã nộp mở Chi tiết để xem bài.
 
-### 2. Chuẩn hóa Quy ước Backend - Frontend (Contract & Best Practice)
+### 2. Hợp đồng giao và duyệt nhiệm vụ
 
-- **Về phía Backend API:**
-  - Cung cấp đầy đủ các endpoint truy xuất chi tiết cho từng nhiệm vụ (`GET /chores/:id` và `GET /tasks/:id`) không phân biệt trạng thái (`PENDING`, `WAITING_APPROVAL`, `APPROVED`, `REJECTED`).
-  - DTO trả về chứa toàn bộ thông tin: thông tin trẻ được giao, ảnh mẫu, thời gian tạo, lịch sử tiến độ và thông số chuông báo.
-- **Về phía Frontend Flow:**
-  - Định hướng trải nghiệm đồng nhất: Khi Phụ huynh nhấp vào bất kỳ nhiệm vụ `PENDING` nào, giao diện cần hiển thị màn hình **Xem chi tiết nhiệm vụ (Task Details Modal/Screen)** trước tiên.
-  - Trên màn hình chi tiết, bố trí nút **"Chỉnh sửa" (Edit)** hoặc biểu tượng bút chì để phụ huynh có thể chủ động chuyển sang chế độ cập nhật nhiệm vụ khi có nhu cầu thay đổi.
-  - Cách thiết kế này giúp tách biệt rõ hai hành vi **Tra cứu (Read)** và **Chỉnh sửa (Write/Update)**, tránh thao tác nhầm lẫn cho người dùng.
+- Giao cho nhiều bé dùng một yêu cầu có khóa chống giao trùng. Backend tạo nhiệm vụ riêng cho từng bé trong cùng giao dịch. [Luồng giao nhiệm vụ](../03-Thiet_Ke_Tinh_Nang/UC_ChoreAdd/code_flow.md)
+- Xác nhận hoàn thành trực tiếp có thể áp dụng trước khi bé nộp minh chứng. Mỗi lượt đã duyệt chỉ có một lần cộng sao. [Luồng duyệt nhiệm vụ](../03-Thiet_Ke_Tinh_Nang/UC_ChoreApprove/code_flow.md)
 
 ---
 
@@ -66,17 +61,14 @@ Bố mẹ được hoàn toàn giải phóng khỏi việc giao việc thủ cô
 - **Loại bỏ trạng thái trung gian dư thừa**: Đã loại bỏ hoàn toàn trạng thái `IN_PROGRESS` (đang thực hiện) khỏi quy trình. Chu trình việc nhà được tinh gọn tối đa: `PENDING` (Chờ làm) ➔ `WAITING_APPROVAL` (Chờ duyệt) ➔ `APPROVED` (Đã duyệt) hoặc `REJECTED` (Từ chối).
 - **Lý do kiến trúc**: Việc thêm trạng thái trung gian `IN_PROGRESS` gây phức tạp không cần thiết cho trải nghiệm của trẻ em (phải bấm nhận việc rồi mới bấm nộp bài) và làm tăng số lần chuyển đổi trạng thái trong CSDL mà không đem lại giá trị nghiệp vụ thực tế.
 
-### 2. Quy trình Duyệt thủ công Bắt buộc (Mandatory Manual Verification)
+### 2. Các cách duyệt nhiệm vụ
 
-- **Vấn đề trước đây**: Khi một công việc được thiết lập không yêu cầu ảnh chứng minh (`requireProof = false`), hệ thống tự động gọi giao dịch duyệt và thưởng điểm (`executeApproveChoreTransaction`) ngay khi Bé nhấn hoàn thành.
-- **Cải tiến hiện tại**:
-  - Dù công việc có yêu cầu ảnh chứng minh hay không (`requireProof = true` hoặc `false`), hệ thống luôn chuyển sang trạng thái `WAITING_APPROVAL` để Phụ huynh kiểm tra duyệt bài.
-  - Phụ huynh giữ quyền kiểm soát tối cao đối với việc nghiệm thu công việc của con, tăng tính gắn kết và trao đổi trong gia đình.
-  - Tự động xóa thông tin phản hồi cũ (`parentFeedback = null`) mỗi khi Bé nộp lại việc.
+- Khi bé nộp bài, nhiệm vụ thường chuyển sang `WAITING_APPROVAL`. Nếu nhiệm vụ bật AI và ảnh đạt yêu cầu, hệ thống có thể tự duyệt. Một số kết quả AI yêu cầu bé chụp lại trước khi chuyển bài cho phụ huynh.
+- Khi phụ huynh xác nhận trực tiếp, Backend đặt nguồn duyệt `PARENT` và dùng giao dịch duyệt để cộng sao. Luồng này không gọi AI.
 
-### 3. Giao tiếp Thời gian thực Hai chiều (Real-time Socket.io Dual-Emit)
+### 3. Giao tiếp thời gian thực qua Socket.IO
 
-- **Cơ chế Phát kép (Dual-Emit)**: Mọi sự kiện thay đổi vòng đời việc nhà (`chore_created`, `chore_submitted`, `chore_approved`, `chore_rejected`, `chore_updated`, `chore_deleted`) đều được phát theo phòng gia đình (`familyId`).
+- Core phát các sự kiện `chore_created`, `chore_submitted`, `chore_reviewed`, `chore_updated` và `chore_deleted` vào phòng gia đình. `chore_reviewed` chứa trạng thái duyệt và ID lượt nhiệm vụ.
 - **Tối ưu trải nghiệm Frontend**: DTO sự kiện `chore_submitted` được bổ sung `kidName` và `message` động (ví dụ: _"Bé vừa hoàn thành việc... và cần Phụ huynh kiểm tra duyệt!"_) giúp UI của cả Phụ huynh và Bé lập tức cập nhật trạng thái mới mà không cần thực hiện polling hay tải lại trang.
 
 ---
