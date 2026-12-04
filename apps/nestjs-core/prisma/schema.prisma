@@ -31,6 +31,7 @@ model Family {
 
   users          User[]
   assignedChores AssignedChore[]
+  choreAssignmentBatches ChoreAssignmentBatch[]
   transactions   Transaction[]
   shopItems      ShopItem[]
   insights       Insight[]
@@ -139,6 +140,7 @@ model User {
   archivedChoreOccurrences ArchivedChoreOccurrence[]
   petStreak       PetStreak?
   choresAsParent  AssignedChore[] @relation("ParentChores") // Danh sách việc nhà do Phụ huynh này tạo
+  choreAssignmentBatches ChoreAssignmentBatch[]
   inventory       Inventory[] // Kho đồ cá nhân của người dùng
   achievements    Achievement[] // Danh sách thành tựu đạt được
   transactions    Transaction[] // Lịch sử giao dịch (cộng/trừ sao)
@@ -291,6 +293,19 @@ model AssignedChore {
   @@index([familyId])
   @@index([kidId])
   @@index([baseChoreId, dueDate])
+}
+
+model ChoreAssignmentBatch {
+  familyId      String
+  family        Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  parentId      String
+  parent        User   @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  requestId     String
+  payloadHash   String
+  assignedCount Int
+
+  @@id([familyId, parentId, requestId])
+  @@index([parentId])
 }
 
 model ArchivedChoreOccurrence {

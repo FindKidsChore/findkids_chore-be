@@ -62,6 +62,7 @@ describe('Chore AI review and atomic award', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    notifications.queuePush.mockResolvedValue(undefined);
     ai.twoTierEnabled = false;
     prisma.assignedChore.findMany.mockResolvedValue([]);
     record = {
@@ -478,6 +479,74 @@ describe('Chore AI review and atomic award', () => {
       service.reviewChore('p1', 'f1', 'c1', { status: 'REJECTED' }),
     ).rejects.toThrow(BadRequestException);
     expect(record.status).toBe('APPROVED');
+  });
+
+  it('directly approves a proof-required AI task without consuming an AI attempt or awarding twice', async () => {
+    record.dueDate = new Date(2026, 10, 19, 20);
+    record.aiAttemptCount = 1;
+    const dto = { status: 'APPROVED', confirmCompletion: true } as const;
+    const result = await service.reviewChore('p1', 'f1', 'c1', dto);
+    expect(result).toMatchObject({
+      status: 'APPROVED',
+      reviewSource: 'PARENT',
+      aiAttemptCount: 1,
+    });
+    await service.reviewChore('p1', 'f1', 'c1', dto);
+    expect(ai.analyzeChoreImage).not.toHaveBeenCalled();
+    expect(prisma.transaction.create).toHaveBeenCalledTimes(1);
+    expect(prisma.user.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks the parent to reload if the child has just submitted a proof', async () => {
+    record.status = 'WAITING_APPROVAL';
+    record.dueDate = new Date(2026, 10, 19, 20);
+    await expect(
+      service.reviewChore('p1', 'f1', 'c1', {
+        status: 'APPROVED',
+        confirmCompletion: true,
+      }),
+    ).rejects.toThrow(ConflictException);
+    expect(prisma.transaction.create).not.toHaveBeenCalled();
+  });
+
+  it('materializes the selected recurring occurrence and only approves that instance', async () => {
+    const template = {
+      ...record,
+      id: 'template',
+      dueDate: new Date(2026, 10, 18),
+      repeatSchedule: ['THU'],
+    };
+    record.id = 'instance';
+    record.dueDate = new Date(2026, 10, 19, 23, 59, 59, 999);
+    prisma.assignedChore.findFirst
+      .mockResolvedValueOnce(template)
+      .mockResolvedValueOnce(template)
+      .mockResolvedValueOnce(null);
+    prisma.assignedChore.create.mockResolvedValueOnce(record);
+    await service.reviewChore('p1', 'f1', 'template', {
+      status: 'APPROVED',
+      confirmCompletion: true,
+      targetDate: '2026-11-19',
+    });
+    expect(prisma.assignedChore.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        baseChoreId: 'template',
+        kidId: 'k1',
+        dueDate: record.dueDate,
+      }),
+    });
+    expect(prisma.transaction.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        referenceId: 'instance',
+        userId: 'k1',
+        amount: 5,
+      }),
+    });
+    expect(events.emitToFamily).toHaveBeenCalledWith(
+      'f1',
+      'chore_reviewed',
+      expect.objectContaining({ choreId: 'instance' }),
+    );
   });
 
   it('requires a supported AI type and proof when creating a chore', async () => {

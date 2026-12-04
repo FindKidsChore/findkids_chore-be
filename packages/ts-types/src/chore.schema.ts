@@ -31,6 +31,18 @@ export const CreateCatalogChoreSchema = CreateChoreSchema.extend({
   catalogTemplateId: z.string().max(100).optional(),
 });
 
+export const CreateChoreBatchSchema = CreateCatalogChoreSchema.omit({ kidId: true })
+  .extend({
+    requestId: z.string().uuid(),
+    kidIds: z.array(z.string().uuid().transform((id) => id.toLowerCase())).min(1).max(50),
+  })
+  .refine(({ kidIds }) => new Set(kidIds).size === kidIds.length, {
+    path: ['kidIds'],
+    message: 'Choose each child only once',
+  });
+
+export type CreateChoreBatchDtoType = z.infer<typeof CreateChoreBatchSchema>;
+
 export const SubmitChoreSchema = z.object({
   submissionId: z.string().uuid().optional(),
   requestParentReview: z.boolean().optional(),
@@ -40,6 +52,12 @@ export const SubmitChoreSchema = z.object({
 export const ReviewChoreSchema = z.object({
   status: z.enum(['APPROVED', 'REJECTED']),
   parentFeedback: z.string().optional(),
+  confirmCompletion: z.literal(true).optional(),
+  targetDate: z.string().date().optional(),
+}).refine(({ status, confirmCompletion, targetDate }) => {
+  return (!confirmCompletion || status === 'APPROVED') && (!targetDate || confirmCompletion === true);
+}, {
+  message: 'Direct confirmation requires approval',
 });
 
 export type CreateChoreDtoType = z.infer<typeof CreateChoreSchema>;
