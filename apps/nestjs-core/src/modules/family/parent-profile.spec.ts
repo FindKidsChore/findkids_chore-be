@@ -100,7 +100,7 @@ describe('Family parent profiles', () => {
     );
   });
 
-  it('lets the owner remove a pending profile but refuses to delete another active account', async () => {
+  it('lets the owner remove a pending profile', async () => {
     await expect(
       service.deleteParentProfile('owner', 'pending'),
     ).resolves.toEqual({ success: true });
@@ -109,19 +109,49 @@ describe('Family parent profiles', () => {
         id: 'pending',
         familyId: 'family',
         role: 'PARENT',
-        status: 'PENDING',
-        email: null,
         isOwner: false,
       },
     });
+  });
+
+  it('lets the owner delete an active parent and preserves their assigned tasks', async () => {
     tx.user.findUnique
       .mockResolvedValueOnce(owner)
       .mockResolvedValueOnce(owner)
-      .mockResolvedValueOnce({ ...pending, status: 'ACTIVE' });
+      .mockResolvedValueOnce({
+        ...pending,
+        status: 'ACTIVE',
+        email: 'parent@example.test',
+      });
     await expect(
       service.deleteParentProfile('owner', 'pending'),
+    ).resolves.toEqual({ success: true });
+    expect(tx.assignedChore.updateMany).toHaveBeenCalledWith({
+      where: { familyId: 'family', parentId: 'pending' },
+      data: { parentId: 'owner' },
+    });
+  });
+
+  it('does not let a non-owner delete even their own profile', async () => {
+    await expect(
+      service.getParentProfile('pending', 'pending'),
+    ).resolves.toMatchObject({ canEdit: true, canDelete: false });
+    await expect(
+      service.deleteParentProfile('pending', 'pending'),
     ).rejects.toThrow(ForbiddenException);
-    expect(tx.user.deleteMany).toHaveBeenCalledTimes(1);
+    expect(tx.user.deleteMany).not.toHaveBeenCalled();
+    expect(tx.user.delete).not.toHaveBeenCalled();
+  });
+
+  it('blocks an owner from deleting a parent outside their family', async () => {
+    tx.user.findUnique
+      .mockResolvedValueOnce(owner)
+      .mockResolvedValueOnce(owner)
+      .mockResolvedValueOnce(null);
+    await expect(
+      service.deleteParentProfile('owner', 'outside'),
+    ).rejects.toThrow(NotFoundException);
+    expect(tx.assignedChore.updateMany).not.toHaveBeenCalled();
   });
 
   it('preserves family tasks and transfers ownership before deleting the caller', async () => {

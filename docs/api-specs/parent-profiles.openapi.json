@@ -32,7 +32,9 @@
           }
         ],
         "summary": "Get a parent profile in the current family",
-        "tags": ["Family Management"]
+        "tags": [
+          "Family Management"
+        ]
       },
       "patch": {
         "operationId": "FamilyController_updateParentProfile",
@@ -74,7 +76,9 @@
           }
         ],
         "summary": "Update a parent profile",
-        "tags": ["Family Management"]
+        "tags": [
+          "Family Management"
+        ]
       },
       "delete": {
         "operationId": "FamilyController_deleteParentProfile",
@@ -99,6 +103,9 @@
               }
             }
           },
+          "403": {
+            "description": "Family owner required"
+          },
           "409": {
             "description": "Another active parent is required"
           }
@@ -108,8 +115,10 @@
             "bearer": []
           }
         ],
-        "summary": "Delete a parent profile and preserve family chore history",
-        "tags": ["Family Management"]
+        "summary": "Delete a parent profile and preserve family chore history (Family owner only)",
+        "tags": [
+          "Family Management"
+        ]
       }
     },
     "/api/v1/family/parents": {
@@ -144,7 +153,9 @@
           }
         ],
         "summary": "Create a pending parent profile (Family owner only)",
-        "tags": ["Family Management"]
+        "tags": [
+          "Family Management"
+        ]
       }
     }
   },
@@ -188,7 +199,11 @@
             "nullable": true
           }
         },
-        "required": ["name", "birthday", "parentAlias"]
+        "required": [
+          "name",
+          "birthday",
+          "parentAlias"
+        ]
       },
       "FamilyParentProfileResponseDto": {
         "type": "object",
@@ -246,7 +261,9 @@
             "example": "Operation completed"
           }
         },
-        "required": ["success"]
+        "required": [
+          "success"
+        ]
       }
     }
   }

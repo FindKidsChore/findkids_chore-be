@@ -55,7 +55,8 @@ Module Family chịu trách nhiệm quản lý thông tin Gia đình và các th
 
 ## Hồ sơ phụ huynh
 
-- `POST /api/v1/family/parents` tạo hồ sơ chờ tham gia cho chủ gia đình. `GET`, `PATCH` và `DELETE /api/v1/family/parents/:parentId` dùng phạm vi tài khoản đăng nhập. Phụ huynh sửa hồ sơ của mình. Chủ gia đình có thể sửa hoặc xóa hồ sơ chưa tham gia và chưa có email. Ngày sinh được trả dưới dạng `YYYY-MM-DD`.
+- `POST /api/v1/family/parents` tạo hồ sơ chờ tham gia cho chủ gia đình. `GET`, `PATCH` và `DELETE /api/v1/family/parents/:parentId` dùng phạm vi tài khoản đăng nhập. Phụ huynh sửa hồ sơ của mình. Chủ gia đình có thể sửa hồ sơ chưa tham gia và chưa có email. Ngày sinh được trả dưới dạng `YYYY-MM-DD`.
 - `POST` và `PATCH` nhận URL ảnh đại diện qua trường tùy chọn `avatarUrl`. Bỏ qua trường này khi cập nhật sẽ giữ ảnh hiện tại.
 - Chủ gia đình cấp lại mã cho hồ sơ phụ huynh đăng nhập bằng mã, kể cả sau khi hồ sơ đã tham gia. Hồ sơ có email và chủ gia đình dùng luồng đăng nhập tài khoản. Mã phụ huynh được tiêu thụ trong giao dịch để chỉ dùng một lần.
-- Khi phụ huynh tự xóa, Backend chuyển nhiệm vụ cho phụ huynh thay thế trước khi xóa. Việc chuyển quyền chủ gia đình yêu cầu người thay thế có email đã xác thực. Nếu gia đình còn thành viên và chưa có người thay thế, API trả `409`. Xóa tài khoản không áp dụng migration mới.
+- Chỉ chủ gia đình được xóa hồ sơ phụ huynh hoặc bé thuộc gia đình qua `DELETE /api/v1/family/parents/:parentId` và `DELETE /api/v1/family/members/:childId`. Xóa một phụ huynh thành viên sẽ chuyển các nhiệm vụ đã giao sang chủ gia đình. Xóa hồ sơ bé sẽ xóa dữ liệu liên quan theo các khóa ngoại hiện có.
+- Khi chủ gia đình tự xóa, Backend chuyển quyền và nhiệm vụ cho phụ huynh thay thế có email đã xác thực trước khi xóa. Nếu gia đình còn thành viên và chưa có người thay thế, API trả `409`.

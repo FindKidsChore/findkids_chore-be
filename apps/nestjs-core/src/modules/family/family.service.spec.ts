@@ -1,7 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { FamilyService } from './family.service';
 import { PrismaService } from '../../shared/prisma/prisma.service';
-import { UnauthorizedException, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  UnauthorizedException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
@@ -11,14 +15,17 @@ describe('FamilyService', () => {
 
   const mockPrisma = {
     $transaction: jest.fn(),
+    $queryRaw: jest.fn(),
     family: {
       findUnique: jest.fn(),
     },
     user: {
+      findUnique: jest.fn(),
       findFirst: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
+      deleteMany: jest.fn(),
     },
   };
 
@@ -171,42 +178,46 @@ describe('FamilyService', () => {
   });
 
   describe('deleteKid', () => {
-    // Kịch bản 6: Một tài khoản không phải là Parent gọi API xóa tài khoản trẻ.
-    // Kỳ vọng: Chặn thao tác, báo lỗi UnauthorizedException.
-    it('should throw UnauthorizedException if caller is not parent', async () => {
-      mockPrisma.user.findFirst.mockResolvedValueOnce(null);
-      await expect(service.deleteKid('p1', 'f1', 'k1')).rejects.toThrow(
-        UnauthorizedException,
+    const owner = { id: 'p1', familyId: 'f1', isOwner: true };
+
+    beforeEach(() => {
+      mockPrisma.$transaction.mockImplementationOnce((work) =>
+        work(mockPrisma),
       );
     });
 
-    it('should throw NotFoundException if kid not found', async () => {
-      mockPrisma.user.findFirst.mockResolvedValueOnce({
-        id: 'p1',
-        role: Role.PARENT,
-      });
-      mockPrisma.user.findFirst.mockResolvedValueOnce(null);
-      await expect(service.deleteKid('p1', 'f1', 'k1')).rejects.toThrow(
+    it.each([null, { id: 'p1', familyId: 'f1', isOwner: false }])(
+      'blocks callers without ownership (%j)',
+      async (actor) => {
+        mockPrisma.user.findUnique.mockResolvedValueOnce(actor);
+        await expect(service.deleteKid('p1', 'k1')).rejects.toThrow(
+          ForbiddenException,
+        );
+        expect(mockPrisma.user.deleteMany).not.toHaveBeenCalled();
+      },
+    );
+
+    it('returns not found for a child outside the family', async () => {
+      mockPrisma.user.findUnique
+        .mockResolvedValueOnce(owner)
+        .mockResolvedValueOnce(owner);
+      mockPrisma.user.deleteMany.mockResolvedValueOnce({ count: 0 });
+      await expect(service.deleteKid('p1', 'k1')).rejects.toThrow(
         NotFoundException,
       );
     });
 
-    // Kịch bản 8: Xóa tài khoản của trẻ thành công.
-    // Kỳ vọng: Hàm xóa của Prisma được gọi chính xác với ID của trẻ.
-    it('should successfully delete kid', async () => {
-      mockPrisma.user.findFirst.mockResolvedValueOnce({
-        id: 'p1',
-        role: Role.PARENT,
+    it('allows the owner to delete a child scoped to their family', async () => {
+      mockPrisma.user.findUnique
+        .mockResolvedValueOnce(owner)
+        .mockResolvedValueOnce(owner);
+      mockPrisma.user.deleteMany.mockResolvedValueOnce({ count: 1 });
+      await expect(service.deleteKid('p1', 'k1')).resolves.toEqual({
+        success: true,
       });
-      mockPrisma.user.findFirst.mockResolvedValueOnce({
-        id: 'k1',
-        role: Role.KID,
+      expect(prisma.user.deleteMany).toHaveBeenCalledWith({
+        where: { id: 'k1', familyId: 'f1', role: Role.KID },
       });
-      mockPrisma.user.delete.mockResolvedValueOnce({ id: 'k1' });
-
-      const result = await service.deleteKid('p1', 'f1', 'k1');
-      expect(result.success).toBe(true);
-      expect(prisma.user.delete).toHaveBeenCalledWith({ where: { id: 'k1' } });
     });
   });
 });

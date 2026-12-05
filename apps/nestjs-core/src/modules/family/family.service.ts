@@ -82,7 +82,10 @@ export class FamilyService {
       avatarUrl: target.avatarUrl,
       canEdit,
       canInvite,
-      canDelete: canEdit,
+      canDelete:
+        actor.isOwner &&
+        !!actor.familyId &&
+        (!target.isOwner || actor.id === target.id),
     };
   }
 
@@ -157,25 +160,37 @@ export class FamilyService {
     return this.describeParentProfile(actor, updated);
   }
 
+  private async lockFamilyForOwner(
+    tx: Prisma.TransactionClient,
+    actorId: string,
+  ) {
+    const caller = await this.parentAccount(tx, actorId);
+    if (!caller.isOwner || !caller.familyId) throw new ForbiddenException();
+    const familyId = caller.familyId;
+    await tx.$queryRaw`SELECT "id" FROM "Family" WHERE "id" = ${familyId} FOR UPDATE`;
+    const actor = await this.parentAccount(tx, actorId);
+    if (!actor.isOwner || actor.familyId !== familyId)
+      throw new ForbiddenException();
+    return { actor, familyId };
+  }
+
   async deleteParentProfile(actorId: string, targetId: string) {
     return this.prisma.$transaction(async (tx) => {
-      const caller = await this.parentAccount(tx, actorId);
-      if (caller.familyId) {
-        // Serialize removals in the same family before choosing the next owner.
-        await tx.$queryRaw`SELECT "id" FROM "Family" WHERE "id" = ${caller.familyId} FOR UPDATE`;
-      }
-      const actor = await this.parentAccount(tx, actorId);
+      const { actor, familyId } = await this.lockFamilyForOwner(tx, actorId);
       const target = await this.parentProfileInScope(tx, actor, targetId);
-      if (!this.describeParentProfile(actor, target).canDelete)
-        throw new ForbiddenException();
+      // Block new foreign-key references while transferring assigned tasks.
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${target.id} FOR UPDATE`;
       if (actorId !== targetId) {
+        if (target.isOwner) throw new ForbiddenException();
+        await tx.assignedChore.updateMany({
+          where: { familyId, parentId: target.id },
+          data: { parentId: actorId },
+        });
         const result = await tx.user.deleteMany({
           where: {
             id: targetId,
-            familyId: actor.familyId,
+            familyId,
             role: Role.PARENT,
-            status: AccountStatus.PENDING,
-            email: null,
             isOwner: false,
           },
         });
@@ -183,46 +198,37 @@ export class FamilyService {
           throw new ConflictException('PARENT_PROFILE_CHANGED');
         return { success: true };
       }
-      if (actor.familyId) {
-        const familyId = actor.familyId;
-        const replacement = await tx.user.findFirst({
-          where: {
-            familyId,
-            role: Role.PARENT,
-            id: { not: actorId },
-            OR: actor.isOwner
-              ? [{ isVerified: true, email: { not: null } }]
-              : [
-                  { status: AccountStatus.ACTIVE },
-                  { isVerified: true, email: { not: null } },
-                ],
-          },
-          orderBy: [{ isOwner: 'desc' }, { createdAt: 'asc' }, { id: 'asc' }],
-          select: { id: true },
+      const replacement = await tx.user.findFirst({
+        where: {
+          familyId,
+          role: Role.PARENT,
+          id: { not: actorId },
+          isVerified: true,
+          email: { not: null },
+        },
+        orderBy: [{ isOwner: 'desc' }, { createdAt: 'asc' }, { id: 'asc' }],
+        select: { id: true },
+      });
+      if (replacement) {
+        await tx.assignedChore.updateMany({
+          where: { familyId, parentId: actorId },
+          data: { parentId: replacement.id },
         });
-        if (replacement) {
-          await tx.assignedChore.updateMany({
-            where: { familyId, parentId: actorId },
-            data: { parentId: replacement.id },
-          });
-          if (actor.isOwner) {
-            await tx.user.update({
-              where: { id: replacement.id },
-              data: { isOwner: true },
-            });
-          }
-        } else {
-          const otherMembers = await tx.user.count({
-            where: { familyId, id: { not: actorId } },
-          });
-          if (otherMembers)
-            throw new ConflictException('FAMILY_REQUIRES_ACTIVE_PARENT');
-          await tx.family.delete({ where: { id: familyId } });
-          return { success: true };
-        }
+        await tx.user.update({
+          where: { id: replacement.id },
+          data: { isOwner: true },
+        });
+      } else {
+        const otherMembers = await tx.user.count({
+          where: { familyId, id: { not: actorId } },
+        });
+        if (otherMembers)
+          throw new ConflictException('FAMILY_REQUIRES_ACTIVE_PARENT');
+        await tx.family.delete({ where: { id: familyId } });
+        return { success: true };
       }
       await tx.user.delete({
-        where: { id: actorId, role: Role.PARENT, familyId: actor.familyId },
+        where: { id: actorId, role: Role.PARENT, familyId },
       });
       return { success: true };
     });
@@ -382,25 +388,17 @@ export class FamilyService {
    * Phụ huynh xóa hoàn toàn tài khoản của một Trẻ khỏi hệ thống.
    * Quá trình này sẽ trigger "Cascading Delete" trong DB, xóa sạch mọi dữ liệu liên quan.
    * @param parentId ID của phụ huynh (để kiểm tra quyền).
-   * @param familyId ID của gia đình.
    * @param kidId ID của trẻ cần xóa.
    */
-  async deleteKid(parentId: string, familyId: string, kidId: string) {
-    // Check authorization
-    const parent = await this.prisma.user.findFirst({
-      where: { id: parentId, familyId, role: Role.PARENT },
+  async deleteKid(parentId: string, kidId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const { familyId } = await this.lockFamilyForOwner(tx, parentId);
+      const { count } = await tx.user.deleteMany({
+        where: { id: kidId, familyId, role: Role.KID },
+      });
+      if (!count) throw new NotFoundException('NOT_FOUND_KID_IN_FAMILY');
+      return { success: true };
     });
-    if (!parent)
-      throw new UnauthorizedException('UNAUTHORIZED_ONLY_PARENTS_DELETE_KID');
-
-    const kid = await this.prisma.user.findFirst({
-      where: { id: kidId, familyId, role: Role.KID },
-    });
-    if (!kid) throw new NotFoundException('Kid not found in this family');
-
-    // Hard delete (cascade deletes chores/transactions because of onDelete: Cascade in prisma)
-    await this.prisma.user.delete({ where: { id: kidId } });
-    return { success: true };
   }
 
   /**

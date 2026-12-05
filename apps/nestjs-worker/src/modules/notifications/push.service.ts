@@ -81,8 +81,15 @@ export class PushService implements OnModuleInit {
       // Lấy deviceTokens từ DB
       const user = await this.prisma.user.findUnique({
         where: { id: payload.userId },
-        select: { deviceTokens: true, language: true, role: true },
+        select: {
+          deviceTokens: true,
+          language: true,
+          role: true,
+          pushNotificationsEnabled: true,
+        },
       });
+
+      if (user?.pushNotificationsEnabled === false) return;
 
       if (!user || !user.deviceTokens || user.deviceTokens.length === 0) {
         this.logger.warn(
@@ -93,8 +100,14 @@ export class PushService implements OnModuleInit {
 
       const message: MulticastMessage = {
         tokens: user.deviceTokens,
-        notification: localizePush(payload, user.role === 'KID' ? 'vi' : user.language),
-        data: { ...payload.data, ...(payload.template && { recipientId: payload.userId }) },
+        notification: localizePush(
+          payload,
+          user.role === 'KID' ? 'vi' : user.language,
+        ),
+        data: {
+          ...payload.data,
+          ...(payload.template && { recipientId: payload.userId }),
+        },
         android: {
           priority: 'high',
           notification: {

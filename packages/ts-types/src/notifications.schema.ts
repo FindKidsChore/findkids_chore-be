@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { LanguageSchema } from './auth.schema';
 
+export const PushPreferencesSchema = z.object({ enabled: z.boolean() });
+export type PushPreferences = z.infer<typeof PushPreferencesSchema>;
+
 export const SendEmailPayloadSchema = z.object({
   to: z.string().email(),
   subject: z.string(),

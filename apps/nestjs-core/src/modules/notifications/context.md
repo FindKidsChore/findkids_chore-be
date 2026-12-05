@@ -19,6 +19,8 @@ Nó **không trực tiếp** thực hiện việc gửi Email hay Push Notificat
 - Job email OTP mang ngôn ngữ dự phòng từ `Accept-Language` và ID tài khoản. Worker ưu tiên ngôn ngữ đã lưu của tài khoản. Triển khai Worker đọc được cả hai dạng job trước Core.
 
 - `POST /notifications/device-token` chuyển quyền sở hữu push token sang tài khoản đang đăng nhập trong một transaction; gỡ token đó khỏi các user cũ trước khi thêm vào user mới. Một thiết bị dùng luân phiên Parent/Kid không được nhận push dành cho vai trò trước. Lock theo token tránh hai request đăng ký đồng thời tạo hai chủ sở hữu. Không log giá trị token.
+- `GET` và `PATCH /notifications/preferences` đọc và lưu `{ enabled: boolean }` cho phụ huynh đang đăng nhập. `User.pushNotificationsEnabled` mặc định là `true` cho cả tài khoản cũ và mới. Áp dụng migration trước khi chạy Core và Worker mới. Nếu cần quay về ứng dụng cũ, có thể giữ cột để bảo toàn lựa chọn.
+- Worker đọc lựa chọn ngay trước khi gọi Firebase, kể cả khi xử lý job đã vào hàng đợi hoặc đang thử lại. Khi tắt, Worker bỏ qua toàn bộ push của tài khoản, gồm push cuộc gọi. Đăng ký thiết bị, email và sự kiện Socket.IO vẫn dùng luồng hiện có.
 - **Tuyệt đối không** import các thư viện nặng như `firebase-admin` hay `resend` vào đây.
 - Nhiệm vụ nặng nề đã được chuyển giao cho ứng dụng `nestjs-worker`.
 

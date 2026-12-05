@@ -67,6 +67,9 @@ export class FamilyMemberDto {
   @ApiPropertyOptional({ example: false })
   isVoiceOver?: boolean;
 
+  @ApiPropertyOptional({ type: Boolean })
+  isOwner?: boolean;
+
   @ApiPropertyOptional({
     type: String,
     format: 'date',

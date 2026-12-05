@@ -131,6 +131,7 @@ model User {
 
   lastActiveAt DateTime? // Thời gian online cuối cùng
   deviceTokens String[] // Lưu mã token của thiết bị để gửi Push Notification (FCM/APNs)
+  pushNotificationsEnabled Boolean @default(true)
   lastLocation Json? // Tọa độ GPS gần nhất của trẻ { lat: number, lng: number, updatedAt: string }
 
   createdAt DateTime @default(now())

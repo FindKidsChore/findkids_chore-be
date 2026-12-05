@@ -77,9 +77,11 @@ export class FamilyController {
 
   @Delete('parents/:parentId')
   @ApiOperation({
-    summary: 'Delete a parent profile and preserve family chore history',
+    summary:
+      'Delete a parent profile and preserve family chore history (Family owner only)',
   })
   @ApiResponse({ status: 200, type: SuccessResponseDto })
+  @ApiResponse({ status: 403, description: 'Family owner required' })
   @ApiResponse({
     status: 409,
     description: 'Another active parent is required',
@@ -165,21 +167,25 @@ export class FamilyController {
   /**
    * Xóa một Trẻ khỏi Gia đình.
    * Hành động này có thể đi kèm việc xóa các dữ liệu liên quan.
-   * Chỉ dành cho Phụ huynh (Parent).
+   * Chỉ dành cho chủ gia đình.
    * @param user Thông tin Phụ huynh
    * @param childId ID của Trẻ cần xóa
    */
   @Delete('members/:childId')
-  @ApiOperation({ summary: 'Remove a kid from the family (Parent only)' })
+  @ApiOperation({ summary: 'Delete a kid profile (Family owner only)' })
   @ApiResponse({
     status: 200,
     type: SuccessResponseDto,
     description: 'Kid removed successfully',
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Family owner required' })
   @ApiResponse({ status: 404, description: 'NOT_FOUND_KID' })
-  async removeKid(@CurrentUser() user: any, @Param('childId') childId: string) {
-    return this.familyService.deleteKid(user.id, user.familyId, childId);
+  async removeKid(
+    @CurrentUser('id') userId: string,
+    @Param('childId') childId: string,
+  ) {
+    return this.familyService.deleteKid(userId, childId);
   }
 
   /**
