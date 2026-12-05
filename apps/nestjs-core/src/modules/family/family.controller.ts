@@ -10,6 +10,7 @@ import {
   UseGuards,
   UsePipes,
   HttpCode,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -26,6 +27,8 @@ import {
   SuccessResponseDto,
   CreateFamilyMemberDto,
   FamilyMemberDto,
+  FamilyParentProfileDto,
+  FamilyParentProfileResponseDto,
 } from './dto/family.dto';
 import { JwtAuthGuard } from '../auth/strategies/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -36,6 +39,57 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 @ApiBearerAuth()
 export class FamilyController {
   constructor(private readonly familyService: FamilyService) {}
+
+  @Get('parents/:parentId')
+  @ApiOperation({ summary: 'Get a parent profile in the current family' })
+  @ApiResponse({ status: 200, type: FamilyParentProfileResponseDto })
+  getParentProfile(
+    @CurrentUser() user: { id: string },
+    @Param('parentId', ParseUUIDPipe) parentId: string,
+  ): Promise<FamilyParentProfileResponseDto> {
+    return this.familyService.getParentProfile(user.id, parentId);
+  }
+
+  @Post('parents')
+  @UsePipes(ZodValidationPipe)
+  @ApiOperation({
+    summary: 'Create a pending parent profile (Family owner only)',
+  })
+  @ApiResponse({ status: 201, type: FamilyParentProfileResponseDto })
+  createParentProfile(
+    @CurrentUser() user: { id: string },
+    @Body() dto: FamilyParentProfileDto,
+  ): Promise<FamilyParentProfileResponseDto> {
+    return this.familyService.createParentProfile(user.id, dto);
+  }
+
+  @Patch('parents/:parentId')
+  @UsePipes(ZodValidationPipe)
+  @ApiOperation({ summary: 'Update a parent profile' })
+  @ApiResponse({ status: 200, type: FamilyParentProfileResponseDto })
+  updateParentProfile(
+    @CurrentUser() user: { id: string },
+    @Param('parentId', ParseUUIDPipe) parentId: string,
+    @Body() dto: FamilyParentProfileDto,
+  ): Promise<FamilyParentProfileResponseDto> {
+    return this.familyService.updateParentProfile(user.id, parentId, dto);
+  }
+
+  @Delete('parents/:parentId')
+  @ApiOperation({
+    summary: 'Delete a parent profile and preserve family chore history',
+  })
+  @ApiResponse({ status: 200, type: SuccessResponseDto })
+  @ApiResponse({
+    status: 409,
+    description: 'Another active parent is required',
+  })
+  deleteParentProfile(
+    @CurrentUser() user: { id: string },
+    @Param('parentId', ParseUUIDPipe) parentId: string,
+  ): Promise<SuccessResponseDto> {
+    return this.familyService.deleteParentProfile(user.id, parentId);
+  }
 
   /**
    * Lấy thông tin chi tiết của Gia đình, bao gồm danh sách các thành viên.
@@ -50,7 +104,10 @@ export class FamilyController {
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async getFamilyDetails(@CurrentUser() user: any) {
-    return this.familyService.getFamilyDetails(user.familyId);
+    return this.familyService.getFamilyDetails(
+      user.familyId,
+      user.role === 'PARENT',
+    );
   }
 
   /**
@@ -82,6 +139,7 @@ export class FamilyController {
    * @param dto Dữ liệu cập nhật
    */
   @Put('members/:childId')
+  @UsePipes(ZodValidationPipe)
   @ApiOperation({ summary: 'Update kid profile (Parent only)' })
   @ApiResponse({
     status: 200,
@@ -96,12 +154,13 @@ export class FamilyController {
     @Param('childId') childId: string,
     @Body() dto: UpdateKidProfileDto,
   ) {
-    return this.familyService.updateKidProfile(
+    await this.familyService.updateKidProfile(
       user.id,
       user.familyId,
       childId,
       dto,
     );
+    return { success: true };
   }
   /**
    * Xóa một Trẻ khỏi Gia đình.

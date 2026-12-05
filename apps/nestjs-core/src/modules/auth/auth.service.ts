@@ -8,7 +8,7 @@ import { PrismaService } from '../../shared/prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { OAuth2Client } from 'google-auth-library';
 import { ConfigService } from '@nestjs/config';
-import { Role } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import {
   SocialLoginDto,
   JoinFamilyDto,
@@ -496,10 +496,25 @@ export class AuthService {
     if (targetUser.familyId !== familyId) {
       throw new BadRequestException('Target user must belong to your family');
     }
+    if (
+      targetUser.role === Role.PARENT &&
+      (!parent.isOwner || targetUser.isOwner || targetUser.email)
+    ) {
+      throw new BadRequestException('PARENT_INVITE_REQUIRES_CODE_ONLY_PROFILE');
+    }
 
     const newCode = this.generateRandomCode();
     const expiresAt = new Date();
     expiresAt.setHours(expiresAt.getHours() + 24); // 24h expiration
+
+    if (targetUser.role === Role.PARENT) {
+      await this.prisma.inviteCode.upsert({
+        where: { userId: targetUserId },
+        create: { code: newCode, userId: targetUserId, expiresAt },
+        update: { code: newCode, expiresAt },
+      });
+      return { inviteCode: newCode, expiresAt, userId: targetUserId };
+    }
 
     // Xóa mã mời cũ của user này nếu có
     await this.prisma.inviteCode.deleteMany({
@@ -540,16 +555,46 @@ export class AuthService {
     if (!targetUser) {
       throw new NotFoundException('No profile found for this invite code');
     }
+    if (
+      targetUser.role === Role.PARENT &&
+      (targetUser.isOwner || targetUser.email || !targetUser.familyId)
+    ) {
+      throw new BadRequestException('Invalid or expired invite code');
+    }
 
-    const updateData: any = {};
+    const updateData: Prisma.UserUpdateManyMutationInput = {};
     if (dto.deviceToken && !targetUser.deviceTokens.includes(dto.deviceToken)) {
       updateData.deviceTokens = { push: dto.deviceToken };
     }
-    if ((targetUser as any).status === 'PENDING') {
+    if (targetUser.status === 'PENDING') {
       updateData.status = 'ACTIVE';
     }
 
-    if (Object.keys(updateData).length > 0) {
+    if (targetUser.role === Role.PARENT) {
+      await this.prisma.$transaction(async (tx) => {
+        const consumed = await tx.inviteCode.deleteMany({
+          where: {
+            id: inviteRecord.id,
+            code: dto.inviteCode,
+            expiresAt: { gte: new Date() },
+          },
+        });
+        if (consumed.count !== 1)
+          throw new BadRequestException('Invalid or expired invite code');
+        const updated = await tx.user.updateMany({
+          where: {
+            id: targetUser.id,
+            familyId: targetUser.familyId,
+            role: Role.PARENT,
+            email: null,
+            isOwner: false,
+          },
+          data: { ...updateData, status: 'ACTIVE' },
+        });
+        if (updated.count !== 1)
+          throw new BadRequestException('Invalid or expired invite code');
+      });
+    } else if (Object.keys(updateData).length > 0) {
       await this.prisma.user.update({
         where: { id: targetUser.id },
         data: updateData,
@@ -559,9 +604,9 @@ export class AuthService {
     const tokens = await this.generateToken(targetUser);
 
     // Vô hiệu hóa mã mời ngay sau khi sử dụng thành công (Mã mời chỉ dùng 1 lần)
-    await this.prisma.inviteCode.delete({
-      where: { id: inviteRecord.id },
-    });
+    if (targetUser.role !== Role.PARENT) {
+      await this.prisma.inviteCode.delete({ where: { id: inviteRecord.id } });
+    }
 
     return {
       ...tokens,

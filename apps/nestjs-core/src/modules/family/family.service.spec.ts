@@ -66,6 +66,26 @@ describe('FamilyService', () => {
       ]);
       expect(result.users).toEqual(result.members);
     });
+
+    it('shows child birthdays only in the parent view', async () => {
+      const birthday = new Date('2015-08-15T00:00:00.000Z');
+      const family = {
+        users: [
+          { role: Role.KID, birthday },
+          { role: Role.PARENT, birthday },
+        ],
+      };
+      mockPrisma.family.findUnique
+        .mockResolvedValueOnce(family)
+        .mockResolvedValueOnce(family);
+
+      const parentView = await service.getFamilyDetails('f1', true);
+      expect(parentView.members[0].birthday).toBe('2015-08-15');
+      expect(parentView.members[1]).not.toHaveProperty('birthday');
+
+      const childView = await service.getFamilyDetails('f1');
+      expect(childView.members[0]).not.toHaveProperty('birthday');
+    });
   });
 
   it('saves the authenticated parent alias together with the new kid', async () => {
@@ -134,11 +154,18 @@ describe('FamilyService', () => {
 
       const result = await service.updateKidProfile('p1', 'f1', 'k1', {
         fullName: 'New Name',
+        avatarUrl: 'https://example.com/avatar.png',
+        birthday: '2015-08-15',
       });
       expect(result.name).toBe('New Name');
       expect(prisma.user.update).toHaveBeenCalledWith({
-        where: { id: 'k1' },
-        data: { name: 'New Name', avatarUrl: undefined },
+        where: { id: 'k1', familyId: 'f1', role: Role.KID },
+        data: {
+          name: 'New Name',
+          avatarUrl: 'https://example.com/avatar.png',
+          birthday: new Date('2015-08-15'),
+          isVoiceOver: undefined,
+        },
       });
     });
   });
