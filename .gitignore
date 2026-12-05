@@ -52,3 +52,5 @@ logs/
 *.log
 
 plans/
+docs/
+outputs/
