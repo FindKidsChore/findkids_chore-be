@@ -57,8 +57,14 @@ export RELEASE_SHA="$release_sha" RELEASE_IMAGE_PREFIX="$image_prefix"
 export COMPOSE_PROFILES=tunnel
 compose=(docker compose --project-name findkids --project-directory "$PWD" --env-file "$PWD/.env.prod"
   -f "$release_dir/docker-compose.yml" -f "$release_dir/docker-compose.prod.yml" -f "$release_dir/docker-compose.release.yml")
+# An administrator may opt into IP-restricted PostgreSQL access with TLS.
+# Keep this host-specific overlay across releases; defaults still publish no ports.
+if [[ -f "$PWD/postgres-access/compose.yml" ]]; then
+  compose+=(-f "$PWD/postgres-access/compose.yml")
+fi
 "${compose[@]}" config --quiet
 "${compose[@]}" pull
+"${compose[@]}" up -d --wait --wait-timeout 90 postgres
 if [[ "$initialize_database" == true ]]; then
   # Validate the rendered credentials without printing the configuration or URL.
   # This permits URL-encoded passwords while rejecting external database targets.
@@ -83,15 +89,10 @@ if [[ "$initialize_database" == true ]]; then
           process.exitCode = 1;
         }
       });'
-  "${compose[@]}" up -d --wait --wait-timeout 90 postgres
-  table_count=$("${compose[@]}" exec -T postgres sh -ec \
-    'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT count(*) FROM pg_catalog.pg_tables WHERE schemaname = '\''public'\''"')
-  if [[ "$table_count" == 0 ]]; then
-    "${compose[@]}" run --rm -T --no-deps --entrypoint /app/node_modules/.bin/prisma nestjs-core \
-      db push --skip-generate --schema prisma/schema.prisma
-  else
-    echo 'PostgreSQL already has tables. Skipping initial schema setup.'
-  fi
 fi
+# Use the new image's migration files while the previous applications keep running.
+# set -e stops the release here if initialization, baseline checks or migrations fail.
+"${compose[@]}" run --rm -T --no-deps --entrypoint node nestjs-core \
+  scripts/migrate-release.cjs "$initialize_database"
 "${compose[@]}" up -d --no-build --wait --wait-timeout 240
 printf '%s\n' "$release_sha" > .deployed-revision

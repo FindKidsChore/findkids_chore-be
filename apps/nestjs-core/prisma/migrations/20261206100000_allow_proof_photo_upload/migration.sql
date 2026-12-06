@@ -1,0 +1,2 @@
+ALTER TABLE "User"
+ADD COLUMN "allowProofPhotoUpload" BOOLEAN NOT NULL DEFAULT false;

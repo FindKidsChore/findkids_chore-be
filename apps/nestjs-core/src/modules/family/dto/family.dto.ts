@@ -67,6 +67,13 @@ export class FamilyMemberDto {
   @ApiPropertyOptional({ example: false })
   isVoiceOver?: boolean;
 
+  @ApiPropertyOptional({
+    type: Boolean,
+    example: false,
+    description: 'Allow selecting chore proof photos from the device library',
+  })
+  allowProofPhotoUpload?: boolean;
+
   @ApiPropertyOptional({ type: Boolean })
   isOwner?: boolean;
 

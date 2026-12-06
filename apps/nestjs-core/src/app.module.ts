@@ -14,6 +14,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { APP_FILTER } from '@nestjs/core';
 
 import { PrismaModule } from './shared/prisma/prisma.module';
+import { CatalogBootstrapService } from './shared/prisma/catalog-bootstrap.service';
 import { AuthModule } from './modules/auth/auth.module';
 import { FamilyModule } from './modules/family/family.module';
 import { ChoreModule } from './modules/chore/chore.module';
@@ -100,6 +101,7 @@ import { DynamooseModule } from 'nestjs-dynamoose';
   ],
   controllers: [],
   providers: [
+    CatalogBootstrapService,
     {
       provide: APP_FILTER,
       useClass: HttpExceptionFilter,

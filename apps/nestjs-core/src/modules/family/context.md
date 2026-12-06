@@ -8,6 +8,7 @@ Module Family chịu trách nhiệm quản lý thông tin Gia đình và các th
 - Thêm thành viên mới vào gia đình (addFamilyMember).
 - Khi tạo bé từ onboarding, `parentAlias` (nếu gửi) cập nhật cho phụ huynh đang xác thực trong cùng giao dịch tạo bé. Dữ liệu thành viên trả thêm `displayName` ưu tiên bí danh, giữ nguyên `name` là tên hồ sơ.
 - Cập nhật thông tin gia đình & hồ sơ của trẻ (updateKidProfile).
+- `allowProofPhotoUpload` mặc định `false`, chỉ phụ huynh cùng gia đình được cập nhật qua `PUT /api/v1/family/members/:childId`. `GET /api/v1/family` và `GET /api/v1/auth/me` trả lại giá trị để Mobile cho bé chọn ảnh thư viện làm minh chứng; việc upload, duyệt AI/phụ huynh và Ledger vẫn dùng luồng hiện có.
 - Phụ huynh có thể cập nhật từng trường tên, ngày sinh, ảnh đại diện và tùy chọn đọc nhiệm vụ của bé cùng gia đình. Ngày sinh trả theo `YYYY-MM-DD` và chỉ có trong danh sách thành viên khi phụ huynh yêu cầu.
 - Quản lý mã mời gia đình (Invite Code).
 - Xử lý luồng phụ huynh rời khỏi gia đình (leaveFamily).

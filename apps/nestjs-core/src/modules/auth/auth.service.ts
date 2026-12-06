@@ -716,6 +716,7 @@ export class AuthService {
         avatarUrl: true,
         starBalance: true,
         isVoiceOver: true,
+        allowProofPhotoUpload: true,
         status: true,
       },
     });
