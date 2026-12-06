@@ -409,11 +409,22 @@ describe('AuthService', () => {
         expiresAt: new Date(Date.now() + 100000),
         user: { id: 'k1', role: Role.KID, familyId: 'f1', deviceTokens: [] },
       });
+      mockPrisma.$transaction.mockImplementationOnce((run) => run(mockPrisma));
+      mockPrisma.inviteCode.deleteMany.mockResolvedValueOnce({ count: 1 });
+      mockPrisma.user.updateMany.mockResolvedValueOnce({ count: 1 });
 
       const result = await service.joinFamily({ inviteCode: '123456' });
       expect(result.user.id).toBe('k1');
-      expect(mockPrisma.inviteCode.delete).toHaveBeenCalledWith({
-        where: { id: 'invite-1' },
+      expect(mockPrisma.inviteCode.deleteMany).toHaveBeenCalledWith({
+        where: {
+          id: 'invite-1',
+          code: '123456',
+          expiresAt: { gte: expect.any(Date) },
+        },
+      });
+      expect(mockPrisma.user.updateMany).toHaveBeenCalledWith({
+        where: { id: 'k1', role: Role.KID, familyId: 'f1' },
+        data: { status: 'ACTIVE' },
       });
       expect(result.accessToken).toBe('mocked-token');
     });

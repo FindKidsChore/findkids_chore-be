@@ -209,9 +209,7 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
 - **Cải tiến API Lấy Danh sách Nhiệm vụ của Bé (`ChoreService.getKidChores`)**:
   - Gỡ bỏ điều kiện lọc cứng `repeatSchedule: { equals: Prisma.DbNull }` trong câu truy vấn Prisma `findMany`.
   - Cho phép API trả về đầy đủ tất cả nhiệm vụ của trẻ trong gia đình (bao gồm cả nhiệm vụ một lần và nhiệm vụ lặp lại theo định kỳ), giúp Client kiểm soát và hiển thị đúng lịch trình hàng ngày.
-- **Vô hiệu hóa Mã mời sử dụng 1 lần (`AuthService.loginWithCode` / `kidJoin`)**:
-  - Bổ sung bước xóa bản ghi mã mời khỏi cơ sở dữ liệu (`this.prisma.inviteCode.delete({ where: { id: inviteRecord.id } })`) ngay khi bé sử dụng mã gia nhập gia đình thành công.
-  - Đảm bảo tính bảo mật và tuân thủ quy tắc mỗi mã mời chỉ có hiệu lực dùng 1 lần duy nhất.
+- **Mã mời dùng một lần (`AuthService.joinFamily`)**. Backend tiêu thụ mã còn hiệu lực và kích hoạt hồ sơ bé hoặc phụ huynh trong cùng giao dịch. API chỉ tạo phiên sau khi giao dịch hoàn tất. Yêu cầu dùng lại mã bị trả HTTP 400.
 
 ## 20. Cập nhật Thông tin Trạng thái (AccountStatus) & Lồng tiếng (isVoiceOver)
 

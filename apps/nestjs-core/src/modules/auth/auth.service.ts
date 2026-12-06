@@ -566,47 +566,34 @@ export class AuthService {
     if (dto.deviceToken && !targetUser.deviceTokens.includes(dto.deviceToken)) {
       updateData.deviceTokens = { push: dto.deviceToken };
     }
-    if (targetUser.status === 'PENDING') {
-      updateData.status = 'ACTIVE';
-    }
+    await this.prisma.$transaction(async (tx) => {
+      const consumed = await tx.inviteCode.deleteMany({
+        where: {
+          id: inviteRecord.id,
+          code: dto.inviteCode,
+          expiresAt: { gte: new Date() },
+        },
+      });
+      if (consumed.count !== 1)
+        throw new BadRequestException('Invalid or expired invite code');
 
-    if (targetUser.role === Role.PARENT) {
-      await this.prisma.$transaction(async (tx) => {
-        const consumed = await tx.inviteCode.deleteMany({
-          where: {
-            id: inviteRecord.id,
-            code: dto.inviteCode,
-            expiresAt: { gte: new Date() },
-          },
-        });
-        if (consumed.count !== 1)
-          throw new BadRequestException('Invalid or expired invite code');
-        const updated = await tx.user.updateMany({
-          where: {
-            id: targetUser.id,
-            familyId: targetUser.familyId,
-            role: Role.PARENT,
+      const updated = await tx.user.updateMany({
+        where: {
+          id: targetUser.id,
+          familyId: targetUser.familyId,
+          role: targetUser.role,
+          ...(targetUser.role === Role.PARENT && {
             email: null,
             isOwner: false,
-          },
-          data: { ...updateData, status: 'ACTIVE' },
-        });
-        if (updated.count !== 1)
-          throw new BadRequestException('Invalid or expired invite code');
+          }),
+        },
+        data: { ...updateData, status: 'ACTIVE' },
       });
-    } else if (Object.keys(updateData).length > 0) {
-      await this.prisma.user.update({
-        where: { id: targetUser.id },
-        data: updateData,
-      });
-    }
+      if (updated.count !== 1)
+        throw new BadRequestException('Invalid or expired invite code');
+    });
 
     const tokens = await this.generateToken(targetUser);
-
-    // Vô hiệu hóa mã mời ngay sau khi sử dụng thành công (Mã mời chỉ dùng 1 lần)
-    if (targetUser.role !== Role.PARENT) {
-      await this.prisma.inviteCode.delete({ where: { id: inviteRecord.id } });
-    }
 
     return {
       ...tokens,
