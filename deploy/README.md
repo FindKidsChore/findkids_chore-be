@@ -37,6 +37,8 @@ In Settings → Environments → production, configure:
 
 Restrict the environment's deployment branches to `main`. The AWS OIDC trust
 identifies this repository's `production` environment.
+The trust policy uses immutable organization/repository IDs in its OIDC subject;
+the workflow prints only this subject for troubleshooting, never the token.
 
 After the first manual release succeeds, set the **repository** Actions variable
 `AUTO_DEPLOY_ENABLED=true` (not an environment variable). Each push to `main` then runs tests, builds and
