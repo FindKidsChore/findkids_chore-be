@@ -5,14 +5,16 @@ from typing import ClassVar as _ClassVar, Optional as _Optional
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class AnalyzeImageRequest(_message.Message):
-    __slots__ = ("submissionId", "imageUrl", "choreType")
+    __slots__ = ("language", "submissionId", "imageUrl", "choreType")
+    LANGUAGE_FIELD_NUMBER: _ClassVar[int]
     SUBMISSIONID_FIELD_NUMBER: _ClassVar[int]
     IMAGEURL_FIELD_NUMBER: _ClassVar[int]
     CHORETYPE_FIELD_NUMBER: _ClassVar[int]
+    language: str
     submissionId: str
     imageUrl: str
     choreType: str
-    def __init__(self, submissionId: _Optional[str] = ..., imageUrl: _Optional[str] = ..., choreType: _Optional[str] = ...) -> None: ...
+    def __init__(self, language: _Optional[str] = ..., submissionId: _Optional[str] = ..., imageUrl: _Optional[str] = ..., choreType: _Optional[str] = ...) -> None: ...
 
 class AnalyzeImageResponse(_message.Message):
     __slots__ = ("isApproved", "confidence", "message", "detectedLabel", "modelVersion", "route", "feedback", "stateAnalysis", "rubricVersion", "vlmModel")

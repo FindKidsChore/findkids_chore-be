@@ -1,0 +1,74 @@
+{
+  "CHAT_MESSAGE": {
+    "title": "Tin nhắn mới",
+    "body": "{sender} vừa gửi tin nhắn."
+  },
+  "CHORE_ASSIGNED": {
+    "title": "Việc mới! 🧹",
+    "body": "{kid}, {parent} vừa giao cho con nhiệm vụ {task}."
+  },
+  "CHORE_AUTO_APPROVED": {
+    "title": "Bé đã hoàn thành! 🌟",
+    "body": "AI đã duyệt việc {task}."
+  },
+  "CHORE_WAITING_APPROVAL": {
+    "title": "Bé đã nộp bài! 📸",
+    "body": "Phụ huynh kiểm tra việc {task} nhé!"
+  },
+  "CHORE_APPROVED": {
+    "title": "Tuyệt vời! 🎉",
+    "body": "Con nhận được {stars} sao cho việc {task}."
+  },
+  "CHORE_REJECTED": {
+    "title": "Cố lên nào! 💪",
+    "body": "Việc {task} chưa đạt. Bố mẹ có lời nhắn cho con."
+  },
+  "CHORE_REMINDER": {
+    "title": "⏰ Đến giờ làm việc rồi!",
+    "body": "Hoàn thành {task} để nhận {stars} sao nhé!"
+  },
+  "REWARD_CREATED": {
+    "title": "Phần thưởng mới! 🎁",
+    "body": "Bố/mẹ vừa tạo phần thưởng {reward}."
+  },
+  "REWARD_REDEEMED": {
+    "title": "Bé vừa đổi thưởng! 🎉",
+    "body": "{kid} vừa dùng {stars} sao để đổi {reward}."
+  },
+  "REWARD_DELIVERED": {
+    "title": "Quà đã được trao! 🎁",
+    "body": "Bố/mẹ đã trao cho con phần thưởng {reward}."
+  },
+  "BADGE_UNLOCKED": {
+    "title": "Huy hiệu mới! 🏅",
+    "body": "Chúc mừng con đã nhận huy hiệu {badge}!"
+  },
+  "INCOMING_VIDEO_CALL": {
+    "title": "{caller} đang gọi",
+    "body": "Cuộc gọi video gia đình đang chờ bạn."
+  },
+  "INCOMING_VOICE_CALL": {
+    "title": "{caller} đang gọi",
+    "body": "Cuộc gọi thoại gia đình đang chờ bạn."
+  },
+  "CALL_ANSWERED_ELSEWHERE": {
+    "title": "Cuộc gọi đã được nhận",
+    "body": "Một thiết bị hoặc thành viên khác đã nhận cuộc gọi."
+  },
+  "CALL_CANCELLED": {
+    "title": "Cuộc gọi đã kết thúc",
+    "body": "Người gọi đã hủy cuộc gọi."
+  },
+  "CALL_ENDED": {
+    "title": "Cuộc gọi đã kết thúc",
+    "body": "Cuộc gọi gia đình vừa kết thúc."
+  },
+  "otp": {
+    "subject": "Mã xác thực OTP - FindKids Chore",
+    "preview": "Mã xác thực FindKids Chore",
+    "heading": "Xác thực email",
+    "instructions": "Nhập mã 6 chữ số dưới đây vào ứng dụng để xác thực email.",
+    "expiry": "Mã có hiệu lực trong 15 phút. Vui lòng giữ mã này riêng tư.",
+    "footer": "Nếu bạn không yêu cầu mã này, vui lòng bỏ qua email."
+  }
+}

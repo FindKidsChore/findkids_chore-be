@@ -24,15 +24,18 @@ describe('AuthService', () => {
   let jwtService: JwtService;
 
   const mockPrisma = {
+    $transaction: jest.fn(),
     user: {
       findUnique: jest.fn(),
       findFirst: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn(),
     },
     inviteCode: {
       findUnique: jest.fn(),
       create: jest.fn(),
+      upsert: jest.fn(),
       deleteMany: jest.fn(),
       delete: jest.fn(),
     },
@@ -235,7 +238,10 @@ describe('AuthService', () => {
       expect(mockPrisma.user.create.mock.calls[0][0].data).not.toHaveProperty(
         'birthday',
       );
-      expect(sendOtp).toHaveBeenCalledWith({ email: 'parent@example.com' });
+      expect(sendOtp).toHaveBeenCalledWith(
+        { email: 'parent@example.com' },
+        undefined,
+      );
     });
   });
 
@@ -299,7 +305,67 @@ describe('AuthService', () => {
     });
   });
 
-  describe('Invite Code & Kid Join', () => {
+  describe('Invite codes', () => {
+    it.each([true, false])(
+      'checks owner permission (%s) for a parent invite',
+      async (isOwner) => {
+        mockPrisma.user.findFirst.mockResolvedValueOnce({ id: 'p1', isOwner });
+        mockPrisma.user.findUnique.mockResolvedValueOnce({
+          id: 'p2',
+          familyId: 'f1',
+          role: Role.PARENT,
+          email: null,
+          isOwner: false,
+        });
+
+        const create = service.createInviteCode('p1', 'f1', 'p2');
+        if (isOwner) {
+          const result = await create;
+          expect(result.inviteCode).toMatch(/^\d{6}$/);
+          expect(mockPrisma.inviteCode.upsert).toHaveBeenCalledWith(
+            expect.objectContaining({ where: { userId: 'p2' } }),
+          );
+        } else {
+          await expect(create).rejects.toThrow(BadRequestException);
+          expect(mockPrisma.inviteCode.upsert).not.toHaveBeenCalled();
+        }
+      },
+    );
+
+    it('consumes the invite and signs in the invited profile as a parent', async () => {
+      mockPrisma.inviteCode.findUnique.mockResolvedValueOnce({
+        id: 'invite-1',
+        expiresAt: new Date(Date.now() + 100000),
+        user: {
+          id: 'p2',
+          role: Role.PARENT,
+          familyId: 'f1',
+          email: null,
+          status: 'PENDING',
+        },
+      });
+      mockPrisma.$transaction.mockImplementationOnce((run) => run(mockPrisma));
+      mockPrisma.inviteCode.deleteMany.mockResolvedValueOnce({ count: 1 });
+      mockPrisma.user.updateMany.mockResolvedValueOnce({ count: 1 });
+
+      const result = await service.joinFamily({ inviteCode: '123456' });
+      expect(result.user).toMatchObject({
+        id: 'p2',
+        role: Role.PARENT,
+        familyId: 'f1',
+      });
+      expect(result.accessToken).toBe('mocked-token');
+      expect(mockPrisma.inviteCode.deleteMany).toHaveBeenCalledWith({
+        where: {
+          id: 'invite-1',
+          code: '123456',
+          expiresAt: { gte: expect.any(Date) },
+        },
+      });
+      expect(mockPrisma.user.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { status: 'ACTIVE' } }),
+      );
+    });
     // Kịch bản 11: Phụ huynh muốn thêm một bé vào Family.
     // Mã mới thay thế mã cũ của hồ sơ bé đã thuộc gia đình.
     it('should replace the existing kid invite with a new six-digit code', async () => {
@@ -343,11 +409,22 @@ describe('AuthService', () => {
         expiresAt: new Date(Date.now() + 100000),
         user: { id: 'k1', role: Role.KID, familyId: 'f1', deviceTokens: [] },
       });
+      mockPrisma.$transaction.mockImplementationOnce((run) => run(mockPrisma));
+      mockPrisma.inviteCode.deleteMany.mockResolvedValueOnce({ count: 1 });
+      mockPrisma.user.updateMany.mockResolvedValueOnce({ count: 1 });
 
       const result = await service.joinFamily({ inviteCode: '123456' });
       expect(result.user.id).toBe('k1');
-      expect(mockPrisma.inviteCode.delete).toHaveBeenCalledWith({
-        where: { id: 'invite-1' },
+      expect(mockPrisma.inviteCode.deleteMany).toHaveBeenCalledWith({
+        where: {
+          id: 'invite-1',
+          code: '123456',
+          expiresAt: { gte: expect.any(Date) },
+        },
+      });
+      expect(mockPrisma.user.updateMany).toHaveBeenCalledWith({
+        where: { id: 'k1', role: Role.KID, familyId: 'f1' },
+        data: { status: 'ACTIVE' },
       });
       expect(result.accessToken).toBe('mocked-token');
     });

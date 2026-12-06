@@ -286,6 +286,10 @@ export class EventsGateway
             record.callType === 'VIDEO'
               ? 'Cuộc gọi video gia đình đang chờ bạn.'
               : 'Cuộc gọi thoại gia đình đang chờ bạn.',
+          template: {
+            key: record.callType === 'VIDEO' ? 'INCOMING_VIDEO_CALL' : 'INCOMING_VOICE_CALL',
+            params: { caller: record.callerName },
+          },
           data: {
             type: 'INCOMING_CALL',
             callId: record.callId,
@@ -762,6 +766,7 @@ export class EventsGateway
           userId,
           title,
           body,
+          template: { key: type },
           data: { type, callId: call.callId },
         }),
       ),

@@ -26,6 +26,7 @@ import { GamificationModule } from './modules/gamification/gamification.module';
 import { UploadModule } from './modules/upload/upload.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { CallModule } from './modules/call/call.module';
+import { ChildStatisticsModule } from './modules/analytics/child-statistics.module';
 import { HttpExceptionFilter } from './shared/filters/http-exception.filter';
 import { DynamooseModule } from 'nestjs-dynamoose';
 
@@ -103,6 +104,8 @@ import { DynamooseModule } from 'nestjs-dynamoose';
     UploadModule,
     ChatModule,
     CallModule,
+    // Register the report endpoint independently of the legacy analytics scheduler.
+    ChildStatisticsModule,
     SharedModule,
   ],
   controllers: [],

@@ -10,6 +10,7 @@ import {
   Query,
   UseGuards,
   UsePipes,
+  ForbiddenException,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -22,6 +23,8 @@ import { ChoreService } from './chore.service';
 import { ZodValidationPipe } from 'nestjs-zod';
 import {
   CreateChoreDto,
+  CreateChoreBatchDto,
+  ChoreBatchResultDto,
   UpdateChoreDto,
   SubmitChoreDto,
   ReviewChoreDto,
@@ -61,6 +64,29 @@ export class ChoreController {
   })
   async createChore(@CurrentUser() user: any, @Body() dto: CreateChoreDto) {
     return this.choreService.createChore(user.id, user.familyId, dto);
+  }
+
+  /** Assign the same chore to several children in the authenticated family. */
+  @Post('batch')
+  @ApiOperation({
+    summary: 'Assign a chore to multiple children (Parent only)',
+  })
+  @ApiResponse({ status: 201, type: ChoreBatchResultDto })
+  @ApiResponse({ status: 400, description: 'Invalid assignment or recipients' })
+  @ApiResponse({ status: 401, description: 'A parent account is required' })
+  @ApiResponse({
+    status: 404,
+    description: 'A child was not found in this family',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Request ID already used for a different assignment',
+  })
+  createChoreBatch(
+    @CurrentUser() user: { id: string; familyId: string },
+    @Body() dto: CreateChoreBatchDto,
+  ): Promise<ChoreBatchResultDto> {
+    return this.choreService.createChoreBatch(user.id, user.familyId, dto);
   }
   /**
    * Lấy danh sách các mẫu việc nhà có sẵn (Task Templates).
@@ -191,7 +217,9 @@ export class ChoreController {
   }
 
   @Put(':id/review')
-  @ApiOperation({ summary: 'Parent reviews a chore (Parent only)' })
+  @ApiOperation({
+    summary: 'Review a submission or directly confirm completion (Parent only)',
+  })
   @ApiResponse({
     status: 200,
     type: ChoreDto,
@@ -199,16 +227,18 @@ export class ChoreController {
   })
   @ApiResponse({ status: 400, description: 'Bad Request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Parent role required' })
   @ApiResponse({
     status: 409,
     description: 'Chore changed concurrently; reload before retry',
   })
   @ApiResponse({ status: 404, description: 'Chore not found' })
   async reviewChore(
-    @CurrentUser() user: any,
+    @CurrentUser() user: { id: string; familyId: string; role: string },
     @Param('id') choreId: string,
     @Body() dto: ReviewChoreDto,
   ) {
+    if (user.role !== 'PARENT') throw new ForbiddenException();
     return this.choreService.reviewChore(user.id, user.familyId, choreId, dto);
   }
 

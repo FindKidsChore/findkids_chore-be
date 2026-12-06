@@ -25,29 +25,31 @@ export class ChoreCronService {
    * @returns {Promise<void>}
    */
   @Cron(CronExpression.EVERY_MINUTE, { waitForCompletion: true })
-  async handleRecurringChores() {
+  runRecurringChores() {
+    return this.handleRecurringChores();
+  }
+
+  async handleRecurringChores(now = new Date()) {
     try {
-      const now = new Date();
       const currentHour = now.getHours().toString().padStart(2, '0');
       const currentMinute = now.getMinutes().toString().padStart(2, '0');
       const currentTime = `${currentHour}:${currentMinute}`;
 
       const currentDayStr = DAY_MAP[now.getDay()];
 
-      const whereOr: any[] = [{ alarmTime: currentTime }];
+      const whereOr: Prisma.AssignedChoreWhereInput[] = [
+        { alarmTime: currentTime },
+      ];
       // Nếu không set alarmTime, mặc định sinh ra vào lúc 00:00 đầu ngày
       if (currentTime === '00:00') {
         whereOr.push({ alarmTime: null });
       }
 
-      const isDev = process.env.NODE_ENV === 'development';
-
       const templates = await this.prisma.assignedChore.findMany({
         where: {
           repeatSchedule: { not: Prisma.DbNull },
           baseChoreId: null, // Đảm bảo đây là bản gốc (template)
-          // Ở môi trường dev, bỏ điều kiện thời gian để quét và phục hồi task mỗi khi bật worker
-          ...(isDev ? {} : { OR: whereOr }),
+          OR: whereOr,
         },
       });
 
@@ -87,8 +89,7 @@ export class ChoreCronService {
                 t.dueDate <= endOfToday &&
                 (!t.endDate || t.endDate >= startOfToday) &&
                 !t.excludedDates?.includes(dateKey) &&
-                (isDev ||
-                  t.alarmTime === currentTime ||
+                (t.alarmTime === currentTime ||
                   (currentTime === '00:00' && t.alarmTime === null)),
             );
             if (!activeBatch.length) return;
@@ -107,6 +108,7 @@ export class ChoreCronService {
                 kidId: template.kidId,
                 parentId: template.parentId,
                 title: template.title,
+                catalogTemplateId: template.catalogTemplateId,
                 starsReward: template.starsReward,
                 status: 'PENDING',
                 timeOfDay: template.timeOfDay,
@@ -182,6 +184,14 @@ export class ChoreCronService {
               userId: chore.kidId,
               title: '⏰ Đến giờ làm việc rồi bé ơi!',
               body: `Nhiệm vụ "${chore.title}" đang chờ bé hoàn thành để nhận +${chore.starsReward} ⭐ đấy! Mở app ngay nào!`,
+              template: {
+                key: 'CHORE_REMINDER',
+                params: {
+                  task: chore.title,
+                  taskCatalogId: chore.catalogTemplateId ?? '',
+                  stars: chore.starsReward,
+                },
+              },
               data: {
                 choreId: chore.id,
                 type: 'CHORE_REMINDER',

@@ -1,0 +1,74 @@
+{
+  "CHAT_MESSAGE": {
+    "title": "New message",
+    "body": "{sender} sent a message."
+  },
+  "CHORE_ASSIGNED": {
+    "title": "New task! 🧹",
+    "body": "{kid}, {parent} assigned you a new task: {task}."
+  },
+  "CHORE_AUTO_APPROVED": {
+    "title": "Task complete! 🌟",
+    "body": "AI approved {task}."
+  },
+  "CHORE_WAITING_APPROVAL": {
+    "title": "Task submitted! 📸",
+    "body": "Please review {task}."
+  },
+  "CHORE_APPROVED": {
+    "title": "Great job! 🎉",
+    "body": "You earned {stars} for {task}."
+  },
+  "CHORE_REJECTED": {
+    "title": "Keep going! 💪",
+    "body": "{task} needs another try. Check the note from your parent."
+  },
+  "CHORE_REMINDER": {
+    "title": "⏰ Time for your task!",
+    "body": "Finish {task} to earn {stars}."
+  },
+  "REWARD_CREATED": {
+    "title": "New reward! 🎁",
+    "body": "Your parent added a new reward: {reward}."
+  },
+  "REWARD_REDEEMED": {
+    "title": "Reward redeemed! 🎉",
+    "body": "{kid} spent {stars} on {reward}."
+  },
+  "REWARD_DELIVERED": {
+    "title": "Reward delivered! 🎁",
+    "body": "Your parent gave you {reward}."
+  },
+  "BADGE_UNLOCKED": {
+    "title": "New badge! 🏅",
+    "body": "You earned the {badge} badge!"
+  },
+  "INCOMING_VIDEO_CALL": {
+    "title": "{caller} is calling",
+    "body": "You have an incoming family video call."
+  },
+  "INCOMING_VOICE_CALL": {
+    "title": "{caller} is calling",
+    "body": "You have an incoming family voice call."
+  },
+  "CALL_ANSWERED_ELSEWHERE": {
+    "title": "Call answered",
+    "body": "The call was answered elsewhere."
+  },
+  "CALL_CANCELLED": {
+    "title": "Call ended",
+    "body": "The caller canceled the call."
+  },
+  "CALL_ENDED": {
+    "title": "Call ended",
+    "body": "The family call has ended."
+  },
+  "otp": {
+    "subject": "Verification code - FindKids Chore",
+    "preview": "Your FindKids Chore verification code",
+    "heading": "Verify your email",
+    "instructions": "Enter the six-digit code below in the app to verify your email.",
+    "expiry": "This code expires in 15 minutes. Keep it private.",
+    "footer": "If you did not request this code, you can ignore this email."
+  }
+}

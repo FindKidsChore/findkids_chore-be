@@ -11,6 +11,7 @@ import {
   SendOtpSchema,
   VerifyOtpSchema,
   UpdateParentProfileSchema,
+  UpdateLanguageSchema,
 } from '@findkids/ts-types';
 
 export class RegisterDto extends createZodDto(RegisterSchema) {}
@@ -26,6 +27,13 @@ export class UpdateParentProfileDto extends createZodDto(
   UpdateParentProfileSchema,
 ) {}
 
+export class UpdateLanguageDto extends createZodDto(UpdateLanguageSchema) {}
+
+export class LanguageDto {
+  @ApiProperty({ type: String, enum: ['vi', 'en'] })
+  language: string;
+}
+
 export class AuthUserDto {
   @ApiProperty({ example: 'uuid-1234' })
   id: string;
@@ -38,6 +46,9 @@ export class AuthUserDto {
 
   @ApiPropertyOptional({ type: String, nullable: true, example: 'Mẹ' })
   parentAlias?: string | null;
+
+  @ApiPropertyOptional({ type: String, enum: ['vi', 'en'], nullable: true })
+  language?: string | null;
 
   @ApiProperty({ example: 'PARENT' })
   role: string;

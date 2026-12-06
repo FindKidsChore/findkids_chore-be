@@ -33,15 +33,21 @@ export class NotificationProcessor extends WorkerHost {
     switch (job.name) {
       case 'send-email': {
         const emailPayload = job.data as SendEmailPayload;
+        if (emailPayload.otp) {
+          await this.emailService.sendOtpEmail(
+            emailPayload.to,
+            emailPayload.otp,
+            emailPayload.language,
+            emailPayload.userId,
+          );
+          break;
+        }
         // Kiểm tra nếu là gửi OTP thì gọi hàm template riêng
         if (emailPayload.subject.includes('OTP')) {
           // Bóc tách OTP từ chuỗi HTML được gửi qua queue
           const match = emailPayload.html?.match(/<strong>(\d+)<\/strong>/);
           if (match && match[1]) {
-            this.logger.debug(
-              `[Queue Worker] Extracted OTP ${match[1]}, rendering react-email template...`,
-            );
-            await this.emailService.sendOtpEmail(emailPayload.to, match[1]);
+            await this.emailService.sendOtpEmail(emailPayload.to, match[1], 'vi');
             break;
           }
         }

@@ -173,21 +173,22 @@ export class LedgerService {
       userId: childId,
     };
 
-    if (type) {
-      if (type === 'CHORES') {
-        whereClause.type = 'EARN';
-        whereClause.referenceId = { not: null }; // Chores usually have referenceId
-      } else if (type === 'REWARDS') {
-        whereClause.type = 'SPEND';
-      } else if (type === 'MANUAL') {
-        whereClause.referenceId = null; // Manual transactions usually don't have referenceId
-      }
+    if (type === 'CHORES') {
+      whereClause.type = TransactionType.EARN;
+      whereClause.referenceId = { not: null };
+    } else if (type === 'REWARDS') {
+      whereClause.type = TransactionType.SPEND;
+    } else if (type === 'MANUAL') {
+      whereClause.type = {
+        in: [TransactionType.EARN, TransactionType.PENALTY],
+      };
+      whereClause.referenceId = null;
     }
 
     const [transactions, total] = await Promise.all([
       this.prisma.transaction.findMany({
         where: whereClause,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip,
         take: parsedLimit,
       }),
@@ -200,9 +201,9 @@ export class LedgerService {
       data: transactions,
       meta: {
         total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / Number(limit)),
+        page: parsedPage,
+        limit: parsedLimit,
+        totalPages: Math.ceil(total / parsedLimit),
       },
     };
   }

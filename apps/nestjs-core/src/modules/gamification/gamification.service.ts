@@ -135,6 +135,7 @@ export class GamificationService {
             userId: kid.id,
             title: 'Huy hiệu mới! 🏅',
             body: `Chúc mừng con đạt huy hiệu: ${rule.title}`,
+            template: { key: 'BADGE_UNLOCKED', params: { badge: rule.title, badgeCatalogId: rule.badgeType } },
             data: { type: 'BADGE_UNLOCKED', badgeType: rule.badgeType },
           });
         }

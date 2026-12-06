@@ -90,6 +90,7 @@ export class ShopService {
         userId: k.id,
         title: 'Phần thưởng mới! 🎁',
         body: `Bố/mẹ vừa tạo phần thưởng mới: ${reward.name}. Hãy vào xem ngay!`,
+        template: { key: 'REWARD_CREATED', params: { reward: reward.name } },
         data: { type: 'REWARD_CREATED' },
       });
     }
@@ -335,6 +336,7 @@ export class ShopService {
         userId: parent.id,
         title: 'Bé vừa đổi thưởng! 🎉',
         body: `${kid.name} vừa dùng ${item.priceStars} sao để đổi phần thưởng: ${item.name}.`,
+        template: { key: 'REWARD_REDEEMED', params: { kid: kid.name, reward: item.name, stars: item.priceStars } },
         data: { type: 'REWARD_REDEEMED' },
       });
     }
@@ -449,6 +451,7 @@ export class ShopService {
       userId: inv.userId,
       title: 'Quà đã được trao! 🎁',
       body: `Bố/mẹ đã trao cho con phần thưởng: ${inv.item.name}.`,
+      template: { key: 'REWARD_DELIVERED', params: { reward: inv.item.name } },
       data: { inventoryId, type: 'REWARD_DELIVERED' },
     });
 
