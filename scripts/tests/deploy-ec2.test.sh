@@ -95,6 +95,7 @@ for failure in none overlay initialize credential namespace config pull postgres
     [[ "$result" != 0 ]]
     [[ "$(cat "$FINDKIDS_DEPLOY_ROOT/.deployed-revision")" == previous-revision ]]
     if [[ "$failure" != health ]]; then
+
       ! grep -q ' up -d --no-build ' "$MOCK_LOG"
     fi
     case "$failure" in
