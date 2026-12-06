@@ -77,7 +77,8 @@ credentials, database name and the `public` schema before creating any tables.
 Use `redis:6379`, `postgres:5432`, and `fastapi-ai:50051` for container-to-container
 connections. The deploy script enables the `tunnel` profile. The existing Cloudflare
 route `api.finkidschore.site` → `http://nestjs-core:3000` matches this Docker network.
-The token must belong to that tunnel. Production Compose publishes no host ports.
+The token must belong to that tunnel. Production Compose publishes no host ports
+by default. Optional PostgreSQL administration access is described below.
 
 The script loads application dotenv files into `/opt/findkids-be` only if absent.
 Updating Parameter Store alone does **not** refresh existing local dotenv files;
@@ -158,3 +159,33 @@ and configuration are compatible. Never use `docker compose down -v` for rollbac
 
 References: [Docker GitHub Actions](https://docs.docker.com/build/ci/github-actions/)
 and [Docker Hub access tokens](https://docs.docker.com/security/access-tokens/).
+
+## Optional direct PostgreSQL access from pgAdmin
+
+`scripts/prepare-postgres-access.sh <client-ip>/32 <server-hostname-or-ip>` prepares
+a host-local overlay at `/opt/findkids-be/postgres-access/compose.yml`, takes a
+database dump under `/opt/findkids-be/backups`, creates a private administration
+CA and a server certificate, and configures PostgreSQL authentication rules.
+Run it as an administrator on EC2 only after reviewing the intended public access.
+It does not change AWS firewall rules or recreate containers by itself.
+
+The next deployment includes that overlay and recreates PostgreSQL with native
+TLS enabled and IPv4 host port 5432 published. Existing Docker-network application
+connections remain supported. External connections require TLS, password
+authentication and the exact client IPv4. The EC2 security group must separately
+allow TCP 5432 from that same `/32`; keep all other external sources blocked.
+Allow for a brief database/API interruption during the PostgreSQL restart.
+
+For pgAdmin, use the reviewed public endpoint and port 5432, the existing database
+name/username/password, SSL mode `Verify-Full`, and the **public** CA certificate
+printed by the preparation script. Do not copy CA/server private keys off EC2.
+The server certificate lasts one year; the CA lasts five years. Renew deliberately
+before expiry. A change in the client public IP requires updating both the
+PostgreSQL access rules and the security-group source. A change in the server
+endpoint requires a matching server certificate and pgAdmin host configuration.
+
+Application `.env` files and CA private keys are outside release bundles/images.
+The host-local overlay persists across releases. To disable direct access, first
+remove its AWS inbound rule, then archive the overlay outside this exact path and
+deploy again to restore PostgreSQL without a published host port. Keep the
+database volumes, backups and private key material; never use `down -v`.

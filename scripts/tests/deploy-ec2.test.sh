@@ -56,18 +56,22 @@ MOCK
 chmod +x "$scratch/bin/docker"
 export PATH="$scratch/bin:$PATH"
 sha=1234567890123456789012345678901234567890
-for failure in none initialize credential namespace config pull postgres invalid-initialization baseline migration health; do
+for failure in none overlay initialize credential namespace config pull postgres invalid-initialization baseline migration health; do
   case_dir="$scratch/$failure"
   mkdir -p "$case_dir"
   export FINDKIDS_DEPLOY_ROOT="$case_dir/deployment"
   export MOCK_LOG="$case_dir/commands" MOCK_AUTH_PATH="$case_dir/auth-path" MOCK_FAILURE="$failure"
   mkdir -p "$FINDKIDS_DEPLOY_ROOT"
+  if [[ "$failure" == overlay ]]; then
+    mkdir -p "$FINDKIDS_DEPLOY_ROOT/postgres-access"
+    echo 'services: {}' > "$FINDKIDS_DEPLOY_ROOT/postgres-access/compose.yml"
+  fi
   echo previous-revision > "$FINDKIDS_DEPLOY_ROOT/.deployed-revision"
   initialize=false
   if [[ "$failure" == initialize || "$failure" == invalid-initialization ]]; then initialize=true; fi
   result=0
   bash "$repo/scripts/deploy-ec2.sh" "$sha" docker.io/votrieuan/findkids-chore-be ap-southeast-1 "$scratch/release" "$initialize" > "$case_dir/output" 2>&1 || result=$?
-  if [[ "$failure" == none || "$failure" == initialize ]]; then
+  if [[ "$failure" == none || "$failure" == overlay || "$failure" == initialize ]]; then
     if [[ "$result" != 0 ]]; then
       cat "$case_dir/output" >&2
       echo "FAIL deployment scenario: $failure" >&2
@@ -82,6 +86,11 @@ for failure in none initialize credential namespace config pull postgres invalid
     migration_line=$(grep -n " scripts/migrate-release.cjs $initialize\$" "$MOCK_LOG" | cut -d: -f1)
     application_line=$(grep -n ' up -d --no-build --wait --wait-timeout 240$' "$MOCK_LOG" | cut -d: -f1)
     (( postgres_line < migration_line && migration_line < application_line ))
+    if [[ "$failure" == overlay ]]; then
+      grep -q -- "-f $FINDKIDS_DEPLOY_ROOT/postgres-access/compose.yml" "$MOCK_LOG"
+    else
+      ! grep -q -- '/postgres-access/compose.yml' "$MOCK_LOG"
+    fi
   else
     [[ "$result" != 0 ]]
     [[ "$(cat "$FINDKIDS_DEPLOY_ROOT/.deployed-revision")" == previous-revision ]]
