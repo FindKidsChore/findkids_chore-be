@@ -143,7 +143,10 @@ describeWithDatabase('Chương 5 — HTTP và PostgreSQL', () => {
         database: PrismaClient,
         notifications: object,
       ) => {
-        handleRecurringChores(now?: Date): Promise<void>;
+        handleRecurringChores(
+          now?: Date,
+          mode?: 'scheduled' | 'startup',
+        ): Promise<void>;
       };
     }>('../../nestjs-worker/src/modules/chore-cron/chore-cron.service');
     return new ChoreCronService(prisma, {});
@@ -221,6 +224,75 @@ describeWithDatabase('Chương 5 — HTTP và PostgreSQL', () => {
         select: { baseChoreId: true, status: true },
       }),
     ).toEqual([{ baseChoreId: matching.id, status: 'PENDING' }]);
+  }, 15000);
+
+  it('ADD-RECOVERY: backfills only missing occurrences already due today', async () => {
+    const { family, parent } = await createFamily();
+    const kid = await createMember(family.id);
+    const now = new Date(2026, 11, 6, 10, 30);
+    const data = {
+      familyId: family.id,
+      kidId: kid.id,
+      parentId: parent.id,
+      title: 'Startup recovery',
+      starsReward: 5,
+      dueDate: new Date(2026, 11, 1),
+    };
+    const templates = await Promise.all(
+      [
+        { alarmTime: '09:00' },
+        { alarmTime: null },
+        { alarmTime: '10:30' },
+        { alarmTime: '09:00' },
+        { alarmTime: '15:00' },
+        { alarmTime: '09:00', excludedDates: ['2026-12-06'] },
+        { alarmTime: '09:00', endDate: new Date(2026, 11, 5, 23, 59) },
+        { alarmTime: '09:00', dueDate: new Date(2026, 11, 13) },
+        { alarmTime: '09:00', repeatSchedule: ['SAT'] },
+      ].map((fixture) =>
+        prisma.assignedChore.create({
+          data: { ...data, repeatSchedule: ['SUN'], ...fixture },
+        }),
+      ),
+    );
+    const [missed, midnight, current, alreadyDone] = templates;
+    const endOfToday = new Date(2026, 11, 6, 23, 59, 59, 999);
+    const approved = await prisma.assignedChore.create({
+      data: {
+        ...data,
+        baseChoreId: alreadyDone.id,
+        dueDate: endOfToday,
+        status: 'APPROVED',
+        proofImageUrl,
+      },
+    });
+
+    await Promise.all([
+      createWorker().handleRecurringChores(now, 'startup'),
+      createWorker().handleRecurringChores(now),
+    ]);
+    await createWorker().handleRecurringChores(now, 'startup');
+
+    const occurrences = await prisma.assignedChore.findMany({
+      where: { familyId: family.id, baseChoreId: { not: null } },
+    });
+    expect(occurrences).toHaveLength(4);
+    expect(occurrences).toEqual(
+      expect.arrayContaining([
+        ...[missed, midnight, current].map(({ id }) =>
+          expect.objectContaining({
+            baseChoreId: id,
+            status: 'PENDING',
+            dueDate: endOfToday,
+          }),
+        ),
+        expect.objectContaining({
+          id: approved.id,
+          status: 'APPROVED',
+          proofImageUrl,
+        }),
+      ]),
+    );
   }, 15000);
 
   it.each(runs)(

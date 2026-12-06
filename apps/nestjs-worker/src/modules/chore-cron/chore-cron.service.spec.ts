@@ -90,6 +90,29 @@ it('includes templates without an alarm at midnight', async () => {
   });
 });
 
+it('runs one catch-up scan at application startup without queuing reminders', async () => {
+  jest.useFakeTimers({ now: new Date(2026, 11, 6, 10, 30) });
+  try {
+    const prisma = {
+      assignedChore: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const queue = { add: jest.fn() };
+    await new ChoreCronService(
+      prisma as never,
+      queue as never,
+    ).onApplicationBootstrap();
+    expect(prisma.assignedChore.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.assignedChore.findMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        OR: [{ alarmTime: { lte: '10:30' } }, { alarmTime: null }],
+      }),
+    });
+    expect(queue.add).not.toHaveBeenCalled();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 it('sends reminders for instances, never for recurring templates', async () => {
   const template = {
     id: 'template',

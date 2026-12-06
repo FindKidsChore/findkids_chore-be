@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
@@ -8,13 +8,17 @@ import { Prisma } from '@prisma/client';
 const DAY_MAP = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
 @Injectable()
-export class ChoreCronService {
+export class ChoreCronService implements OnApplicationBootstrap {
   private readonly logger = new Logger(ChoreCronService.name);
 
   constructor(
     private readonly prisma: PrismaService,
     @InjectQueue('notifications') private readonly notificationQueue: Queue,
   ) {}
+
+  onApplicationBootstrap() {
+    return this.handleRecurringChores(new Date(), 'startup');
+  }
 
   /**
    * Chạy Cronjob định kỳ mỗi phút một lần.
@@ -29,7 +33,10 @@ export class ChoreCronService {
     return this.handleRecurringChores();
   }
 
-  async handleRecurringChores(now = new Date()) {
+  async handleRecurringChores(
+    now = new Date(),
+    mode: 'scheduled' | 'startup' = 'scheduled',
+  ) {
     try {
       const currentHour = now.getHours().toString().padStart(2, '0');
       const currentMinute = now.getMinutes().toString().padStart(2, '0');
@@ -37,11 +44,12 @@ export class ChoreCronService {
 
       const currentDayStr = DAY_MAP[now.getDay()];
 
+      const catchUp = mode === 'startup';
+      const includeMidnight = catchUp || currentTime === '00:00';
       const whereOr: Prisma.AssignedChoreWhereInput[] = [
-        { alarmTime: currentTime },
+        { alarmTime: catchUp ? { lte: currentTime } : currentTime },
       ];
-      // Nếu không set alarmTime, mặc định sinh ra vào lúc 00:00 đầu ngày
-      if (currentTime === '00:00') {
+      if (includeMidnight) {
         whereOr.push({ alarmTime: null });
       }
 
@@ -55,7 +63,7 @@ export class ChoreCronService {
 
       if (!templates.length) return;
       this.logger.log(
-        `Found ${templates.length} recurring chore(s) to process for time ${currentTime}`,
+        `Found ${templates.length} recurring chore(s) for ${mode} scan at ${currentTime}`,
       );
 
       const startOfToday = new Date(now);
@@ -89,8 +97,11 @@ export class ChoreCronService {
                 t.dueDate <= endOfToday &&
                 (!t.endDate || t.endDate >= startOfToday) &&
                 !t.excludedDates?.includes(dateKey) &&
-                (t.alarmTime === currentTime ||
-                  (currentTime === '00:00' && t.alarmTime === null)),
+                (t.alarmTime === null
+                  ? includeMidnight
+                  : catchUp
+                    ? t.alarmTime <= currentTime
+                    : t.alarmTime === currentTime),
             );
             if (!activeBatch.length) return;
             const existing = await tx.assignedChore.findMany({

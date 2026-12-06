@@ -1,30 +1,26 @@
-version: '3.8'
-
-# MÔI TRƯỜNG DEV: Mở toàn bộ port để Dev có thể dùng DBeaver / Redis Insight kết nối
 services:
   postgres:
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
   
   redis:
     ports:
-      - "6379:6379"
-      
-  mongodb:
-    ports:
-      - "27018:27017"
+      - "127.0.0.1:6379:6379"
 
   nestjs-core:
     ports:
       - "3000:3000"
-    # Ghi đè lệnh khởi động để chạy ở chế độ Hot-reload thay vì chế độ Production
-    command: npm run dev
+    build:
+      target: builder
+    environment:
+      NODE_ENV: development
+    command: npm run start:dev --workspace=apps/nestjs-core
     volumes:
-      - .:/app # Mount thẳng code vào để sửa code là nhận ngay
+      - ./apps/nestjs-core/src:/app/apps/nestjs-core/src
 
   fastapi-ai:
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
       - "127.0.0.1:50051:50051"
     command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
     volumes:
