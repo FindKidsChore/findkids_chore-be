@@ -32,6 +32,7 @@ services:
       - apps/nestjs-core/.env
     environment:
       - DATABASE_URL=${COMPOSE_DATABASE_URL:-postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-findkids_chore}?schema=public}
+      - TZ=${WORKER_TZ:-Asia/Ho_Chi_Minh}
       - PORT=3000
       - REDIS_HOST=redis
       - REDIS_PORT=6379

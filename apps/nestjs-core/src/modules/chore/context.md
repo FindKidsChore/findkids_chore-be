@@ -24,6 +24,7 @@ Quản lý các nghiệp vụ liên quan đến Việc nhà (Chore) của ứng 
 
 ## 3. Những lưu ý kỹ thuật (Gotchas/Security)
 
+- Core và Worker phải dùng cùng `TZ` trong Docker Compose (`WORKER_TZ`, mặc định `Asia/Ho_Chi_Minh`). Logic ngày lặp, ngày được chọn và hạn cuối ngày dùng giờ địa phương của tiến trình; để Core ở UTC sẽ sinh lượt có hạn `23:59 UTC`, bị hiển thị sang ngày hôm sau trên Mobile Việt Nam. `scripts/tests/chore-timezone.test.cjs` kiểm tra cấu hình release và ngày của lượt do cả Core/Worker sinh, kể cả sát nửa đêm.
 - Quá trình cộng sao bắt buộc nằm trong **Prisma $transaction** (`executeApproveChoreTransaction`) cùng cập nhật chore và tạo Ledger. Cập nhật trạng thái dùng compare-and-swap theo `id`, `familyId`, `kidId`, `status`, `updatedAt` để tránh cộng sao hai lần khi AI/phụ huynh/retry đua nhau duyệt.
 - Pet streak ghi ngày địa phương `petSubmittedDay` khi bài được nhận để duyệt hoặc tự duyệt. Khi duyệt thành công, `PetStreakDay` dùng khóa duy nhất Bé/ngày ngay trong giao dịch cộng sao. Duyệt muộn giữ ngày nộp. Bản ghi cũ thiếu ngày nộp vẫn được duyệt bình thường và không suy đoán ngày streak từ ngày sửa.
 - Dữ liệu Chore thuộc về một `familyId`. Phải query bằng `familyId` trong mọi API để tránh lộ dữ liệu nhà khác (Multi-tenant isolation).
@@ -39,6 +40,7 @@ Quản lý các nghiệp vụ liên quan đến Việc nhà (Chore) của ứng 
 - **ĐÃ XONG (Mới nhất)**: Bổ sung trường `imageUrl String?` vào model `AssignedChore` (Prisma/PostgreSQL) và Zod Schema `CreateChoreSchema` (`@findkids/ts-types`), lưu trữ URL icon/ảnh nhiệm vụ tùy chỉnh khi phụ huynh tạo việc.
 - **ĐÃ XONG (Mới nhất)**: Bổ sung endpoint `PATCH /api/v1/chores/:id` cho phép Phụ huynh cập nhật thông tin nhiệm vụ (`title`, `description`, `starsReward`, `dueDate`, `timeOfDay`, `alarmTime`, `requireProof`, `aiReview`, `imageUrl`, `repeatSchedule`, `kidId`), bổ sung `UpdateChoreSchema` (`@findkids/ts-types`) và `updateChore` service method.
 - **ĐÃ XONG (Mới nhất)**: Cập nhật `createChore` phát sự kiện WebSocket Realtime `'chore_created'` qua `EventsGateway.emitToFamily` tới toàn bộ thành viên gia đình và gửi push notification với nội dung định dạng `"${kidName} ơi, ${parentName} vừa thêm nhiệm vụ mới hãy vào xem nhé"`. Cập nhật `getKidChores(familyId, kidId)` cho phép trả về đầy đủ các việc nhà bao gồm cả các công việc lặp lại. Cập nhật `emitToFamily` trong `EventsGateway` thực hiện phát kép (vừa theo Room gia đình vừa Broadcast) đảm bảo thiết bị di động nhận sự kiện tức thì 100%.
+
 # Giao cùng một nhiệm vụ cho nhiều bé
 
 - `POST /api/v1/chores/batch` nhận `kidIds`, `requestId` và cấu hình nhiệm vụ. Backend kiểm tra vai trò phụ huynh và tất cả bé trong gia đình trước khi tạo bản ghi nhiệm vụ. Mỗi bé có nhiệm vụ, lịch lặp, minh chứng, trạng thái duyệt và sao riêng.
