@@ -411,11 +411,6 @@ export class AuthService {
     let isNewUser = false;
 
     if (!user) {
-      if (!dto.birthday) {
-        throw new BadRequestException(
-          'Birthday is required to create a new account',
-        );
-      }
       isNewUser = true;
       // Create new family
       const family = await this.prisma.family.create({
@@ -433,7 +428,7 @@ export class AuthService {
           avatarUrl,
           familyId: family.id,
           isOwner: true,
-          birthday: new Date(dto.birthday),
+          ...(dto.birthday ? { birthday: new Date(dto.birthday) } : {}),
         },
       });
 
