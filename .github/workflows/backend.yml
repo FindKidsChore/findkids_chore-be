@@ -103,11 +103,23 @@ jobs:
         run: |
           [[ -n "$DOCKERHUB_TOKEN" ]] || { echo 'Set production secret DOCKERHUB_TOKEN'; exit 1; }
           printf '%s' "$DOCKERHUB_TOKEN" | docker login docker.io --username "$DOCKERHUB_USERNAME" --password-stdin
+      - name: Show AWS federation identity
+        run: |
+          node --input-type=module <<'NODE'
+          const response = await fetch(`${process.env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com`, {
+            headers: { Authorization: `Bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` },
+          });
+          if (!response.ok) throw new Error('Unable to read AWS federation identity');
+          const { value } = await response.json();
+          const { sub } = JSON.parse(Buffer.from(value.split('.')[1], 'base64url').toString());
+          console.log(`AWS OIDC subject: ${sub}`);
+          NODE
       - uses: aws-actions/configure-aws-credentials@ff717079ee2060e4bcee96c4779b553acc87447c
         with:
           role-to-assume: ${{ env.DEPLOY_ROLE }}
           aws-region: ${{ env.DEPLOY_REGION }}
           role-duration-seconds: 3600
+          retry-max-attempts: 2
       - name: Build and publish verified images to Docker Hub
         run: |
           prefix="docker.io/${DOCKERHUB_USERNAME}/findkids-chore-be"
