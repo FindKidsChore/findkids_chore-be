@@ -14,6 +14,12 @@ export const UpdateKidProfileSchema = z.object({
   avatarUrl: z.string().url().optional(),
   birthday: BirthdaySchema.optional(),
   isVoiceOver: z.boolean().optional(),
+  allowProofPhotoUpload: z
+    .boolean()
+    .optional()
+    .describe(
+      "Allow the child to select chore proof photos from the device library",
+    ),
 });
 
 export type UpdateKidProfileDtoType = z.infer<typeof UpdateKidProfileSchema>;

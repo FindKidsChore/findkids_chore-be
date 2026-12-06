@@ -142,7 +142,9 @@ export class FamilyController {
    */
   @Put('members/:childId')
   @UsePipes(ZodValidationPipe)
-  @ApiOperation({ summary: 'Update kid profile (Parent only)' })
+  @ApiOperation({
+    summary: 'Update kid profile and proof photo library setting (Parent only)',
+  })
   @ApiResponse({
     status: 200,
     type: SuccessResponseDto,
