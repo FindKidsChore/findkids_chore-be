@@ -28,7 +28,7 @@ async function bootstrap() {
   // Allow Swagger's server selector to call either environment with bearer auth.
   app.enableCors({
     origin: [localUrl, productionUrl],
-    exposedHeaders: ['x-token'],
+    exposedHeaders: ['x-token', 'Retry-After'],
   });
 
   const config = new DocumentBuilder()

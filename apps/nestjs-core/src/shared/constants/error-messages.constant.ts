@@ -1,5 +1,8 @@
 export const ERROR_MESSAGES = {
   DEV: {
+    RATE_LIMIT_EXCEEDED: 'Too many requests. Please wait before trying again.',
+    RATE_LIMIT_UNAVAILABLE:
+      'Rate limit storage is temporarily unavailable. Please retry shortly.',
     // Auth & Gateway
     UNAUTHORIZED_TOKEN_MISSING: '[DEV] Token not provided',
     UNAUTHORIZED_INVALID_GOOGLE_TOKEN: '[DEV] Invalid Google Token',
@@ -62,6 +65,8 @@ export const ERROR_MESSAGES = {
     BAD_REQUEST_USER_NOT_FOUND: '[DEV] User not found',
   },
   PROD: {
+    RATE_LIMIT_EXCEEDED: 'Bạn thao tác quá nhanh. Vui lòng chờ rồi thử lại.',
+    RATE_LIMIT_UNAVAILABLE: 'Hệ thống đang bận. Vui lòng thử lại sau ít giây.',
     // Auth & Gateway
     UNAUTHORIZED_TOKEN_MISSING: 'Token not provided',
     UNAUTHORIZED_INVALID_GOOGLE_TOKEN: 'Invalid Google Token',

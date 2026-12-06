@@ -11,6 +11,7 @@ import request from 'supertest';
 import { AiService } from '../src/modules/ai/ai.service';
 import { AuthController } from '../src/modules/auth/auth.controller';
 import { AuthService } from '../src/modules/auth/auth.service';
+import { RateLimitService } from '../src/common/rate-limit/rate-limit.service';
 import { JwtStrategy } from '../src/modules/auth/strategies/jwt.strategy';
 import { ChoreController } from '../src/modules/chore/chore.controller';
 import { ChoreService } from '../src/modules/chore/chore.service';
@@ -55,6 +56,10 @@ describeWithDatabase('Chương 5 — HTTP và PostgreSQL', () => {
       controllers: [AuthController, ChoreController, ShopController],
       providers: [
         AuthService,
+        {
+          provide: RateLimitService,
+          useValue: { enforce: jest.fn().mockResolvedValue(undefined) },
+        },
         ChoreService,
         ShopService,
         JwtService,

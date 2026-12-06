@@ -7,6 +7,7 @@ import {
   UnauthorizedException,
   BadRequestException,
   NotFoundException,
+  HttpException,
 } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { OAuth2Client } from 'google-auth-library';
@@ -14,6 +15,8 @@ import { RedisService } from '../../shared/redis/redis.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { FamilyCreatedEvent } from '../chat/dto/chat.events';
 import { NotificationService } from '../notifications/notification.service';
+import { RateLimitService } from '../../common/rate-limit/rate-limit.service';
+import * as bcrypt from 'bcrypt';
 
 // Mock third-party libraries
 jest.mock('google-auth-library');
@@ -65,8 +68,10 @@ describe('AuthService', () => {
   let mockVerifyIdToken: jest.Mock;
   const mockRedis = { setEx: jest.fn().mockResolvedValue(undefined) };
   const mockEvents = { emit: jest.fn() };
+  const mockRateLimit = { enforce: jest.fn().mockResolvedValue(undefined) };
 
   beforeEach(async () => {
+    mockRateLimit.enforce.mockReset().mockResolvedValue(undefined);
     environment = 'production';
     mockVerifyIdToken = jest.fn();
     (OAuth2Client as unknown as jest.Mock).mockImplementation(() => ({
@@ -82,6 +87,7 @@ describe('AuthService', () => {
         { provide: NotificationService, useValue: mockNotification },
         { provide: RedisService, useValue: mockRedis },
         { provide: EventEmitter2, useValue: mockEvents },
+        { provide: RateLimitService, useValue: mockRateLimit },
       ],
     }).compile();
 
@@ -266,6 +272,44 @@ describe('AuthService', () => {
   });
 
   describe('OTP Logic (sendOtp, verifyOtp)', () => {
+    it('stops a limited OTP before database reads/writes or mail queueing', async () => {
+      mockRateLimit.enforce.mockRejectedValueOnce(
+        new HttpException('RATE_LIMIT_EXCEEDED', 429),
+      );
+      await expect(
+        service.sendOtp({ email: 'person@example.test' }),
+      ).rejects.toMatchObject({ status: 429 });
+      expect(mockRateLimit.enforce).toHaveBeenCalledWith('otpDelivery', {
+        email: 'person@example.test',
+      });
+      expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
+      expect(mockPrisma.user.update).not.toHaveBeenCalled();
+      expect(mockNotification.queueEmail).not.toHaveBeenCalled();
+    });
+
+    it('cannot bypass the OTP delivery budget through an unverified login', async () => {
+      const password = await bcrypt.hash('fixture-password', 4);
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        id: 'unverified',
+        password,
+        isVerified: false,
+      });
+      mockRateLimit.enforce.mockRejectedValueOnce(
+        new HttpException('RATE_LIMIT_EXCEEDED', 429),
+      );
+      await expect(
+        service.login({
+          email: 'person@example.test',
+          password: 'fixture-password',
+        }),
+      ).rejects.toMatchObject({ status: 429 });
+      expect(mockRateLimit.enforce).toHaveBeenCalledWith('otpDelivery', {
+        email: 'person@example.test',
+      });
+      expect(mockPrisma.user.findUnique).toHaveBeenCalledTimes(1);
+      expect(mockNotification.queueEmail).not.toHaveBeenCalled();
+      expect(mockJwtService.sign).not.toHaveBeenCalled();
+    });
     // Kịch bản 7: Gửi yêu cầu mã OTP qua Email nhưng email chưa từng đăng ký.
     // Kỳ vọng: Báo lỗi NotFoundException để ngăn chặn dò tìm email (Anti-enumeration/Spam).
     it('sendOtp should throw NotFoundException if email not found', async () => {

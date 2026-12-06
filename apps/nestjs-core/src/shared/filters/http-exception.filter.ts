@@ -53,12 +53,20 @@ export class HttpExceptionFilter implements ExceptionFilter {
       );
     }
 
+    const retryAfterSeconds = exceptionResponse.retryAfterSeconds;
+    const retryable =
+      (status === 429 || status === 503) &&
+      Number.isSafeInteger(retryAfterSeconds) &&
+      retryAfterSeconds > 0;
+    if (retryable) response.setHeader('Retry-After', String(retryAfterSeconds));
+
     response.status(status).json({
       statusCode: status,
       timestamp: new Date().toISOString(),
       path: request.url,
       message: translatedMessage,
       error: exceptionResponse.error || exception.name,
+      ...(retryable ? { retryAfterSeconds } : {}),
     });
   }
 }

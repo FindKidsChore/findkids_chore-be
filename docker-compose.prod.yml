@@ -19,6 +19,9 @@ services:
     <<: *production
     environment:
       NODE_ENV: production
+      # Only private Docker peers may supply CF-Connecting-IP. Core remains
+      # unpublished; all public traffic must enter through Cloudflare Tunnel.
+      RATE_LIMIT_TRUSTED_PROXY_CIDRS: ${RATE_LIMIT_TRUSTED_PROXY_CIDRS:-172.16.0.0/12}
 
   nestjs-worker:
     <<: *production
