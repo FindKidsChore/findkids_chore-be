@@ -146,8 +146,26 @@ Chọn subnet có đường ra Internet cho Docker, GitHub, Cloudflare và SSM. 
 
 ### GitHub Actions và phát hành qua SSM
 
-1. Workflow **Backend CI and EC2 release** chạy build NestJS, unit test, kiểm thử Chương 5 trên PostgreSQL tạm và kiểm tra Compose. Khi cập nhật `main`, GitHub build rồi đẩy ba image Linux amd64 lên GHCR theo SHA commit. Các image FastAPI được kiểm tra dependency và chạy unit test trước khi phát hành.
-2. Cài Docker Engine, Compose v2 và Git trên EC2. Tạo checkout BE tại `/opt/findkids-be` dưới quyền root vì SSM Run Command chạy bằng root. Origin cần đọc được `main`. Repo private có thể dùng khóa triển khai chỉ đọc. Nếu GHCR private, đăng nhập GHCR dưới quyền root bằng token chỉ có quyền đọc package và có quyền truy cập ba image. [Quyền GitHub Container Registry](https://docs.github.com/en/packages/learn-github-packages/about-permissions-for-github-packages)
-3. Đặt `.env.prod` ở gốc checkout và các file `.env` ở ba workspace, chỉ cấp quyền đọc cho tài khoản vận hành. Nếu bật Tunnel, đặt `COMPOSE_PROFILES=tunnel` và `CLOUDFLARE_TUNNEL_TOKEN` trong `.env.prod`, trỏ `api.finkidschore.site` về service `http://nestjs-core:3000` trong Cloudflare. Kiểm tra và chuẩn bị schema PostgreSQL trước lần đầu mở API. Workflow sử dụng schema đã chuẩn bị và giữ các volume của Compose project `findkids` qua mỗi lần cập nhật.
-4. Tạo GitHub Environment `production`, giới hạn nhánh deploy là `main`, thêm ba biến `AWS_REGION`, `AWS_DEPLOY_ROLE_ARN` và `EC2_INSTANCE_ID`. IAM role của GitHub dùng OIDC với audience `sts.amazonaws.com` và subject `repo:FindKidsChore/findkids_chore-be:environment:production`. Giới hạn `ssm:SendCommand` vào tài liệu AWS `AWS-RunShellScript` và đúng instance. Cho phép `ssm:GetCommandInvocation` để đọc trạng thái. [GitHub OIDC với AWS](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws) · [AWS SSM Run Command](https://docs.aws.amazon.com/systems-manager/latest/userguide/run-command-setting-up.html)
-5. Trong Actions chọn workflow, chọn nhánh `main` và bật tùy chọn `deploy` khi muốn phát hành. GitHub chỉ gọi SSM sau khi CI và ba image đều thành công. EC2 chờ health check rồi ghi SHA vào `.deployed-revision`. Nếu lần phát hành lỗi, kiểm tra trạng thái ở SSM. Có thể dùng lại script với SHA đã phát hành trước khi schema tương thích.
+1. Workflow **Backend CI and EC2 release** chạy build NestJS, unit test, kiểm thử Chương 5 trên PostgreSQL tạm và kiểm tra Compose. Production phát hành thủ công từ `main` sau khi CI thành công.
+2. Trong AWS CloudFormation tại cùng vùng với EC2, tạo stack bằng template `deploy/aws-production.yml` và xác nhận quyền IAM. Điền ID máy và tên IAM role đã gắn với máy. Chọn tạo OIDC provider nếu trong **IAM → Identity providers** chưa có `token.actions.githubusercontent.com`. Stack cấp quyền đọc ECR và S3 cho role hiện có, đồng thời tạo role OIDC dùng để publish và gọi SSM trên đúng instance. [GitHub OIDC với AWS](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws)
+3. Trong GitHub tạo Environment `production`, giới hạn deployment branch là `main` và thêm các biến sau từ tab **Outputs** của stack.
+
+   | GitHub variable       | CloudFormation output |
+   | --------------------- | --------------------- |
+   | `AWS_REGION`          | `Region`              |
+   | `EC2_INSTANCE_ID`     | `TargetInstanceId`    |
+   | `AWS_DEPLOY_ROLE_ARN` | `DeployRoleArn`       |
+   | `AWS_RELEASE_BUCKET`  | `ReleaseBucketName`   |
+
+4. Với EC2 Ubuntu mới, tạo bốn tham số **SecureString** ở AWS Systems Manager → Parameter Store trong cùng vùng. Mỗi giá trị chứa toàn bộ nội dung dotenv tương ứng.
+
+   | Parameter Store                    | File trên EC2                              |
+   | ---------------------------------- | ------------------------------------------ |
+   | `/findkids/production/compose-env` | `/opt/findkids-be/.env.prod`               |
+   | `/findkids/production/core-env`    | `/opt/findkids-be/apps/nestjs-core/.env`   |
+   | `/findkids/production/worker-env`  | `/opt/findkids-be/apps/nestjs-worker/.env` |
+   | `/findkids/production/ai-env`      | `/opt/findkids-be/apps/fastapi-ai/.env`    |
+
+   `compose-env` cần `DB_PASSWORD`. Khi dùng Tunnel, thêm `COMPOSE_PROFILES=tunnel` và `CLOUDFLARE_TUNNEL_TOKEN`, rồi giới hạn truy cập Swagger và Bull Board trước khi mở API công khai. Với service dùng toàn bộ giá trị mặc định, có thể đặt giá trị tham số thành `# Defaults`. Workflow tải các file còn thiếu và giữ file hiện có. Chính sách được cung cấp cấp quyền đọc tham số theo tên và dùng được với khóa mặc định `aws/ssm`. Nếu dùng khóa KMS riêng, cấp thêm quyền `kms:Decrypt` trên khóa đó cho role EC2.
+
+5. EC2 cần SSM Agent online và kết nối outbound đến kho APT Docker, Docker Hub, ECR, S3 và SSM. Trong Actions chọn workflow, chọn `main` và bật `deploy`. GitHub đẩy ba image theo SHA lên ECR private, tải bản phát hành lên S3 private rồi gọi SSM. SSM tự cài Docker và Compose nếu thiếu, đọc cấu hình từ Parameter Store, xác minh checksum, kéo image và chờ health check. Bật `initialize_database` cho PostgreSQL Compose mới để tạo schema từ Prisma khi schema `public` chưa có bảng. Các lần cập nhật dùng lại volume của Compose project `findkids` và cần schema tương thích với bản phát hành. Khi thành công, script ghi SHA vào `.deployed-revision`. Mã lệnh SSM trong log GitHub dùng để tra cứu kết quả triển khai.

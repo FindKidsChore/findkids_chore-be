@@ -1,0 +1,134 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: FindKids Chore production release storage and SSM deployment permissions
+
+Parameters:
+  InstanceId:
+    Type: AWS::EC2::Instance::Id
+  InstanceRoleName:
+    Type: String
+    Description: Existing IAM role attached to the EC2 instance (role name, not instance profile name)
+    AllowedPattern: '[a-zA-Z0-9+=,.@_-]{1,64}'
+  CreateGitHubOidcProvider:
+    Type: String
+    AllowedValues: ['yes', 'no']
+    Default: 'no'
+    Description: Choose yes only if this AWS account has no token.actions.githubusercontent.com provider
+
+Conditions:
+  NeedsGitHubProvider: !Equals [!Ref CreateGitHubOidcProvider, 'yes']
+
+Resources:
+  GitHubProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: NeedsGitHubProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  ReleaseBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+
+  # Retain legacy ECR repositories so updating an existing stack preserves images.
+  # New releases are published to Docker Hub by backend.yml.
+  CoreRepository:
+    Type: AWS::ECR::Repository
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      RepositoryName: findkids-nestjs-core
+      ImageTagMutability: IMMUTABLE
+
+  WorkerRepository:
+    Type: AWS::ECR::Repository
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      RepositoryName: findkids-nestjs-worker
+      ImageTagMutability: IMMUTABLE
+
+  AiRepository:
+    Type: AWS::ECR::Repository
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      RepositoryName: findkids-fastapi-ai
+      ImageTagMutability: IMMUTABLE
+
+  DeploymentRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If
+                - NeedsGitHubProvider
+                - !Ref GitHubProvider
+                - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: repo:FindKidsChore@297434929/findkids_chore-be@1282271346:environment:production
+      Policies:
+        - PolicyName: FindKidsReleasePublisher
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub ${ReleaseBucket.Arn}/releases/*
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}::document/AWS-RunShellScript
+                  - !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${InstanceId}
+              - Effect: Allow
+                Action: ssm:GetCommandInvocation
+                Resource: '*'
+
+  InstanceReleaseReadPolicy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: FindKidsReleaseReader
+      Roles: [!Ref InstanceRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: s3:GetObject
+            Resource: !Sub ${ReleaseBucket.Arn}/releases/*
+          - Effect: Allow
+            Action: ssm:GetParameter
+            Resource:
+              - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/findkids/production/compose-env
+              - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/findkids/production/core-env
+              - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/findkids/production/worker-env
+              - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/findkids/production/ai-env
+              - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/findkids/production/dockerhub-username
+              - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/findkids/production/dockerhub-pull-token
+
+Outputs:
+  DeployRoleArn:
+    Value: !GetAtt DeploymentRole.Arn
+  ReleaseBucketName:
+    Value: !Ref ReleaseBucket
+  Region:
+    Value: !Ref AWS::Region
+  TargetInstanceId:
+    Value: !Ref InstanceId
