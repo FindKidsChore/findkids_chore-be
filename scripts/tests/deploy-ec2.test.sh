@@ -45,20 +45,29 @@ MOCK
 chmod +x "$scratch/bin/docker"
 export PATH="$scratch/bin:$PATH"
 sha=1234567890123456789012345678901234567890
-for failure in none credential namespace config pull health; do
+for failure in none overlay credential namespace config pull health; do
   case_dir="$scratch/$failure"
   mkdir -p "$case_dir"
   export FINDKIDS_DEPLOY_ROOT="$case_dir/deployment"
   export MOCK_LOG="$case_dir/commands" MOCK_AUTH_PATH="$case_dir/auth-path" MOCK_FAILURE="$failure"
   mkdir -p "$FINDKIDS_DEPLOY_ROOT"
+  if [[ "$failure" == overlay ]]; then
+    mkdir -p "$FINDKIDS_DEPLOY_ROOT/postgres-access"
+    echo 'services: {}' > "$FINDKIDS_DEPLOY_ROOT/postgres-access/compose.yml"
+  fi
   echo previous-revision > "$FINDKIDS_DEPLOY_ROOT/.deployed-revision"
   result=0
   bash "$repo/scripts/deploy-ec2.sh" "$sha" docker.io/votrieuan/findkids-chore-be ap-southeast-1 "$scratch/release" false > "$case_dir/output" 2>&1 || result=$?
-  if [[ "$failure" == none ]]; then
+  if [[ "$failure" == none || "$failure" == overlay ]]; then
     [[ "$result" == 0 ]]
     [[ "$(cat "$FINDKIDS_DEPLOY_ROOT/.deployed-revision")" == "$sha" ]]
     grep -q ' pull$' "$MOCK_LOG"
     grep -q ' up -d --no-build --wait --wait-timeout 240$' "$MOCK_LOG"
+    if [[ "$failure" == overlay ]]; then
+      grep -q -- "-f $FINDKIDS_DEPLOY_ROOT/postgres-access/compose.yml" "$MOCK_LOG"
+    else
+      ! grep -q -- '/postgres-access/compose.yml' "$MOCK_LOG"
+    fi
   else
     [[ "$result" != 0 ]]
     [[ "$(cat "$FINDKIDS_DEPLOY_ROOT/.deployed-revision")" == previous-revision ]]

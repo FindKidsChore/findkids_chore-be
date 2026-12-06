@@ -66,6 +66,7 @@ jobs:
             jq -e 'all(.services[]; (.ports // []) | length == 0)' >/dev/null
           bash -n scripts/deploy-ec2.sh
           bash -n scripts/bootstrap-ec2.sh
+          bash -n scripts/prepare-postgres-access.sh
           bash scripts/tests/deploy-ec2.test.sh
 
   deploy:

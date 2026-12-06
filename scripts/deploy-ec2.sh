@@ -57,6 +57,11 @@ export RELEASE_SHA="$release_sha" RELEASE_IMAGE_PREFIX="$image_prefix"
 export COMPOSE_PROFILES=tunnel
 compose=(docker compose --project-name findkids --project-directory "$PWD" --env-file "$PWD/.env.prod"
   -f "$release_dir/docker-compose.yml" -f "$release_dir/docker-compose.prod.yml" -f "$release_dir/docker-compose.release.yml")
+# An administrator may opt into IP-restricted PostgreSQL access with TLS.
+# Keep this host-specific overlay across releases; defaults still publish no ports.
+if [[ -f "$PWD/postgres-access/compose.yml" ]]; then
+  compose+=(-f "$PWD/postgres-access/compose.yml")
+fi
 "${compose[@]}" config --quiet
 "${compose[@]}" pull
 if [[ "$initialize_database" == true ]]; then
