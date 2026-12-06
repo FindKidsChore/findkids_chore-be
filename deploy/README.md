@@ -100,10 +100,50 @@ automatic deployments while preserving manual releases.
 
 For a new, empty Compose PostgreSQL database, manually run the workflow on `main`
 with `deploy=true` and `initialize_database=true`. Initialization is explicit and
-only calls `prisma db push` when the public schema contains no tables. It is not a
-migration history baseline. The deploy script does not migrate existing databases;
-schema changes require a reviewed, backed-up migration/baseline procedure first.
-Never enable initialization against an existing production database to fix errors.
+only creates the frozen schema in `prisma/release-baseline/20261205120000.sql` when
+the target schema contains no application tables and no migration history. It
+records migrations through `20261205120000_user_push_notifications_enabled` as
+applied, then applies all newer migrations normally. The snapshot includes the
+language check constraint and overdue-chore archive trigger that `db push` omits.
+Do not regenerate this frozen baseline when adding future migrations.
+The legacy SQL chain cannot recreate the current schema from scratch, so only a
+fresh, empty database gets an automatic baseline. Initialization still validates
+that both applications point to the Compose PostgreSQL public schema.
+
+Every release starts/waits for PostgreSQL, runs `scripts/migrate-release.cjs` from
+the **new Core image**, and applies pending SQL with `prisma migrate deploy` before
+updating Core/Worker or the rest of the application stack. This includes regular
+pushes to `main` when `AUTO_DEPLOY_ENABLED=true`, and manual releases. The runner
+requires a completed legacy baseline through
+`20261205120000_user_push_notifications_enabled` before migrating an existing
+database. It never uses `db push` or automatically marks old SQL applied on an
+existing database, even when `initialize_database=true`.
+
+For an existing database originally created with `db push`, the first release will
+stop until its baseline is reviewed. Before that release:
+
+1. Record the deployed image SHA and make a verified PostgreSQL backup. Keep backups
+   on protected storage; they contain user data.
+2. Compare the actual schema with the schema from that **deployed image**, not the
+   new release. Test against a restored copy first. Prisma `migrate diff` can assist,
+   but separately inspect custom SQL objects/data migrations it does not represent.
+3. Run `prisma migrate resolve --applied <migration-name> --schema prisma/schema.prisma`
+   inside that deployed image only for migrations whose effects are already verified
+   in the database. Complete the legacy baseline above. Do not mark the new
+   `allowProofPhotoUpload` migration (or later pending changes) as applied if its
+   column/change is absent; the release runner must apply that SQL normally.
+4. Rerun the release. Do not use `initialize_database=true`, `migrate reset`, or a
+   blind loop resolving every migration as a workaround for existing data.
+
+If fresh initialization is interrupted after the transactional schema creation or
+while recording its baseline, the next run may stop rather than guess. Verify the freshly created
+schema and resolve only those already-created effects before retrying.
+
+A migration/baseline failure stops the deploy before replacing application
+containers and leaves `.deployed-revision` unchanged. PostgreSQL may already have
+started/recreated. Database changes completed before a migration failure are not
+automatically rolled back. Migrations must remain compatible with the previously
+running API/Worker; use additive changes and separate destructive cleanup releases.
 
 Verify GitHub's deploy job succeeds, the SSM command succeeds, all Compose services
 are healthy, and the domain serves the API. Also test login, uploads, AI review,

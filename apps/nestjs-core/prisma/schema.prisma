@@ -120,6 +120,7 @@ model User {
   isVerified   Boolean       @default(false) // Trạng thái xác thực email/tài khoản
   isOwner      Boolean       @default(false) // Xác định có phải Chủ sở hữu gia đình hay không
   isVoiceOver  Boolean       @default(false) // Bật/Tắt lồng tiếng bằng giọng nói cho bé
+  allowProofPhotoUpload Boolean @default(false) // Cho phép chọn ảnh minh chứng từ thư viện
 
   // Gamification for KID (Hệ thống điểm thưởng cho Bé)
   starBalance      Int @default(0) // Số dư Sao hiện tại bé đang có (dùng để tiêu xài)

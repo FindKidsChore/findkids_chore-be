@@ -251,6 +251,7 @@ export class FamilyService {
             role: true,
             status: true,
             isVoiceOver: true,
+            allowProofPhotoUpload: true,
             avatarUrl: true,
             birthday: true,
             level: true,
@@ -380,6 +381,7 @@ export class FamilyService {
         avatarUrl: dto.avatarUrl,
         birthday: dto.birthday ? new Date(dto.birthday) : undefined,
         isVoiceOver: dto.isVoiceOver,
+        allowProofPhotoUpload: dto.allowProofPhotoUpload,
       },
     });
   }

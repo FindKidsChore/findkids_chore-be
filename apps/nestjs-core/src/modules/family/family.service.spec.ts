@@ -172,6 +172,7 @@ describe('FamilyService', () => {
           avatarUrl: 'https://example.com/avatar.png',
           birthday: new Date('2015-08-15'),
           isVoiceOver: undefined,
+          allowProofPhotoUpload: undefined,
         },
       });
     });

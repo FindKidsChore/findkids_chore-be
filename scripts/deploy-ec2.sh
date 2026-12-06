@@ -64,6 +64,7 @@ if [[ -f "$PWD/postgres-access/compose.yml" ]]; then
 fi
 "${compose[@]}" config --quiet
 "${compose[@]}" pull
+"${compose[@]}" up -d --wait --wait-timeout 90 postgres
 if [[ "$initialize_database" == true ]]; then
   # Validate the rendered credentials without printing the configuration or URL.
   # This permits URL-encoded passwords while rejecting external database targets.
@@ -88,6 +89,11 @@ if [[ "$initialize_database" == true ]]; then
           process.exitCode = 1;
         }
       });'
+fi
+# Use the new image's migration files while the previous applications keep running.
+# set -e stops the release here if initialization, baseline checks or migrations fail.
+"${compose[@]}" run --rm -T --no-deps --entrypoint node nestjs-core \
+  scripts/migrate-release.cjs "$initialize_database"
   "${compose[@]}" up -d --wait --wait-timeout 90 postgres
   table_count=$("${compose[@]}" exec -T postgres sh -ec \
     'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT count(*) FROM pg_catalog.pg_tables WHERE schemaname = '\''public'\''"')

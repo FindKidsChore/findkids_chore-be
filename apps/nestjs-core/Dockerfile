@@ -24,6 +24,7 @@ COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/packages ./packages
 COPY --from=builder /app/apps/nestjs-core/dist ./apps/nestjs-core/dist
 COPY --from=builder /app/apps/nestjs-core/prisma ./apps/nestjs-core/prisma
+COPY --from=builder /app/apps/nestjs-core/scripts/migrate-release.cjs ./apps/nestjs-core/scripts/migrate-release.cjs
 COPY --from=builder /app/apps/nestjs-core/package.json ./apps/nestjs-core/package.json
 
 WORKDIR /app/apps/nestjs-core

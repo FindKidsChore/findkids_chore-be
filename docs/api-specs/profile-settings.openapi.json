@@ -1,0 +1,338 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/family": {
+      "get": {
+        "operationId": "FamilyController_getFamilyDetails",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Returns family details and members",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FamilyDetailsResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get family space details and members",
+        "tags": [
+          "Family Management"
+        ]
+      }
+    },
+    "/api/v1/family/members/{childId}": {
+      "put": {
+        "operationId": "FamilyController_updateKidProfile",
+        "parameters": [
+          {
+            "name": "childId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateKidProfileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kid profile updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "NOT_FOUND_KID"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update kid profile and proof photo library setting (Parent only)",
+        "tags": [
+          "Family Management"
+        ]
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "operationId": "AuthController_getMe",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Profile retrieved",
+            "headers": {
+              "x-token": {
+                "description": "New access token if the current one is close to expiration (Sliding Session)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUserDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "User not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get current user profile & Sliding Session",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "FindKids Chore API",
+    "description": "",
+    "version": "1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "UpdateKidProfileDto": {
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "avatarUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "birthday": {
+            "type": "string"
+          },
+          "isVoiceOver": {
+            "type": "boolean"
+          },
+          "allowProofPhotoUpload": {
+            "description": "Allow the child to select chore proof photos from the device library",
+            "type": "boolean"
+          }
+        }
+      },
+      "FamilyMemberDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "uuid-1234"
+          },
+          "name": {
+            "type": "string",
+            "example": "John Doe"
+          },
+          "displayName": {
+            "type": "string",
+            "example": "Mẹ"
+          },
+          "role": {
+            "type": "string",
+            "example": "PARENT"
+          },
+          "avatarUrl": {
+            "type": "string",
+            "example": "https://avatar.url/image.png"
+          },
+          "stars": {
+            "type": "number",
+            "example": 50
+          },
+          "status": {
+            "type": "string",
+            "example": "PENDING"
+          },
+          "isVoiceOver": {
+            "type": "boolean",
+            "example": false
+          },
+          "allowProofPhotoUpload": {
+            "type": "boolean",
+            "example": false,
+            "description": "Allow selecting chore proof photos from the device library"
+          },
+          "isOwner": {
+            "type": "boolean"
+          },
+          "birthday": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Child birthday available to parents in the family"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role"
+        ]
+      },
+      "AuthUserDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "uuid-1234"
+          },
+          "email": {
+            "type": "string",
+            "example": "user@example.com"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "John Doe"
+          },
+          "parentAlias": {
+            "type": "string",
+            "nullable": true,
+            "example": "Mẹ"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "vi",
+              "en"
+            ],
+            "nullable": true
+          },
+          "role": {
+            "type": "string",
+            "example": "PARENT"
+          },
+          "familyId": {
+            "type": "string",
+            "example": "family-uuid"
+          },
+          "avatarUrl": {
+            "type": "string",
+            "example": "https://avatar.url/image.png"
+          },
+          "isNewUser": {
+            "type": "boolean",
+            "example": true
+          },
+          "isVoiceOver": {
+            "type": "boolean",
+            "example": false
+          },
+          "allowProofPhotoUpload": {
+            "type": "boolean",
+            "example": false,
+            "description": "Allow selecting chore proof photos from the device library"
+          },
+          "status": {
+            "type": "string",
+            "example": "ACTIVE"
+          }
+        },
+        "required": [
+          "id",
+          "fullName",
+          "role"
+        ]
+      },
+      "FamilyDetailsResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "family-uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Smith Family"
+          },
+          "inviteCode": {
+            "type": "string",
+            "example": "123456"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FamilyMemberDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "members"
+        ]
+      },
+      "SuccessResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "message": {
+            "type": "string",
+            "example": "Operation completed"
+          }
+        },
+        "required": [
+          "success"
+        ]
+      }
+    }
+  }
+}
