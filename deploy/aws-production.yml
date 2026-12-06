@@ -130,6 +130,13 @@ Resources:
           - Effect: Allow
             Action: s3:GetObject
             Resource: !Sub ${ReleaseBucket.Arn}/releases/*
+          - Effect: Allow
+            Action: ssm:GetParameter
+            Resource:
+              - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/findkids/production/compose-env
+              - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/findkids/production/core-env
+              - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/findkids/production/worker-env
+              - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/findkids/production/ai-env
 
 Outputs:
   DeployRoleArn:
