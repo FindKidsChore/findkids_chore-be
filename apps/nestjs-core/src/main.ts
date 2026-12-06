@@ -3,6 +3,7 @@ import { AppModule } from './app.module';
 import { WINSTON_MODULE_NEST_PROVIDER } from 'nest-winston';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
+import { cleanupOpenApiDoc } from 'nestjs-zod';
 
 import { RedisIoAdapter } from './shared/redis/redis-io.adapter';
 
@@ -12,17 +13,36 @@ async function bootstrap() {
   // Gắn Winston làm logger mặc định của NestJS
   app.useLogger(app.get(WINSTON_MODULE_NEST_PROVIDER));
 
+  const configService = app.get(ConfigService);
+  const port = configService.get<number>('PORT') || 3000;
+  const localUrl = `http://localhost:${port}`;
+  const productionUrl = 'https://api.finkidschore.site';
+  const servers = [
+    { url: localUrl, description: 'Local' },
+    { url: productionUrl, description: 'Production' },
+  ];
+  if (configService.get<string>('NODE_ENV') === 'production') {
+    servers.reverse();
+  }
+
+  // Allow Swagger's server selector to call either environment with bearer auth.
+  app.enableCors({
+    origin: [localUrl, productionUrl],
+    exposedHeaders: ['x-token'],
+  });
+
   const config = new DocumentBuilder()
     .setTitle('FindKids Chore API')
     .setDescription('The FindKids Chore API documentation')
     .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-  const document = SwaggerModule.createDocument(app, config);
+    .addBearerAuth();
+  for (const server of servers) {
+    config.addServer(server.url, server.description);
+  }
+  const document = cleanupOpenApiDoc(
+    SwaggerModule.createDocument(app, config.build()),
+  );
   SwaggerModule.setup('api/docs', app, document);
-
-  const configService = app.get(ConfigService);
-  const port = configService.get<number>('PORT') || 3000;
 
   // Khởi tạo Redis Adapter cho Socket.io
   const redisHost = configService.get<string>('REDIS_HOST', 'localhost');

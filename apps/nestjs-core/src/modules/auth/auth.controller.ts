@@ -63,7 +63,10 @@ export class AuthController {
     description: 'Register successful',
   })
   @ApiResponse({ status: 400, description: 'Email already in use' })
-  async register(@Body() dto: RegisterDto, @Headers('accept-language') language?: string) {
+  async register(
+    @Body() dto: RegisterDto,
+    @Headers('accept-language') language?: string,
+  ) {
     return this.authService.register(dto, language);
   }
 
@@ -82,7 +85,10 @@ export class AuthController {
     status: 401,
     description: 'Invalid credentials or UNVERIFIED_EMAIL',
   })
-  async login(@Body() dto: LoginDto, @Headers('accept-language') language?: string) {
+  async login(
+    @Body() dto: LoginDto,
+    @Headers('accept-language') language?: string,
+  ) {
     return this.authService.login(dto, language);
   }
 
@@ -107,7 +113,11 @@ export class AuthController {
    */
   @Post('parent/social-login')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Parent Social Login (Google/Apple)' })
+  @ApiOperation({
+    summary: 'Parent Social Login (Google/Apple)',
+    description:
+      'First-time Google sign-in creates a parent and family. Parent birthday is optional; child profiles are completed during onboarding.',
+  })
   @ApiResponse({
     status: 200,
     type: LoginResponseDto,
@@ -286,7 +296,9 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @UsePipes(ZodValidationPipe)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Set or initialize the language of the signed-in parent' })
+  @ApiOperation({
+    summary: 'Set or initialize the language of the signed-in parent',
+  })
   @ApiResponse({ status: 200, type: LanguageDto })
   @ApiResponse({ status: 400, description: 'Invalid language' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
@@ -326,7 +338,10 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'OTP sent successfully' })
   @ApiResponse({ status: 400, description: 'Failed to queue OTP email' })
   @ApiResponse({ status: 404, description: 'BAD_REQUEST_USER_NOT_FOUND' })
-  async sendOtp(@Body() dto: SendOtpDto, @Headers('accept-language') language?: string) {
+  async sendOtp(
+    @Body() dto: SendOtpDto,
+    @Headers('accept-language') language?: string,
+  ) {
     return this.authService.sendOtp(dto, language);
   }
 

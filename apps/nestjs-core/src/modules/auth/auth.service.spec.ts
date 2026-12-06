@@ -166,6 +166,8 @@ describe('AuthService', () => {
       });
       expect(result.user.id).toBe('u1');
       expect(result.user.isNewUser).toBe(false);
+      expect(mockPrisma.family.create).not.toHaveBeenCalled();
+      expect(mockPrisma.user.create).not.toHaveBeenCalled();
       expect(jwtService.sign).toHaveBeenCalled();
       const { sid } = mockJwtService.sign.mock.calls[0][0];
       expect(mockRedis.setEx).toHaveBeenCalledWith(
@@ -182,37 +184,55 @@ describe('AuthService', () => {
 
     // Kịch bản 6: Đăng nhập bằng Google cho MỘT NGƯỜI DÙNG MỚI (Lần đầu đăng nhập).
     // Kỳ vọng: Tạo mới Family, sau đó tạo mới User (Role mặc định là PARENT), trả về isNewUser = true.
-    it('should create new user and family if new', async () => {
-      mockVerifyIdToken.mockResolvedValueOnce({
-        getPayload: () => ({ email: 'new@example.com', name: 'Newbie' }),
-      });
+    it.each([undefined, '1990-01-01T00:00:00.000Z'])(
+      'creates a new parent and family with optional birthday %s',
+      async (birthday) => {
+        mockVerifyIdToken.mockResolvedValueOnce({
+          getPayload: () => ({ email: 'new@example.com', name: 'Newbie' }),
+        });
 
-      mockPrisma.user.findUnique.mockResolvedValueOnce(null);
-      mockPrisma.family.create.mockResolvedValueOnce({
-        id: 'f2',
-        name: "Newbie's Family",
-      });
-      mockPrisma.user.create.mockResolvedValueOnce({
-        id: 'u2',
-        email: 'new@example.com',
-        name: 'Newbie',
-        role: Role.PARENT,
-        familyId: 'f2',
-        deviceTokens: [],
-      });
+        mockPrisma.user.findUnique.mockResolvedValueOnce(null);
+        mockPrisma.family.create.mockResolvedValueOnce({
+          id: 'f2',
+          name: "Newbie's Family",
+        });
+        mockPrisma.user.create.mockResolvedValueOnce({
+          id: 'u2',
+          email: 'new@example.com',
+          name: 'Newbie',
+          role: Role.PARENT,
+          familyId: 'f2',
+          deviceTokens: [],
+        });
 
-      const result = await service.socialLogin({
-        provider: 'GOOGLE',
-        token: 'valid-token',
-        birthday: '1990-01-01',
-      });
-      expect(mockEvents.emit).toHaveBeenCalledWith(
-        'family.created',
-        expect.any(FamilyCreatedEvent),
-      );
-      expect(result.user.isNewUser).toBe(true);
-      expect(result.user.familyId).toBe('f2');
-    });
+        const result = await service.socialLogin({
+          provider: 'GOOGLE',
+          token: 'valid-token',
+          ...(birthday ? { birthday } : {}),
+        });
+        expect(mockPrisma.user.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            email: 'new@example.com',
+            role: Role.PARENT,
+            familyId: 'f2',
+            isOwner: true,
+          }),
+        });
+        const createdParent = mockPrisma.user.create.mock.calls[0][0].data;
+        if (birthday) {
+          expect(createdParent.birthday).toEqual(new Date(birthday));
+        } else {
+          expect(createdParent).not.toHaveProperty('birthday');
+        }
+        expect(mockEvents.emit).toHaveBeenCalledWith(
+          'family.created',
+          expect.any(FamilyCreatedEvent),
+        );
+        expect(result.user.isNewUser).toBe(true);
+        expect(result.user.familyId).toBe('f2');
+        expect(result.accessToken).toBe('mocked-token');
+      },
+    );
   });
 
   describe('register', () => {
