@@ -148,6 +148,7 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
   - Đã loại bỏ hoàn toàn trường `familyId` ra khỏi model `InviteCode` (schema.prisma) do phát hiện dư thừa logic (Redundant), giúp tối ưu CSDL và bỏ đi các Index không cần thiết. Trạng thái `familyId` có thể `null` đã được lập tài liệu rõ ràng để chuẩn bị cho luồng Solo Mode trong tương lai.
 - **Ngày sinh (Birthday) chuyển sang Tùy chọn (Optional)**:
   - Cập nhật file `schema.prisma`: Đổi `birthday` thành `DateTime?` để luồng Đăng ký của Phụ huynh mượt mà hơn (không bắt buộc nhập ngày sinh ngay từ đầu, mà sẽ cập nhật sau khi tạo Profile cho bé).
+  - Đăng nhập Google lần đầu cũng tạo tài khoản phụ huynh mà không yêu cầu ngày sinh. `SocialLoginDto.birthday` vẫn tùy chọn để tương thích client cũ; Mobile chuyển sang onboarding tạo hồ sơ bé sau khi đăng nhập thành công.
   - Bổ sung Guard kiểm tra an toàn trong API `POST /api/v1/auth/link-social`: Nếu tài khoản thuộc về KID (bé) mà chưa có ngày sinh (`birthday === null`), Backend sẽ văng lỗi 400 Bad Request chặn không cho liên kết Google/Apple để đảm bảo kiểm duyệt độ tuổi (<15 tuổi).
 
 ## 15. Tính năng Đa thiết bị (Multi-Device Sessions) & Đăng xuất Từ xa (Remote Revocation)
