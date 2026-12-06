@@ -1,85 +1,60 @@
 # FindKids Chore - Backend Repository
 
-Chào mừng bạn đến với Repository Backend của dự án **FindKids Chore**. Hệ thống được thiết kế theo kiến trúc Microservices và được quản lý tập trung dưới dạng Monorepo bằng **Turborepo**.
+Backend của **FindKids Chore** phục vụ ứng dụng Mobile cho phụ huynh và trẻ em. Monorepo Turborepo gồm NestJS Core, NestJS Worker và FastAPI cho xử lý AI.
 
-## 🏗 Kiến trúc Hệ thống (Architecture)
+## Kiến trúc Lai thực dụng (Pragmatic Hybrid Architecture)
 
-Dự án áp dụng mô hình **Polyglot Persistence** (Chia để trị cơ sở dữ liệu) và giao tiếp nội bộ qua **gRPC**. Bao gồm 3 services chính:
+Dự án kết hợp **nguyên khối theo module** cho nghiệp vụ chính, **tiến trình xử lý nền** cho tác vụ bất đồng bộ và **dịch vụ AI chuyên biệt**. Các module nghiệp vụ trong NestJS Core chạy cùng một tiến trình và dùng chung PostgreSQL để thực hiện giao dịch ACID. Redis phục vụ phiên đăng nhập và hàng đợi. [Tài liệu kiến trúc](docs/02-Kien_Truc_He_Thong/02-KIEN_TRUC_HE_THONG.md)
 
-1. **`nestjs-core` (Node.js / TypeScript)**:
-   - Đóng vai trò là Gateway & Core API giao tiếp với Client (Mobile/Web) thông qua REST API (Swagger).
-   - Đảm nhiệm xử lý: Xác thực (Auth), Quản lý người dùng, Ledger (Giao dịch/Phần thưởng), Socket.io (Realtime) và Điều phối Job (BullMQ).
-   - Cơ sở dữ liệu: **PostgreSQL** (thông qua Prisma ORM) và **MongoDB** (thông qua Mongoose).
+1. **`nestjs-core` — Nguyên khối theo module (Modular Monolith)**
+   - Cung cấp REST API và Socket.IO cho xác thực, gia đình, nhiệm vụ, thống kê, sao và phần thưởng.
+   - Dùng Prisma với PostgreSQL và tích hợp các dịch vụ lưu trữ, hàng đợi và gọi điện.
 
-2. **`nestjs-worker` (Node.js / TypeScript)**:
-   - Microservice chạy ngầm (Background Worker) độc lập đóng vai trò xử lý các tác vụ nặng (Asynchronous Background Jobs).
-   - Chịu trách nhiệm chính: Gửi Email OTP (Resend) và Push Notifications (Firebase FCM).
-   - Kiến trúc tách rời hoàn toàn giúp API Core không bị nghẽn (bottleneck) khi gọi các API mạng chậm chạp.
+2. **`nestjs-worker` — Tiến trình xử lý nền (Worker Pattern)**
+   - Chạy riêng và nhận tác vụ bất đồng bộ từ hàng đợi BullMQ trên Redis.
+   - Chạy lịch lặp, gửi email OTP qua Resend và gửi thông báo đẩy qua Firebase FCM.
 
-3. **`fastapi-ai` (Python)**:
-   - Microservice chuyên biệt xử lý các tác vụ AI / Machine Learning.
-   - Phân tích hình ảnh (YOLO), Nhận diện công việc nhà và Xử lý ngôn ngữ tự nhiên (NLP).
-   - Cơ sở dữ liệu: Dùng chung **MongoDB** với Core (lưu trữ Dữ liệu phi cấu trúc, Logs, AI Results, Tin nhắn Chat, Feeds).
+3. **`fastapi-ai` — Dịch vụ AI chuyên biệt**
+   - NestJS gọi qua gRPC để phân tích ảnh minh chứng của các loại nhiệm vụ có hỗ trợ AI.
 
 ```mermaid
 graph TD
-    Client([Client App: Mobile/Web]) -->|REST API / WebSockets| NestJS
+    Client([FindKids Chore Mobile]) -->|REST API / Socket.IO| NestJS
 
-    subgraph Microservices
-        NestJS[NestJS Core API<br/>Auth, Ledger, Logic]
+    subgraph Backend["Kiến trúc Lai thực dụng"]
+        NestJS[NestJS Core<br/>Modular Monolith]
         FastAPI[FastAPI AI Engine<br/>YOLOv8 Vision]
         Worker[NestJS Worker<br/>Background Jobs]
     end
 
     NestJS <-->|gRPC Protocol<br/>High Speed Binary| FastAPI
     NestJS -->|Job Enqueue| BullMQ[BullMQ Queue]
-    NestJS <-->|Cache, Sessions & Keys| Redis[(Redis Database)]
+    NestJS <-->|Phiên đăng nhập và cache| Redis[(Redis)]
     BullMQ <-->|Store Jobs| Redis
     BullMQ -->|Process Job| Worker
 
-    subgraph Persistence Layer
-        NestJS --> Postgres[(PostgreSQL<br/>Relational Data)]
-        NestJS --> Mongo[(MongoDB<br/>Unstructured Data)]
-        FastAPI --> Mongo
+    subgraph Persistence["Dữ liệu nghiệp vụ"]
+        NestJS -->|Nghiệp vụ và lịch sử cuộc gọi| Postgres[(PostgreSQL)]
+        Worker -->|Lịch lặp và nhắc việc| Postgres
     end
 
     subgraph External Services
         Worker -->|Push Notification| FCM[Firebase Cloud Messaging]
         Worker -->|Email OTP| Resend[Resend API]
         Client -->|Direct Upload/Download| AWS[AWS S3 & CloudFront]
+        Client <-->|Audio / Video| LiveKit[LiveKit SFU]
+        NestJS -.->|Kiểm tra thành viên khi cấp token theo thread| Dynamo[(DynamoDB)]
     end
 ```
 
-## 🚀 Tính năng nổi bật đã triển khai
+## Tính năng
 
-- **Hệ thống Authentication linh hoạt**:
-  - Đăng nhập bằng Email/Password cho phụ huynh.
-  - Tích hợp **Google Login**.
-  - Mã Code 6 số (Code Login) dành cho cả Phụ huynh và Trẻ em (có hiệu lực trong 24h), giúp đăng nhập vào app dễ dàng mà không cần nhớ mật khẩu phức tạp.
-  - Cơ chế Sliding Session tự động gia hạn Token (Stateless, loại bỏ Refresh Token).
-  - Gửi mã OTP xác thực qua Email bằng dịch vụ **Resend**.
-- **Hệ thống Thông báo Trung tâm (Centralized Notifications - Worker Microservice)**:
-  - Áp dụng kiến trúc Microservice tách rời (`nestjs-worker`) cùng cơ chế Asynchronous Queue bằng **BullMQ + Redis** để đảm bảo API Server không bị "đứng hình" (Non-blocking) khi gọi các API mạng chậm chạp.
-  - Tích hợp **Firebase Admin SDK** (Modular) để gửi Push Notification theo thời gian thực (Real-time).
-  - Tích hợp cơ chế **Exponential Backoff** tự động thử lại (Retry) khi Google hoặc Resend bị lỗi mạng, đảm bảo không rớt tin nhắn (Zero Data Loss).
-- **Hệ thống Lưu trữ & Phân phối File Tốc độ cao (AWS S3 + CloudFront)**:
-  - Áp dụng kiến trúc Direct Upload qua **Presigned URLs**, giúp Client đẩy thẳng file binary lên AWS S3 mà không đi qua Server NestJS, giúp tiết kiệm triệt để băng thông và CPU.
-  - Phân phối hình ảnh, video với tốc độ siêu tốc thông qua mạng lưới CDN toàn cầu của **AWS CloudFront**.
-- **Hệ thống Cửa Hàng & Sổ cái Đổi thưởng (Shop & Ledger System)**:
-  - Module `Shop`: API quản lý kho phần thưởng (Reward) với các mẫu Blueprint và quy trình kiểm duyệt chặt chẽ (State Machine).
-  - Module `Ledger`: Áp dụng cơ chế **Pessimistic Locking** (`SELECT ... FOR UPDATE`) và DB Transactions xử lý luồng cộng/trừ điểm (Sao) an toàn tuyệt đối theo chuẩn kế toán (ACID).
-- **Hệ thống Nhắn tin Gia đình & Gọi điện (Chat/Call Module - Đang triển khai)**:
-  - Xây dựng luồng nhắn tin Real-time tốc độ cao bằng **DynamoDB (Single-Table Design)** kết hợp Socket.io và Redis.
-  - Tích hợp SFU mã nguồn mở **LiveKit** để gọi điện Audio/Video P2P giữa các thành viên.
-  - Đưa hàng loạt Trí tuệ Nhân tạo (AI) vào ứng dụng: Lọc ảnh/từ ngữ nhạy cảm (NSFW), AI Chatbot (Trợ lý Cú mèo), Tính năng Auto-Extract nhiệm vụ từ tin nhắn và Nút SOS Khẩn cấp.
-- **Kiến trúc Microservices Vận hành (Core Architecture)**:
-  - Tích hợp **BullMQ + Redis** để xử lý hàng đợi (Background Jobs).
-  - Giám sát tiến trình trực quan với **Bull-Board** UI tại `http://localhost:3000/api/queues`.
-  - Tích hợp **Mongoose (MongoDB)** phân chia dữ liệu phi cấu trúc song song cùng Postgres.
-  - Sẵn sàng module kết nối **gRPC Client** (`@findkids/grpc-protos`).
-- **Tài liệu API (Swagger) & Validation (Zod)**:
-  - Tự động sinh tài liệu API siêu chuẩn xác từ Zod schema (thông qua `nestjs-zod`).
-  - Giao diện tài liệu trực quan tại `http://localhost:3000/api/docs`.
+- **Tài khoản và gia đình** — Đăng nhập bằng email hoặc Google cho phụ huynh, mã mời tham gia gia đình cho bé, xác thực OTP và gia hạn phiên.
+- **Nhiệm vụ** — Giao một lần hoặc lặp lại cho một hay nhiều bé. Mỗi bé có lượt giao và tiến độ riêng. API giao nhiều bé lưu trong một giao dịch và chống giao trùng khi gửi lại. [Luồng giao nhiệm vụ](docs/03-Thiet_Ke_Tinh_Nang/UC_ChoreAdd/code_flow.md)
+- **Minh chứng và duyệt nhiệm vụ** — Bé có thể tải ảnh trực tiếp lên S3. Phụ huynh xem minh chứng hoặc xác nhận trực tiếp trước khi bé nộp. Xác nhận trực tiếp giữ số lượt AI và mỗi lượt được duyệt chỉ cộng sao một lần. [Luồng duyệt nhiệm vụ](docs/03-Thiet_Ke_Tinh_Nang/UC_ChoreApprove/code_flow.md)
+- **Sao, phần thưởng và thống kê** — Ledger ghi biến động sao và lọc lịch sử theo nhóm giao dịch. Báo cáo từng bé tổng hợp tiến độ nhiệm vụ và giao dịch sao theo kỳ. [Lịch sử sao](docs/03-Thiet_Ke_Tinh_Nang/UC_Ledger_Management/code_flow.md) · [Thống kê](docs/03-Thiet_Ke_Tinh_Nang/UC_Analytics/code_flow.md)
+- **Gọi điện** — LiveKit truyền âm thanh và video. Redis lưu trạng thái phiên gọi, PostgreSQL lưu lịch sử. API cấp token theo cuộc trò chuyện vẫn tra thành viên trong DynamoDB. Tính năng chat hiện đang khóa.
+- **Thông báo** — BullMQ điều phối công việc nền cho email OTP và thông báo đẩy. Xem hàng đợi tại `http://localhost:3000/api/queues` khi chạy local.
 
 ## 📂 Cấu trúc thư mục (Monorepo)
 
@@ -122,13 +97,25 @@ npx turbo run setup
 
 ### 2. Khởi chạy Database
 
-Sử dụng Docker để chạy PostgreSQL và các services phụ thuộc (như Redis/MongoDB):
+Sử dụng Docker để khởi động các dịch vụ local theo cấu hình Compose của repo.
 
 ```bash
 npm run docker:dev
 ```
 
-### 3. Khởi chạy Services ở chế độ Dev
+### 3. Cập nhật PostgreSQL
+
+Với cơ sở dữ liệu đã có lịch sử migration của dự án, chạy từ thư mục gốc.
+
+```bash
+npx prisma migrate status --schema apps/nestjs-core/prisma/schema.prisma
+npx prisma migrate deploy --schema apps/nestjs-core/prisma/schema.prisma
+npx prisma generate --schema apps/nestjs-core/prisma/schema.prisma
+```
+
+Các migration thống kê và giao nhiệm vụ nhiều bé tạo trigger lưu lịch sử và bảng khóa chống giao trùng. [Thiết lập môi trường](docs/05-Trien_Khai_Van_Hanh/00-SETUP_MOI_TRUONG.md)
+
+### 4. Khởi chạy Services ở chế độ Dev
 
 Sử dụng Turbo để chạy toàn bộ các services cùng lúc:
 
@@ -143,4 +130,4 @@ cd apps/nestjs-core
 npm run start:dev
 ```
 
-Sau khi khởi động thành công, bạn có thể truy cập **Swagger UI** tại: 👉 `http://localhost:3000/api/docs`
+Khi Core chạy local, mở [Swagger UI](http://localhost:3000/api/docs). Xem thêm [mục lục tài liệu](docs/README.md) và [cách xuất OpenAPI cho Mobile](docs/api-specs/README.md).

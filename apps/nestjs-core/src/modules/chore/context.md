@@ -39,3 +39,13 @@ Quản lý các nghiệp vụ liên quan đến Việc nhà (Chore) của ứng 
 - **ĐÃ XONG (Mới nhất)**: Bổ sung trường `imageUrl String?` vào model `AssignedChore` (Prisma/PostgreSQL) và Zod Schema `CreateChoreSchema` (`@findkids/ts-types`), lưu trữ URL icon/ảnh nhiệm vụ tùy chỉnh khi phụ huynh tạo việc.
 - **ĐÃ XONG (Mới nhất)**: Bổ sung endpoint `PATCH /api/v1/chores/:id` cho phép Phụ huynh cập nhật thông tin nhiệm vụ (`title`, `description`, `starsReward`, `dueDate`, `timeOfDay`, `alarmTime`, `requireProof`, `aiReview`, `imageUrl`, `repeatSchedule`, `kidId`), bổ sung `UpdateChoreSchema` (`@findkids/ts-types`) và `updateChore` service method.
 - **ĐÃ XONG (Mới nhất)**: Cập nhật `createChore` phát sự kiện WebSocket Realtime `'chore_created'` qua `EventsGateway.emitToFamily` tới toàn bộ thành viên gia đình và gửi push notification với nội dung định dạng `"${kidName} ơi, ${parentName} vừa thêm nhiệm vụ mới hãy vào xem nhé"`. Cập nhật `getKidChores(familyId, kidId)` cho phép trả về đầy đủ các việc nhà bao gồm cả các công việc lặp lại. Cập nhật `emitToFamily` trong `EventsGateway` thực hiện phát kép (vừa theo Room gia đình vừa Broadcast) đảm bảo thiết bị di động nhận sự kiện tức thì 100%.
+# Giao cùng một nhiệm vụ cho nhiều bé
+
+- `POST /api/v1/chores/batch` nhận `kidIds`, `requestId` và cấu hình nhiệm vụ. Backend kiểm tra vai trò phụ huynh và tất cả bé trong gia đình trước khi tạo bản ghi nhiệm vụ. Mỗi bé có nhiệm vụ, lịch lặp, minh chứng, trạng thái duyệt và sao riêng.
+- Migration `20261204100000_add_chore_assignment_batch` lưu khóa yêu cầu theo gia đình và phụ huynh. Khóa và các nhiệm vụ được ghi trong cùng giao dịch. Gửi lại cùng nội dung trả về số bé đã giao. Dùng khóa cũ với nội dung khác trả HTTP 409. Thông báo được gửi sau khi giao dịch hoàn tất.
+- Áp dụng migration trước khi bật form Mobile mới. Khi quay về bản API cũ, có thể giữ bảng khóa để bảo toàn khả năng chống giao trùng khi bật lại tính năng.
+
+## Phụ huynh xác nhận hoàn thành
+
+- `PUT /api/v1/chores/:id/review` với `status: APPROVED` và `confirmCompletion: true` xác nhận lượt chưa nộp hoặc cần làm lại. Với mẫu lặp, `targetDate` xác định lượt cần duyệt. API kiểm tra ngày hợp lệ rồi lấy hoặc tạo lượt riêng dưới khóa dùng chung với worker lịch lặp.
+- Luồng này đặt `reviewSource: PARENT`, giữ số lượt AI và dùng giao dịch cộng sao cùng Ledger hiện có. Yêu cầu trực tiếp gửi lại sau khi đã duyệt trả về kết quả hiện có. Nếu bé vừa nộp minh chứng, API báo xung đột để phụ huynh tải lại và xem minh chứng. Thống kê thú cưng sử dụng ngày nộp đã ghi nhận của bé nếu có.

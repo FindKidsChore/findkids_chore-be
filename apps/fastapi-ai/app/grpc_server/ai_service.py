@@ -28,7 +28,8 @@ class AiServiceServicer(ai_pb2_grpc.AIServiceServicer):
         logger.info("AI review stage=download duration_ms={:.0f}", (downloaded - start) * 1000)
         try:
             try:
-                result = await asyncio.to_thread(self.engine.analyze, image, request.choreType)
+                kwargs = {"language": "en"} if request.language == "en" and getattr(self.engine, "version", "") == "findkids-vision-v2" else {}
+                result = await asyncio.to_thread(self.engine.analyze, image, request.choreType, **kwargs)
             except Exception as error:
                 logger.warning("AI review stage=inference error_type={}", type(error).__name__)
                 raise

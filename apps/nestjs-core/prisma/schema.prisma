@@ -31,6 +31,7 @@ model Family {
 
   users          User[]
   assignedChores AssignedChore[]
+  choreAssignmentBatches ChoreAssignmentBatch[]
   transactions   Transaction[]
   shopItems      ShopItem[]
   insights       Insight[]
@@ -108,6 +109,7 @@ model User {
   status       AccountStatus @default(PENDING) // Trạng thái tài khoản (PENDING: chưa join, ACTIVE: đã join)
   name         String // Tên hiển thị
   parentAlias  String? // Cách các bé gọi phụ huynh
+  language     String? @db.VarChar(2)
   birthday     DateTime? // Ngày sinh
   email        String?       @unique // Email (Dành cho Phụ huynh đăng nhập)
   password     String? // Mật khẩu (Nếu dùng đăng nhập truyền thống)
@@ -129,14 +131,17 @@ model User {
 
   lastActiveAt DateTime? // Thời gian online cuối cùng
   deviceTokens String[] // Lưu mã token của thiết bị để gửi Push Notification (FCM/APNs)
+  pushNotificationsEnabled Boolean @default(true)
   lastLocation Json? // Tọa độ GPS gần nhất của trẻ { lat: number, lng: number, updatedAt: string }
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   choresAsKid     AssignedChore[] @relation("KidChores") // Danh sách việc nhà bé được giao
+  archivedChoreOccurrences ArchivedChoreOccurrence[]
   petStreak       PetStreak?
   choresAsParent  AssignedChore[] @relation("ParentChores") // Danh sách việc nhà do Phụ huynh này tạo
+  choreAssignmentBatches ChoreAssignmentBatch[]
   inventory       Inventory[] // Kho đồ cá nhân của người dùng
   achievements    Achievement[] // Danh sách thành tựu đạt được
   transactions    Transaction[] // Lịch sử giao dịch (cộng/trừ sao)
@@ -253,6 +258,7 @@ model AssignedChore {
   parent   User   @relation("ParentChores", fields: [parentId], references: [id], onDelete: Cascade)
 
   title          String // Tiêu đề công việc
+  catalogTemplateId String?
   starsReward    Int // Số sao thưởng nếu hoàn thành
   status         ChoreStatus @default(PENDING) // Trạng thái công việc
   timeOfDay      TimeOfDay   @default(ANYTIME) // Buổi trong ngày cần hoàn thành
@@ -288,6 +294,34 @@ model AssignedChore {
   @@index([familyId])
   @@index([kidId])
   @@index([baseChoreId, dueDate])
+}
+
+model ChoreAssignmentBatch {
+  familyId      String
+  family        Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  parentId      String
+  parent        User   @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  requestId     String
+  payloadHash   String
+  assignedCount Int
+
+  @@id([familyId, parentId, requestId])
+  @@index([parentId])
+}
+
+model ArchivedChoreOccurrence {
+  id         String
+  familyId   String
+  kidId      String
+  kid        User @relation(fields: [kidId], references: [id], onDelete: Cascade)
+  seriesId   String
+  title      String
+  imageUrl   String?
+  dueDate    DateTime
+  archivedAt DateTime @default(now())
+
+  @@id([id, dueDate])
+  @@index([kidId, dueDate])
 }
 
 // Transactional outbox for a parent review. One key per transition, not per HTTP retry.

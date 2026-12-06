@@ -209,9 +209,7 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
 - **Cải tiến API Lấy Danh sách Nhiệm vụ của Bé (`ChoreService.getKidChores`)**:
   - Gỡ bỏ điều kiện lọc cứng `repeatSchedule: { equals: Prisma.DbNull }` trong câu truy vấn Prisma `findMany`.
   - Cho phép API trả về đầy đủ tất cả nhiệm vụ của trẻ trong gia đình (bao gồm cả nhiệm vụ một lần và nhiệm vụ lặp lại theo định kỳ), giúp Client kiểm soát và hiển thị đúng lịch trình hàng ngày.
-- **Vô hiệu hóa Mã mời sử dụng 1 lần (`AuthService.loginWithCode` / `kidJoin`)**:
-  - Bổ sung bước xóa bản ghi mã mời khỏi cơ sở dữ liệu (`this.prisma.inviteCode.delete({ where: { id: inviteRecord.id } })`) ngay khi bé sử dụng mã gia nhập gia đình thành công.
-  - Đảm bảo tính bảo mật và tuân thủ quy tắc mỗi mã mời chỉ có hiệu lực dùng 1 lần duy nhất.
+- **Mã mời dùng một lần (`AuthService.joinFamily`)**. Backend tiêu thụ mã còn hiệu lực và kích hoạt hồ sơ bé hoặc phụ huynh trong cùng giao dịch. API chỉ tạo phiên sau khi giao dịch hoàn tất. Yêu cầu dùng lại mã bị trả HTTP 400.
 
 ## 20. Cập nhật Thông tin Trạng thái (AccountStatus) & Lồng tiếng (isVoiceOver)
 
@@ -224,3 +222,7 @@ Module `Auth` chịu trách nhiệm quản lý toàn bộ quá trình xác thự
 - **Cập nhật `AuthService` (Publisher - Máy phát sóng)**:
   - Bổ sung `EventEmitter2`. Trong luồng đăng ký bằng Email (`register`) và luồng Đăng nhập Google (tạo tài khoản mới `verifyGoogleToken`), sau khi bản ghi `Family` được khởi tạo, hệ thống sẽ tự động phát (emit) sự kiện `family.created` ra toàn hệ thống.
 - **Mục đích**: Thông báo cho `ChatModule` tự động khởi tạo luồng Group Chat Gia đình mặc định trên DynamoDB. Giải pháp này giúp Module Auth hoàn toàn không phụ thuộc (Decoupled) vào Module Chat, đảm bảo tính đóng gói của Clean Architecture.
+
+## 22. Ngôn ngữ tài khoản
+
+`GET /api/v1/auth/me` trả về `language` và luôn trả `vi` cho Bé. Chỉ Phụ huynh cập nhật lựa chọn qua `PATCH /api/v1/auth/me/language`. Giá trị `initialize: true` chỉ ghi nếu cột còn `null`. Chọn thủ công ghi đè giá trị hiện tại. Các luồng gửi OTP chuyển ngôn ngữ giao diện từ `Accept-Language` cho Worker dùng khi hồ sơ chưa có lựa chọn.

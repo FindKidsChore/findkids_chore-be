@@ -7,10 +7,12 @@ import { EventsModule } from '../events/events.module';
 import { PromiseListener } from './promise.listener';
 import { IntentListener } from './intent.listener';
 import { BullModule } from '@nestjs/bullmq';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
     EventsModule,
+    NotificationsModule,
     DynamooseModule.forFeature([
       {
         name: CHAT_MODEL_NAME,

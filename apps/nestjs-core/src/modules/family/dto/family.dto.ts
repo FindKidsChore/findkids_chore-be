@@ -4,10 +4,40 @@ import {
   UpdateKidProfileSchema,
   UpdateFamilySchema,
   CreateFamilyMemberSchema,
+  FamilyParentProfileSchema,
 } from '@findkids/ts-types';
 
 export class UpdateKidProfileDto extends createZodDto(UpdateKidProfileSchema) {}
 export class UpdateFamilyDto extends createZodDto(UpdateFamilySchema) {}
+export class FamilyParentProfileDto extends createZodDto(
+  FamilyParentProfileSchema,
+) {}
+
+export class FamilyParentProfileResponseDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  birthday: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  parentAlias: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  avatarUrl: string | null;
+
+  @ApiProperty({ type: Boolean })
+  canEdit: boolean;
+
+  @ApiProperty({ type: Boolean })
+  canInvite: boolean;
+
+  @ApiProperty({ type: Boolean })
+  canDelete: boolean;
+}
 export class CreateFamilyMemberDto extends createZodDto(
   CreateFamilyMemberSchema,
 ) {}
@@ -36,6 +66,17 @@ export class FamilyMemberDto {
 
   @ApiPropertyOptional({ example: false })
   isVoiceOver?: boolean;
+
+  @ApiPropertyOptional({ type: Boolean })
+  isOwner?: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date',
+    nullable: true,
+    description: 'Child birthday available to parents in the family',
+  })
+  birthday?: string | null;
 }
 
 export class FamilyDetailsResponseDto {

@@ -3,16 +3,34 @@ import {
   BadRequestException,
   NotFoundException,
   UnauthorizedException,
+  ConflictException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import {
   UpdateKidProfileDto,
   UpdateFamilyDto,
   CreateFamilyMemberDto,
+  FamilyParentProfileDto,
 } from './dto/family.dto';
-import { Role, Prisma } from '@prisma/client';
+import { AccountStatus, Role, Prisma } from '@prisma/client';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { FamilyMemberAddedEvent } from '../chat/dto/chat.events';
+
+const parentProfileSelect = {
+  id: true,
+  familyId: true,
+  name: true,
+  birthday: true,
+  parentAlias: true,
+  avatarUrl: true,
+  isOwner: true,
+  status: true,
+  email: true,
+} satisfies Prisma.UserSelect;
+type ParentProfileRecord = Prisma.UserGetPayload<{
+  select: typeof parentProfileSelect;
+}>;
 
 @Injectable()
 export class FamilyService {
@@ -21,12 +39,207 @@ export class FamilyService {
     private readonly eventEmitter: EventEmitter2,
   ) {}
 
+  private async parentAccount(tx: Prisma.TransactionClient, id: string) {
+    const parent = await tx.user.findUnique({
+      where: { id, role: Role.PARENT },
+      select: parentProfileSelect,
+    });
+    if (!parent) throw new ForbiddenException();
+    return parent;
+  }
+
+  private async parentProfileInScope(
+    tx: Prisma.TransactionClient,
+    actor: ParentProfileRecord,
+    targetId: string,
+  ) {
+    if (actor.id === targetId) return actor;
+    if (!actor.familyId)
+      throw new NotFoundException('PARENT_PROFILE_NOT_FOUND');
+    const target = await tx.user.findUnique({
+      where: { id: targetId, familyId: actor.familyId, role: Role.PARENT },
+      select: parentProfileSelect,
+    });
+    if (!target) throw new NotFoundException('PARENT_PROFILE_NOT_FOUND');
+    return target;
+  }
+
+  private describeParentProfile(
+    actor: ParentProfileRecord,
+    target: ParentProfileRecord,
+  ) {
+    const canInvite = actor.isOwner && !target.isOwner && !target.email;
+    const canEdit =
+      actor.id === target.id ||
+      (canInvite && target.status === AccountStatus.PENDING);
+    return {
+      id: target.id,
+      name: target.name,
+      birthday: canEdit
+        ? (target.birthday?.toISOString().slice(0, 10) ?? null)
+        : null,
+      parentAlias: target.parentAlias,
+      avatarUrl: target.avatarUrl,
+      canEdit,
+      canInvite,
+      canDelete:
+        actor.isOwner &&
+        !!actor.familyId &&
+        (!target.isOwner || actor.id === target.id),
+    };
+  }
+
+  async getParentProfile(actorId: string, targetId: string) {
+    const actor = await this.parentAccount(this.prisma, actorId);
+    const target = await this.parentProfileInScope(
+      this.prisma,
+      actor,
+      targetId,
+    );
+    return this.describeParentProfile(actor, target);
+  }
+
+  private parentProfileData(dto: FamilyParentProfileDto) {
+    return {
+      name: dto.name,
+      parentAlias: dto.parentAlias,
+      birthday: dto.birthday ? new Date(dto.birthday) : null,
+      avatarUrl: dto.avatarUrl,
+    };
+  }
+
+  async createParentProfile(actorId: string, dto: FamilyParentProfileDto) {
+    const { actor, target, familyId } = await this.prisma.$transaction(
+      async (tx) => {
+        const caller = await this.parentAccount(tx, actorId);
+        if (!caller.isOwner || !caller.familyId) throw new ForbiddenException();
+        const familyId = caller.familyId;
+        await tx.$queryRaw`SELECT "id" FROM "Family" WHERE "id" = ${familyId} FOR UPDATE`;
+        const actor = await this.parentAccount(tx, actorId);
+        if (!actor.isOwner || actor.familyId !== familyId)
+          throw new ForbiddenException();
+        const target = await tx.user.create({
+          data: { ...this.parentProfileData(dto), familyId, role: Role.PARENT },
+          select: parentProfileSelect,
+        });
+        return { actor, target, familyId };
+      },
+    );
+    this.eventEmitter.emit(
+      'family.member.added',
+      new FamilyMemberAddedEvent(familyId, target.id),
+    );
+    return this.describeParentProfile(actor, target);
+  }
+
+  async updateParentProfile(
+    actorId: string,
+    targetId: string,
+    dto: FamilyParentProfileDto,
+  ) {
+    const actor = await this.parentAccount(this.prisma, actorId);
+    const target = await this.parentProfileInScope(
+      this.prisma,
+      actor,
+      targetId,
+    );
+    const { canEdit } = this.describeParentProfile(actor, target);
+    if (!canEdit) throw new ForbiddenException();
+    const updated = await this.prisma.user.update({
+      where: {
+        id: target.id,
+        role: Role.PARENT,
+        familyId: actor.familyId,
+        ...(actor.id !== targetId && {
+          AND: { status: AccountStatus.PENDING, email: null, isOwner: false },
+        }),
+      },
+      data: this.parentProfileData(dto),
+      select: parentProfileSelect,
+    });
+    return this.describeParentProfile(actor, updated);
+  }
+
+  private async lockFamilyForOwner(
+    tx: Prisma.TransactionClient,
+    actorId: string,
+  ) {
+    const caller = await this.parentAccount(tx, actorId);
+    if (!caller.isOwner || !caller.familyId) throw new ForbiddenException();
+    const familyId = caller.familyId;
+    await tx.$queryRaw`SELECT "id" FROM "Family" WHERE "id" = ${familyId} FOR UPDATE`;
+    const actor = await this.parentAccount(tx, actorId);
+    if (!actor.isOwner || actor.familyId !== familyId)
+      throw new ForbiddenException();
+    return { actor, familyId };
+  }
+
+  async deleteParentProfile(actorId: string, targetId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const { actor, familyId } = await this.lockFamilyForOwner(tx, actorId);
+      const target = await this.parentProfileInScope(tx, actor, targetId);
+      // Block new foreign-key references while transferring assigned tasks.
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${target.id} FOR UPDATE`;
+      if (actorId !== targetId) {
+        if (target.isOwner) throw new ForbiddenException();
+        await tx.assignedChore.updateMany({
+          where: { familyId, parentId: target.id },
+          data: { parentId: actorId },
+        });
+        const result = await tx.user.deleteMany({
+          where: {
+            id: targetId,
+            familyId,
+            role: Role.PARENT,
+            isOwner: false,
+          },
+        });
+        if (!result.count)
+          throw new ConflictException('PARENT_PROFILE_CHANGED');
+        return { success: true };
+      }
+      const replacement = await tx.user.findFirst({
+        where: {
+          familyId,
+          role: Role.PARENT,
+          id: { not: actorId },
+          isVerified: true,
+          email: { not: null },
+        },
+        orderBy: [{ isOwner: 'desc' }, { createdAt: 'asc' }, { id: 'asc' }],
+        select: { id: true },
+      });
+      if (replacement) {
+        await tx.assignedChore.updateMany({
+          where: { familyId, parentId: actorId },
+          data: { parentId: replacement.id },
+        });
+        await tx.user.update({
+          where: { id: replacement.id },
+          data: { isOwner: true },
+        });
+      } else {
+        const otherMembers = await tx.user.count({
+          where: { familyId, id: { not: actorId } },
+        });
+        if (otherMembers)
+          throw new ConflictException('FAMILY_REQUIRES_ACTIVE_PARENT');
+        await tx.family.delete({ where: { id: familyId } });
+        return { success: true };
+      }
+      await tx.user.delete({
+        where: { id: actorId, role: Role.PARENT, familyId },
+      });
+      return { success: true };
+    });
+  }
+
   /**
    * Truy xuất toàn bộ thông tin của Gia đình kèm theo danh sách các thành viên.
    * Chỉ lấy các thông tin an toàn (ẩn mật khẩu, pin).
    * @param familyId ID của gia đình cần lấy thông tin.
    */
-  async getFamilyDetails(familyId: string) {
+  async getFamilyDetails(familyId: string, includeChildBirthday = false) {
     const family = await this.prisma.family.findUnique({
       where: { id: familyId },
       include: {
@@ -39,6 +252,7 @@ export class FamilyService {
             status: true,
             isVoiceOver: true,
             avatarUrl: true,
+            birthday: true,
             level: true,
             starBalance: true,
             totalStarsEarned: true,
@@ -52,13 +266,19 @@ export class FamilyService {
 
     if (!family) throw new NotFoundException('NOT_FOUND_FAMILY');
 
-    const members = family.users.map(({ parentAlias, ...member }) => ({
-      ...member,
-      displayName:
-        member.role === Role.PARENT
-          ? (parentAlias ?? member.name)
-          : member.name,
-    }));
+    const members = family.users.map(
+      ({ parentAlias, birthday, ...member }) => ({
+        ...member,
+        ...(includeChildBirthday &&
+          member.role === Role.KID && {
+            birthday: birthday?.toISOString().slice(0, 10) ?? null,
+          }),
+        displayName:
+          member.role === Role.PARENT
+            ? (parentAlias ?? member.name)
+            : member.name,
+      }),
+    );
 
     return {
       ...family,
@@ -139,6 +359,8 @@ export class FamilyService {
     kidId: string,
     dto: UpdateKidProfileDto,
   ) {
+    if (!familyId)
+      throw new UnauthorizedException('UNAUTHORIZED_ONLY_PARENTS_UPDATE_KID');
     // Check authorization (only parent of the same family)
     const parent = await this.prisma.user.findFirst({
       where: { id: parentId, familyId, role: Role.PARENT },
@@ -152,14 +374,12 @@ export class FamilyService {
     if (!kid) throw new NotFoundException('NOT_FOUND_KID_IN_FAMILY');
 
     return this.prisma.user.update({
-      where: { id: kidId },
+      where: { id: kidId, familyId, role: Role.KID },
       data: {
-        name: dto.fullName !== undefined ? dto.fullName : undefined,
-        avatarUrl: dto.avatarUrl !== undefined ? dto.avatarUrl : undefined,
-        isVoiceOver:
-          (dto as any).isVoiceOver !== undefined
-            ? (dto as any).isVoiceOver
-            : undefined,
+        name: dto.fullName,
+        avatarUrl: dto.avatarUrl,
+        birthday: dto.birthday ? new Date(dto.birthday) : undefined,
+        isVoiceOver: dto.isVoiceOver,
       },
     });
   }
@@ -168,25 +388,17 @@ export class FamilyService {
    * Phụ huynh xóa hoàn toàn tài khoản của một Trẻ khỏi hệ thống.
    * Quá trình này sẽ trigger "Cascading Delete" trong DB, xóa sạch mọi dữ liệu liên quan.
    * @param parentId ID của phụ huynh (để kiểm tra quyền).
-   * @param familyId ID của gia đình.
    * @param kidId ID của trẻ cần xóa.
    */
-  async deleteKid(parentId: string, familyId: string, kidId: string) {
-    // Check authorization
-    const parent = await this.prisma.user.findFirst({
-      where: { id: parentId, familyId, role: Role.PARENT },
+  async deleteKid(parentId: string, kidId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const { familyId } = await this.lockFamilyForOwner(tx, parentId);
+      const { count } = await tx.user.deleteMany({
+        where: { id: kidId, familyId, role: Role.KID },
+      });
+      if (!count) throw new NotFoundException('NOT_FOUND_KID_IN_FAMILY');
+      return { success: true };
     });
-    if (!parent)
-      throw new UnauthorizedException('UNAUTHORIZED_ONLY_PARENTS_DELETE_KID');
-
-    const kid = await this.prisma.user.findFirst({
-      where: { id: kidId, familyId, role: Role.KID },
-    });
-    if (!kid) throw new NotFoundException('Kid not found in this family');
-
-    // Hard delete (cascade deletes chores/transactions because of onDelete: Cascade in prisma)
-    await this.prisma.user.delete({ where: { id: kidId } });
-    return { success: true };
   }
 
   /**

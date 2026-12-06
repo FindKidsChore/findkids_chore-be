@@ -8,6 +8,7 @@ Module Family chịu trách nhiệm quản lý thông tin Gia đình và các th
 - Thêm thành viên mới vào gia đình (addFamilyMember).
 - Khi tạo bé từ onboarding, `parentAlias` (nếu gửi) cập nhật cho phụ huynh đang xác thực trong cùng giao dịch tạo bé. Dữ liệu thành viên trả thêm `displayName` ưu tiên bí danh, giữ nguyên `name` là tên hồ sơ.
 - Cập nhật thông tin gia đình & hồ sơ của trẻ (updateKidProfile).
+- Phụ huynh có thể cập nhật từng trường tên, ngày sinh, ảnh đại diện và tùy chọn đọc nhiệm vụ của bé cùng gia đình. Ngày sinh trả theo `YYYY-MM-DD` và chỉ có trong danh sách thành viên khi phụ huynh yêu cầu.
 - Quản lý mã mời gia đình (Invite Code).
 - Xử lý luồng phụ huynh rời khỏi gia đình (leaveFamily).
 
@@ -51,3 +52,11 @@ Module Family chịu trách nhiệm quản lý thông tin Gia đình và các th
   - Bổ sung Enum `FamilyTitle` vào bảng `User` (`GRANDPA`, `GRANDMA`, `DAD`, `MOM`, `OLDER_BROTHER`, `OLDER_SISTER`, `YOUNGER_BROTHER`, `YOUNGER_SISTER`, `OTHER`).
   - Cập nhật API để khi Thêm thành viên, Frontend có thể gửi kèm `familyTitle`.
   - Frontend sẽ sử dụng `familyTitle` để nhóm (group by) và hiển thị Cây gia đình ở màn hình `family.tsx`.
+
+## Hồ sơ phụ huynh
+
+- `POST /api/v1/family/parents` tạo hồ sơ chờ tham gia cho chủ gia đình. `GET`, `PATCH` và `DELETE /api/v1/family/parents/:parentId` dùng phạm vi tài khoản đăng nhập. Phụ huynh sửa hồ sơ của mình. Chủ gia đình có thể sửa hồ sơ chưa tham gia và chưa có email. Ngày sinh được trả dưới dạng `YYYY-MM-DD`.
+- `POST` và `PATCH` nhận URL ảnh đại diện qua trường tùy chọn `avatarUrl`. Bỏ qua trường này khi cập nhật sẽ giữ ảnh hiện tại.
+- Chủ gia đình cấp lại mã cho hồ sơ phụ huynh đăng nhập bằng mã, kể cả sau khi hồ sơ đã tham gia. Hồ sơ có email và chủ gia đình dùng luồng đăng nhập tài khoản. Mã phụ huynh được tiêu thụ trong giao dịch để chỉ dùng một lần.
+- Chỉ chủ gia đình được xóa hồ sơ phụ huynh hoặc bé thuộc gia đình qua `DELETE /api/v1/family/parents/:parentId` và `DELETE /api/v1/family/members/:childId`. Xóa một phụ huynh thành viên sẽ chuyển các nhiệm vụ đã giao sang chủ gia đình. Xóa hồ sơ bé sẽ xóa dữ liệu liên quan theo các khóa ngoại hiện có.
+- Khi chủ gia đình tự xóa, Backend chuyển quyền và nhiệm vụ cho phụ huynh thay thế có email đã xác thực trước khi xóa. Nếu gia đình còn thành viên và chưa có người thay thế, API trả `409`.

@@ -13,6 +13,7 @@ import { OnEvent, EventEmitter2 } from '@nestjs/event-emitter';
 import { FamilyCreatedEvent, FamilyMemberAddedEvent } from './dto/chat.events';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { SortOrder } from 'dynamoose/dist/General';
+import { NotificationService } from '../notifications/notification.service';
 
 @Injectable()
 export class ChatService implements OnModuleInit {
@@ -24,6 +25,7 @@ export class ChatService implements OnModuleInit {
     private readonly eventsGateway: EventsGateway,
     private readonly prisma: PrismaService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly notifications: NotificationService,
   ) {}
 
   async onModuleInit() {
@@ -293,6 +295,11 @@ export class ChatService implements OnModuleInit {
 
       // 4. Bắn sự kiện Socket
       this.eventsGateway.broadcastNewMessage(threadId, messageData);
+      if (['TEXT', 'AUDIO', 'IMAGE', 'VIDEO'].includes(type)) {
+        void this.queueMessageNotifications(senderId, threadId, messageId).catch(() => {
+          this.logger.warn('Chat push could not be queued');
+        });
+      }
 
       // 5. Pre-filter cho AI Intent Detection (Chỉ quét tin nhắn chữ của User)
       if (type === 'TEXT') {
@@ -312,6 +319,32 @@ export class ChatService implements OnModuleInit {
       this.logger.error(`Error sending message: ${error.message}`);
       throw new InternalServerErrorException('Lỗi khi gửi tin nhắn');
     }
+  }
+
+  private async queueMessageNotifications(senderId: string, threadId: string, messageId: string) {
+    const sender = await this.prisma.user.findUnique({
+      where: { id: senderId },
+      select: { familyId: true, name: true, status: true },
+    });
+    if (!sender?.familyId || sender.status !== 'ACTIVE') return;
+    const direct = threadId.split('_');
+    const isFamily = threadId === `FAMILY_${sender.familyId}`;
+    if (!isFamily && (direct.length !== 2 || !direct.includes(senderId))) return;
+    const recipients = await this.prisma.user.findMany({
+      where: {
+        familyId: sender.familyId,
+        status: 'ACTIVE',
+        id: { not: senderId, ...(!isFamily && { in: direct }) },
+      },
+      select: { id: true },
+    });
+    await Promise.all(recipients.map(({ id }) => this.notifications.queuePush({
+      userId: id,
+      title: 'Tin nhắn mới',
+      body: `${sender.name} vừa gửi tin nhắn.`,
+      template: { key: 'CHAT_MESSAGE', params: { sender: sender.name } },
+      data: { type: 'CHAT_MESSAGE', threadId, messageId },
+    }, `chat-${messageId}-${id}`)));
   }
 
   /**

@@ -1,8 +1,16 @@
 import { createZodDto } from 'nestjs-zod';
 import { ApiProperty } from '@nestjs/swagger';
-import { AnalyticsQuerySchema } from '@findkids/ts-types';
+import {
+  AnalyticsQuerySchema,
+  ChildStatisticsQuerySchema,
+  ChildStatisticsSchema,
+} from '@findkids/ts-types';
 
 export class AnalyticsQueryDto extends createZodDto(AnalyticsQuerySchema) {}
+export class ChildStatisticsQueryDto extends createZodDto(
+  ChildStatisticsQuerySchema,
+) {}
+export class ChildStatisticsDto extends createZodDto(ChildStatisticsSchema) {}
 
 export class KidProductivityDto {
   @ApiProperty({ example: 'uuid-1234' })

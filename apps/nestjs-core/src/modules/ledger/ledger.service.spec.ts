@@ -38,6 +38,42 @@ describe('LedgerService', () => {
     jest.clearAllMocks();
   });
 
+  describe('getHistory', () => {
+    it.each([
+      [undefined, {}],
+      ['CHORES', { type: 'EARN', referenceId: { not: null } }],
+      ['REWARDS', { type: 'SPEND' }],
+      ['MANUAL', { type: { in: ['EARN', 'PENALTY'] }, referenceId: null }],
+    ])(
+      'applies the %s filter before paging and counting',
+      async (filter, conditions) => {
+        mockPrisma.transaction.findMany.mockResolvedValue([]);
+        mockPrisma.transaction.count.mockResolvedValue(51);
+        const result = await service.getHistory(
+          'family',
+          'kid',
+          '2',
+          '50',
+          filter,
+        );
+        const where = { familyId: 'family', userId: 'kid', ...conditions };
+        expect(mockPrisma.transaction.findMany).toHaveBeenCalledWith({
+          where,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          skip: 50,
+          take: 50,
+        });
+        expect(mockPrisma.transaction.count).toHaveBeenCalledWith({ where });
+        expect(result.meta).toEqual({
+          page: 2,
+          limit: 50,
+          total: 51,
+          totalPages: 2,
+        });
+      },
+    );
+  });
+
   describe('awardStars', () => {
     const familyId = 'family-1';
     const userId = 'kid-1';
@@ -250,7 +286,7 @@ describe('LedgerService', () => {
 
       expect(mockPrisma.transaction.findMany).toHaveBeenCalledWith({
         where: { familyId, userId: childId },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: 10, // (2 - 1) * 10
         take: limit,
       });

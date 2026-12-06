@@ -4,6 +4,7 @@ import { initializeApp, cert } from 'firebase-admin/app';
 import { getMessaging, MulticastMessage } from 'firebase-admin/messaging';
 import { SendPushPayload } from '@findkids/ts-types';
 import { PrismaService } from '../../shared/prisma/prisma.service';
+import { localizePush } from './localization';
 
 @Injectable()
 export class PushService implements OnModuleInit {
@@ -80,8 +81,15 @@ export class PushService implements OnModuleInit {
       // Lấy deviceTokens từ DB
       const user = await this.prisma.user.findUnique({
         where: { id: payload.userId },
-        select: { deviceTokens: true },
+        select: {
+          deviceTokens: true,
+          language: true,
+          role: true,
+          pushNotificationsEnabled: true,
+        },
       });
+
+      if (user?.pushNotificationsEnabled === false) return;
 
       if (!user || !user.deviceTokens || user.deviceTokens.length === 0) {
         this.logger.warn(
@@ -92,11 +100,14 @@ export class PushService implements OnModuleInit {
 
       const message: MulticastMessage = {
         tokens: user.deviceTokens,
-        notification: {
-          title: payload.title,
-          body: payload.body,
+        notification: localizePush(
+          payload,
+          user.role === 'KID' ? 'vi' : user.language,
+        ),
+        data: {
+          ...payload.data,
+          ...(payload.template && { recipientId: payload.userId }),
         },
-        data: payload.data || {},
         android: {
           priority: 'high',
           notification: {
@@ -115,9 +126,7 @@ export class PushService implements OnModuleInit {
       };
 
       if (!this.isFirebaseInitialized) {
-        this.logger.log(
-          `[MOCK PUSH] Tới thiết bị: [${user.deviceTokens.join(', ')}] | Title: ${payload.title}`,
-        );
+        this.logger.log('[MOCK PUSH] Notification prepared');
         return; // Dừng lại ở đây vì chưa có Key Firebase
       }
 
