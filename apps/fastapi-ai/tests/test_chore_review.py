@@ -138,6 +138,40 @@ class ImageTests(unittest.IsolatedAsyncioTestCase):
         image = await ImageLoader(self.settings, httpx.MockTransport(handler)).download("https://cdn.example.com/a")
         image.close()
 
+    async def test_dual_stack_cdn_prefers_ipv4_on_ipv4_only_container_networks(self):
+        addresses = [(10, 1, 6, "", ("2001:4860:4860::8888", 443, 0, 0)),
+                     (2, 1, 6, "", ("8.8.8.8", 443))]
+
+        def handler(request):
+            self.assertEqual(request.url.host, "8.8.8.8")
+            self.assertEqual(request.headers["host"], "cdn.example.com")
+            self.assertEqual(request.extensions["sni_hostname"], "cdn.example.com")
+            return httpx.Response(200, headers={"content-type": "image/png"}, content=self.png)
+
+        with patch("socket.getaddrinfo", return_value=addresses):
+            image = await ImageLoader(self.settings, httpx.MockTransport(handler)).download("https://cdn.example.com/a")
+        self.assertEqual(image.size, (16, 16))
+        image.close()
+
+    async def test_ipv6_only_public_host_still_uses_pinned_address(self):
+        address = "2001:4860:4860::8888"
+
+        def handler(request):
+            self.assertEqual(request.url.host, address)
+            self.assertEqual(request.extensions["sni_hostname"], "cdn.example.com")
+            return httpx.Response(200, headers={"content-type": "image/png"}, content=self.png)
+
+        with patch("socket.getaddrinfo", return_value=[(10, 1, 6, "", (address, 443, 0, 0))]):
+            image = await ImageLoader(self.settings, httpx.MockTransport(handler)).download("https://cdn.example.com/a")
+        image.close()
+
+    async def test_public_ipv4_does_not_hide_a_private_ipv6_dns_answer(self):
+        addresses = [(2, 1, 6, "", ("8.8.8.8", 443)),
+                     (10, 1, 6, "", ("fd00::1", 443, 0, 0))]
+        with patch("socket.getaddrinfo", return_value=addresses):
+            with self.assertRaises(InvalidImage):
+                await self.loader(httpx.Response(200)).download("https://cdn.example.com/a")
+
 
 class GrpcTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
