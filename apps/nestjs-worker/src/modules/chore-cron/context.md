@@ -19,6 +19,7 @@
 ## 3. Điều kiện sinh lượt nhiệm vụ lặp
 
 - Worker áp dụng cùng điều kiện giờ trong mọi môi trường. Mẫu có `alarmTime` được xử lý khi giờ và phút khớp với giờ của Worker. Mẫu không đặt giờ được xử lý lúc `00:00`.
+- Khi ứng dụng Worker khởi động, `onApplicationBootstrap` quét bù một lần sau khi Prisma kết nối. Lượt quét chỉ xét ngày hiện tại theo múi giờ Worker và các mẫu có giờ từ `00:00` đến phút khởi động, gồm mẫu không đặt giờ. Lượt thiếu được tạo ở trạng thái `PENDING`. Lượt đã tồn tại giữ nguyên trạng thái và dữ liệu. Bước quét bù không đưa thông báo đã quá giờ vào hàng đợi.
 - Lịch sử kiểm thử từng bỏ bộ lọc `alarmTime` ở môi trường development để sinh bù lượt trong ngày. Kiểm thử hiện truyền thời điểm chạy và chuẩn bị mẫu có giờ tương ứng.
 - Chỉ sinh bản sao khi ngày hiện tại nằm trong khoảng `dueDate` → `endDate`, không thuộc `excludedDates` và chưa có Instance với `baseChoreId` trong ngày. Sau khi lấy advisory lock, Worker đọc lại bản mẫu trước khi tạo để không dùng lịch cũ vừa bị phụ huynh sửa/xóa.
 - Luồng nhắc việc chỉ gửi cho Instance hoặc nhiệm vụ một lần, không gửi trực tiếp từ Template lặp; nhờ vậy một ngày đã loại trừ không còn nhận nhắc nhở giả.
