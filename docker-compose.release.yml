@@ -1,9 +1,9 @@
 services:
   nestjs-core:
-    image: ${RELEASE_IMAGE_PREFIX:?Set RELEASE_IMAGE_PREFIX}-nestjs-core:${RELEASE_SHA:?Set RELEASE_SHA}
+    image: ${RELEASE_IMAGE_PREFIX:?Set RELEASE_IMAGE_PREFIX}:nestjs-core-${RELEASE_SHA:?Set RELEASE_SHA}
 
   nestjs-worker:
-    image: ${RELEASE_IMAGE_PREFIX:?Set RELEASE_IMAGE_PREFIX}-nestjs-worker:${RELEASE_SHA:?Set RELEASE_SHA}
+    image: ${RELEASE_IMAGE_PREFIX:?Set RELEASE_IMAGE_PREFIX}:nestjs-worker-${RELEASE_SHA:?Set RELEASE_SHA}
     healthcheck:
       test: ["CMD", "node", "-e", "const s = require('node:net').connect(Number(process.env.WORKER_PORT || 3001), '127.0.0.1'); s.on('connect', () => s.end()); s.on('error', () => process.exit(1)); s.setTimeout(3000, () => process.exit(1));"]
       interval: 15s
@@ -12,4 +12,4 @@ services:
       start_period: 30s
 
   fastapi-ai:
-    image: ${RELEASE_IMAGE_PREFIX:?Set RELEASE_IMAGE_PREFIX}-fastapi-ai:${RELEASE_SHA:?Set RELEASE_SHA}
+    image: ${RELEASE_IMAGE_PREFIX:?Set RELEASE_IMAGE_PREFIX}:fastapi-ai-${RELEASE_SHA:?Set RELEASE_SHA}
