@@ -42,6 +42,8 @@ Resources:
       VersioningConfiguration:
         Status: Enabled
 
+  # Retain legacy ECR repositories so updating an existing stack preserves images.
+  # New releases are published to Docker Hub by backend.yml.
   CoreRepository:
     Type: AWS::ECR::Repository
     DeletionPolicy: Retain
@@ -89,19 +91,6 @@ Resources:
             Version: '2012-10-17'
             Statement:
               - Effect: Allow
-                Action: ecr:GetAuthorizationToken
-                Resource: '*'
-              - Effect: Allow
-                Action:
-                  - ecr:BatchCheckLayerAvailability
-                  - ecr:BatchGetImage
-                  - ecr:CompleteLayerUpload
-                  - ecr:GetDownloadUrlForLayer
-                  - ecr:InitiateLayerUpload
-                  - ecr:PutImage
-                  - ecr:UploadLayerPart
-                Resource: [!GetAtt CoreRepository.Arn, !GetAtt WorkerRepository.Arn, !GetAtt AiRepository.Arn]
-              - Effect: Allow
                 Action: s3:PutObject
                 Resource: !Sub ${ReleaseBucket.Arn}/releases/*
               - Effect: Allow
@@ -122,12 +111,6 @@ Resources:
         Version: '2012-10-17'
         Statement:
           - Effect: Allow
-            Action: ecr:GetAuthorizationToken
-            Resource: '*'
-          - Effect: Allow
-            Action: [ecr:BatchCheckLayerAvailability, ecr:BatchGetImage, ecr:GetDownloadUrlForLayer]
-            Resource: [!GetAtt CoreRepository.Arn, !GetAtt WorkerRepository.Arn, !GetAtt AiRepository.Arn]
-          - Effect: Allow
             Action: s3:GetObject
             Resource: !Sub ${ReleaseBucket.Arn}/releases/*
           - Effect: Allow
@@ -137,6 +120,8 @@ Resources:
               - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/findkids/production/core-env
               - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/findkids/production/worker-env
               - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/findkids/production/ai-env
+              - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/findkids/production/dockerhub-username
+              - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/findkids/production/dockerhub-pull-token
 
 Outputs:
   DeployRoleArn:

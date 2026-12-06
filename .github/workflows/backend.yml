@@ -1,4 +1,4 @@
-name: Backend CI and EC2 release
+name: Backend CI and Docker Hub EC2 release
 
 on:
   pull_request:
@@ -57,7 +57,7 @@ jobs:
       - name: Validate deployment files
         env:
           DB_PASSWORD: ci-fixture
-          RELEASE_IMAGE_PREFIX: 123456789012.dkr.ecr.ap-southeast-1.amazonaws.com/findkids
+          RELEASE_IMAGE_PREFIX: docker.io/votrieuan/findkids-chore-be
           RELEASE_SHA: ${{ github.sha }}
           CLOUDFLARE_TUNNEL_TOKEN: ci-fixture
         run: |
@@ -66,10 +66,11 @@ jobs:
             jq -e 'all(.services[]; (.ports // []) | length == 0)' >/dev/null
           bash -n scripts/deploy-ec2.sh
           bash -n scripts/bootstrap-ec2.sh
+          bash scripts/tests/deploy-ec2.test.sh
 
   deploy:
     needs: ci
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.deploy
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && vars.AUTO_DEPLOY_ENABLED == 'true') || (github.event_name == 'workflow_dispatch' && inputs.deploy))
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     environment: production
@@ -84,6 +85,7 @@ jobs:
       RELEASE_BUCKET: ${{ vars.AWS_RELEASE_BUCKET }}
       DEPLOY_ROLE: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
       DEPLOY_REGION: ${{ vars.AWS_REGION }}
+      DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME || 'votrieuan' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -94,19 +96,23 @@ jobs:
           [[ "$RELEASE_BUCKET" =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]] || { echo 'Set AWS_RELEASE_BUCKET'; exit 1; }
           [[ "$DEPLOY_ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/[^[:space:]]+$ ]] || { echo 'Set AWS_DEPLOY_ROLE_ARN'; exit 1; }
           [[ "$DEPLOY_REGION" =~ ^[a-z]{2}(-[a-z]+)+-[0-9]+$ ]] || { echo 'Set AWS_REGION'; exit 1; }
+          [[ "$DOCKERHUB_USERNAME" =~ ^[a-z0-9][a-z0-9_-]{2,29}$ ]] || { echo 'Set DOCKERHUB_USERNAME'; exit 1; }
+      - name: Log in to Docker Hub
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          [[ -n "$DOCKERHUB_TOKEN" ]] || { echo 'Set production secret DOCKERHUB_TOKEN'; exit 1; }
+          printf '%s' "$DOCKERHUB_TOKEN" | docker login docker.io --username "$DOCKERHUB_USERNAME" --password-stdin
       - uses: aws-actions/configure-aws-credentials@ff717079ee2060e4bcee96c4779b553acc87447c
         with:
           role-to-assume: ${{ env.DEPLOY_ROLE }}
           aws-region: ${{ env.DEPLOY_REGION }}
           role-duration-seconds: 3600
-      - name: Build and publish verified images to ECR
+      - name: Build and publish verified images to Docker Hub
         run: |
-          account=$(aws sts get-caller-identity --query Account --output text)
-          registry="${account}.dkr.ecr.${DEPLOY_REGION}.amazonaws.com"
-          aws ecr get-login-password | docker login "$registry" --username AWS --password-stdin
+          prefix="docker.io/${DOCKERHUB_USERNAME}/findkids-chore-be"
           for app in nestjs-core nestjs-worker fastapi-ai; do
-            repository="findkids-${app}"
-            image="${registry}/${repository}:${GITHUB_SHA}"
+            image="${prefix}:${app}-${GITHUB_SHA}"
             if docker manifest inspect "$image" >/dev/null 2>&1; then
               echo "Using previously published image $app"
               continue
@@ -121,10 +127,10 @@ jobs:
             fi
             docker push "$image"
           done
-          printf 'RELEASE_IMAGE_PREFIX=%s/findkids\n' "$registry" >> "$GITHUB_ENV"
+          printf 'RELEASE_IMAGE_PREFIX=%s\n' "$prefix" >> "$GITHUB_ENV"
       - name: Publish release bundle and deploy via Systems Manager
         env:
-          INITIALIZE_DATABASE: ${{ inputs.initialize_database }}
+          INITIALIZE_DATABASE: ${{ inputs.initialize_database || false }}
         run: |
           bundle="$RUNNER_TEMP/findkids-release.tar.gz"
           tar -czf "$bundle" docker-compose.yml docker-compose.prod.yml docker-compose.release.yml scripts/deploy-ec2.sh
@@ -148,3 +154,6 @@ jobs:
           done
           echo "Check SSM command $id for the final status."
           exit 1
+      - name: Log out of Docker Hub
+        if: always()
+        run: docker logout docker.io

@@ -1,0 +1,118 @@
+# GitHub Actions → Docker Hub → EC2
+
+`backend.yml` tests Core and Worker against the existing CI checks, builds three
+Linux amd64 images on GitHub's runner, tests the AI image, and pushes to Docker Hub:
+
+- `votrieuan/findkids-chore-be:nestjs-core-<commit SHA>`
+- `votrieuan/findkids-chore-be:nestjs-worker-<commit SHA>`
+- `votrieuan/findkids-chore-be:fastapi-ai-<commit SHA>`
+
+EC2 pulls these images and runs Docker Compose. The existing AWS OIDC role,
+S3 release bundle, and SSM Run Command remain the deployment transport. Application
+images no longer use ECR. SSH keys and an inbound SSH rule are not required.
+
+## 1. Docker Hub
+
+Use the private repository `votrieuan/findkids-chore-be`. Separate tags let all
+three application images share the account's one private repository allowance.
+Configure immutable commit tags if available.
+Keep images for previous releases when cleaning up Docker Hub.
+
+Create a Docker Hub personal access token with Read & Write for GitHub publishing.
+Create a separate Read-only token for EC2 pulls. Never paste tokens into chat,
+commit them, or include them in SSM command text.
+
+## 2. GitHub environment `production`
+
+In Settings → Environments → production, configure:
+
+| Type | Name | Value |
+| --- | --- | --- |
+| Variable | `DOCKERHUB_USERNAME` | `votrieuan` (also the workflow default) |
+| Secret | `DOCKERHUB_TOKEN` | Docker Hub Read & Write token |
+| Variable | `AWS_REGION` | `ap-southeast-1` |
+| Variable | `EC2_INSTANCE_ID` | `i-089364e34f36b046d` |
+| Variable | `AWS_DEPLOY_ROLE_ARN` | Existing CloudFormation `DeployRoleArn` output |
+| Variable | `AWS_RELEASE_BUCKET` | Existing CloudFormation `ReleaseBucketName` output |
+
+Restrict the environment's deployment branches to `main`. The AWS OIDC trust
+identifies this repository's `production` environment.
+
+After the first manual release succeeds, set the **repository** Actions variable
+`AUTO_DEPLOY_ENABLED=true` (not an environment variable). Each push to `main` then runs tests, builds and
+publishes images, and deploys. Pull requests and pushes to `develop` only run CI.
+Manual runs on `main` deploy only when the `deploy` input is selected.
+
+## 3. AWS and application configuration
+
+Update the **existing** `finkids-production-release` CloudFormation stack using
+`deploy/aws-production.yml`, the same EC2 instance and role parameters, and
+`CreateGitHubOidcProvider=yes` if the provider was created by this stack. This update
+preserves the existing ECR repositories, removes unused ECR permissions, and permits
+the EC2 role to read the two Docker Hub parameters below. Review the change set
+before applying it; do not create a second stack with the same ECR repository names.
+
+Create these Parameter Store values in `ap-southeast-1`. Use **SecureString**
+with the default `aws/ssm` key (a custom KMS key needs an additional decrypt grant):
+
+| Parameter | Content |
+| --- | --- |
+| `/findkids/production/compose-env` | Production Compose dotenv text |
+| `/findkids/production/core-env` | Production Core dotenv text |
+| `/findkids/production/worker-env` | Production Worker dotenv text |
+| `/findkids/production/ai-env` | Production AI dotenv text |
+| `/findkids/production/dockerhub-username` | `votrieuan` |
+| `/findkids/production/dockerhub-pull-token` | Docker Hub Read-only token |
+
+The Compose configuration must include `DB_USER`, `DB_PASSWORD`, `DB_NAME`,
+`AI_API_KEY`, `ALLOWED_IMAGE_HOSTS`, and `CLOUDFLARE_TUNNEL_TOKEN`. Compose's
+explicit environment entries override service dotenv files, so place AI settings
+used by `docker-compose.yml` in `compose-env` too. Use a URL-safe database password
+or set `COMPOSE_DATABASE_URL` with its password URL-encoded. First-time initialization
+checks that both applications target the Compose PostgreSQL service with matching
+credentials, database name and the `public` schema before creating any tables.
+
+Use `redis:6379`, `postgres:5432`, and `fastapi-ai:50051` for container-to-container
+connections. The deploy script enables the `tunnel` profile. The existing Cloudflare
+route `api.finkidschore.site` → `http://nestjs-core:3000` matches this Docker network.
+The token must belong to that tunnel. Production Compose publishes no host ports.
+
+The script loads application dotenv files into `/opt/findkids-be` only if absent.
+Updating Parameter Store alone does **not** refresh existing local dotenv files;
+rotate those files deliberately through a separate administrative procedure.
+Docker Hub pull credentials are fetched fresh on every deployment, used through
+stdin, and their temporary Docker login configuration is removed at exit.
+
+EC2 must be Online in Systems Manager, have outbound access to Docker Hub, AWS,
+Cloudflare and application dependencies, and run Docker Engine with Compose.
+The workflow bootstraps Docker on Ubuntu if missing. Measure memory when running
+the full stack: the current t3.small has about 2 GB RAM and also runs the AI model.
+
+## 4. First release and verification
+
+Prepare tokens, parameters and IAM permissions before the first release. Leave
+the repository variable `AUTO_DEPLOY_ENABLED` unset until initialization succeeds;
+the first push runs CI without deploying. Setting it to `false` also pauses future
+automatic deployments while preserving manual releases.
+
+For a new, empty Compose PostgreSQL database, manually run the workflow on `main`
+with `deploy=true` and `initialize_database=true`. Initialization is explicit and
+only calls `prisma db push` when the public schema contains no tables. It is not a
+migration history baseline. The deploy script does not migrate existing databases;
+schema changes require a reviewed, backed-up migration/baseline procedure first.
+Never enable initialization against an existing production database to fix errors.
+
+Verify GitHub's deploy job succeeds, the SSM command succeeds, all Compose services
+are healthy, and the domain serves the API. Also test login, uploads, AI review,
+Worker jobs and Socket.IO. Container health checks alone do not cover those flows.
+
+Deployments use a lock and GitHub concurrency to avoid overlap. Compose updates on
+one machine may interrupt HTTP requests and WebSocket sessions. A failed health
+check fails the job and does not update `.deployed-revision`; it does not automatically
+restore containers that were already replaced. Record the prior revision and keep
+its release bundle and images. To recover, restore the prior verified image SHA
+using its Compose bundle and the same environment/volumes, only if database schema
+and configuration are compatible. Never use `docker compose down -v` for rollback.
+
+References: [Docker GitHub Actions](https://docs.docker.com/build/ci/github-actions/)
+and [Docker Hub access tokens](https://docs.docker.com/security/access-tokens/).
