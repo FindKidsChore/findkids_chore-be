@@ -1,37 +1,43 @@
-version: '3.8'
+x-production: &production
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
 
-# MÔI TRƯỜNG PRODUCTION (Môi trường Thật)
 services:
   postgres:
-    # Bắt buộc ẩn port ra ngoài, chỉ các Container nội bộ mới thấy nhau
-    restart: unless-stopped
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-  
-  redis:
-    restart: unless-stopped
+    <<: *production
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the production env file}
 
-  mongodb:
-    restart: unless-stopped
+  redis:
+    <<: *production
 
   nestjs-core:
-    ports:
-      - "3000:3000"
-    restart: unless-stopped
+    <<: *production
     environment:
-      - NODE_ENV=production
-      - JWT_SECRET=${JWT_SECRET_PROD}
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "50m"
+      NODE_ENV: production
+
+  nestjs-worker:
+    <<: *production
+    environment:
+      NODE_ENV: production
 
   fastapi-ai:
-    ports:
-      - "8000:8000"
-    restart: unless-stopped
+    <<: *production
     environment:
-      - ENV=production
+      ENV: production
+      ENVIRONMENT: production
+
+  cloudflared:
+    <<: *production
+    image: ${CLOUDFLARED_IMAGE:-cloudflare/cloudflared:latest}
+    profiles: [tunnel]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      nestjs-core:
+        condition: service_healthy

@@ -1,17 +1,18 @@
 import { z } from 'zod';
 
 export const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'staging', 'production']).default('development'),
+  NODE_ENV: z
+    .enum(['development', 'staging', 'production'])
+    .default('development'),
   AI_GRPC_URL: z.string().default('localhost:50051'),
-  AI_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(100).max(60000).default(10000),
+  AI_REQUEST_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(100)
+    .max(60000)
+    .default(10000),
   AI_APPROVAL_THRESHOLD: z.coerce.number().gt(0).max(1).default(0.8),
   DATABASE_URL: z.string().url(),
-  MONGO_URI: z
-    .string()
-    .url()
-    .default(
-      'mongodb://admin:admin_secret@localhost:27018/findkids_ai?authSource=admin',
-    ),
   REDIS_HOST: z.string().default('localhost'),
   REDIS_PORT: z.coerce.number().default(6379),
   RESEND_API_KEY: z.string().default(''),

@@ -1,10 +1,6 @@
-version: '3.8'
-
 services:
   postgres:
     image: postgres:15-alpine
-    ports:
-      - "5432:5432"
     environment:
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
@@ -12,28 +8,21 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 10s
       timeout: 5s
       retries: 5
 
   redis:
     image: redis:7-alpine
-    ports:
-      - "6379:6379"
     volumes:
       - redis_data:/data
     command: redis-server --appendonly yes
-
-  mongodb:
-    image: mongo:6
-    ports:
-      - "27017:27017"
-    environment:
-      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-admin}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-admin}
-    volumes:
-      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   nestjs-core:
     build:
@@ -42,19 +31,25 @@ services:
     env_file:
       - apps/nestjs-core/.env
     environment:
-      - DATABASE_URL=postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-findkids_chore}?schema=public
-      - MONGO_URI=mongodb://${MONGO_USER:-admin}:${MONGO_PASSWORD:-admin_secret}@mongodb:27017/findkids_ai?authSource=admin
+      - DATABASE_URL=${COMPOSE_DATABASE_URL:-postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-findkids_chore}?schema=public}
+      - PORT=3000
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - AI_GRPC_URL=fastapi-ai:50051
       - TWO_TIER_VISION=${TWO_TIER_VISION:-false}
       - AI_REQUEST_TIMEOUT_MS=${AI_REQUEST_TIMEOUT_MS:-10000}
       - TWO_TIER_CHORE_TYPES=${TWO_TIER_CHORE_TYPES:-MAKE_BED}
+    healthcheck:
+      test: ["CMD", "node", "-e", "const s = require('node:net').connect(3000, '127.0.0.1'); s.on('connect', () => s.end()); s.on('error', () => process.exit(1)); s.setTimeout(3000, () => process.exit(1));"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     depends_on:
       postgres:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
 
   nestjs-worker:
     build:
@@ -63,8 +58,8 @@ services:
     env_file:
       - apps/nestjs-worker/.env
     environment:
-      - DATABASE_URL=postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-findkids_chore}?schema=public
-      - MONGO_URI=mongodb://${MONGO_USER:-admin}:${MONGO_PASSWORD:-admin_secret}@mongodb:27017/findkids_ai?authSource=admin
+      - DATABASE_URL=${COMPOSE_DATABASE_URL:-postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-findkids_chore}?schema=public}
+      - TZ=${WORKER_TZ:-Asia/Ho_Chi_Minh}
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - AI_GRPC_URL=fastapi-ai:50051
@@ -72,7 +67,7 @@ services:
       postgres:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
 
   fastapi-ai:
     build:
@@ -103,9 +98,8 @@ services:
       retries: 3
     depends_on:
       redis:
-        condition: service_started
+        condition: service_healthy
 
 volumes:
   postgres_data:
   redis_data:
-  mongo_data:
