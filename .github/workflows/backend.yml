@@ -79,6 +79,8 @@ jobs:
           bash -n scripts/bootstrap-ec2.sh
           bash -n scripts/prepare-postgres-access.sh
           node --test scripts/tests/migrate-release.test.cjs
+          node --test scripts/tests/chore-timezone.test.cjs
+          bash scripts/tests/deploy-ec2.test.sh
 
   deploy:
     needs: ci
