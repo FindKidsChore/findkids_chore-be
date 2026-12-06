@@ -24,9 +24,11 @@ import { LedgerController } from '../../modules/ledger/ledger.controller';
 import { ShopController } from '../../modules/shop/shop.controller';
 import { CallController } from '../../modules/call/call.controller';
 
+// Unit test: giả lập request và store, không cần Redis thật.
 const request = (peer: string, headers = {}) =>
   ({ socket: { remoteAddress: peer }, headers }) as Request;
 
+// Nhóm 1: IP/header giả mạo, chuẩn hóa định danh và kiểm tra cấu hình proxy.
 describe('Rate limit identity boundary', () => {
   it('ignores spoofed forwarding headers from an untrusted connection', () => {
     expect(
@@ -100,6 +102,7 @@ describe('Rate limit identity boundary', () => {
   });
 });
 
+// Nhóm 2: tạo key, ánh xạ lỗi và chặn handler trước khi thực hiện nghiệp vụ.
 describe('Rate limit enforcement', () => {
   const consume = jest.fn();
   const service = new RateLimitService({
@@ -148,6 +151,7 @@ describe('Rate limit enforcement', () => {
     expect(consume).not.toHaveBeenCalled();
   });
 
+  // Cố tình gửi ID giả trong body để kiểm tra chỉ dùng request.user từ guard.
   it('uses verified user/family, ignoring client body identifiers', async () => {
     const limiter = { enforce: jest.fn().mockResolvedValue(undefined) };
     const interceptor = new RateLimitInterceptor(
@@ -221,6 +225,7 @@ describe('Rate limit enforcement', () => {
   });
 });
 
+// Nhóm 3: đọc metadata trên controller thật để phát hiện thiếu policy/Swagger.
 describe('Protected route metadata', () => {
   const cases = [
     [AuthController, 'login', 'login'],
