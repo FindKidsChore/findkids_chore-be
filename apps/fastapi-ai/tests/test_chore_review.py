@@ -141,7 +141,7 @@ class ImageTests(unittest.IsolatedAsyncioTestCase):
 
 class GrpcTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.settings = Settings(_env_file=None, AI_ANALYSIS_TIMEOUT_SECONDS=.05)
+        self.settings = Settings(_env_file=None, AI_ANALYSIS_TIMEOUT_SECONDS=5)
         engine = SimpleNamespace(ready=True, analyze=lambda image, kind: Evaluation(True, .9, "bed_made", "AI_APPROVED"))
         self.loader = SimpleNamespace(download=AsyncMock(side_effect=lambda url: Image.new("RGB", (16, 16))))
         self.servicer = AiServiceServicer(engine, self.loader, self.settings)
@@ -191,6 +191,7 @@ class GrpcTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(any("https://" in line or "secret" in line for line in lines))
 
     async def test_timeout_keeps_slot_until_work_finishes(self):
+        self.settings.AI_ANALYSIS_TIMEOUT_SECONDS = .05
         async def slow(url):
             await asyncio.sleep(.2)
             return Image.new("RGB", (16, 16))

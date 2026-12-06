@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     AI_ANALYSIS_TIMEOUT_SECONDS: float = Field(10, gt=0, le=60)
 
     model_config = SettingsConfigDict(
-        env_file=(ROOT.parents[1] / ".env", ROOT / ".env"), extra="ignore"
+        env_file=(ROOT.parent.parent / ".env", ROOT / ".env"), extra="ignore"
     )
 
     @model_validator(mode="after")

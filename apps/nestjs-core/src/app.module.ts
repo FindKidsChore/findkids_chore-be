@@ -6,7 +6,6 @@ import { validateEnv } from './config/env.config';
 import { winstonConfig } from './config/logger.config';
 
 import { LoggerMiddleware } from './common/middleware/logger.middleware';
-import { MongooseModule } from '@nestjs/mongoose';
 import { BullModule } from '@nestjs/bullmq';
 import { BullBoardModule } from '@bull-board/nestjs';
 import { ExpressAdapter } from '@bull-board/express';
@@ -40,15 +39,6 @@ import { DynamooseModule } from 'nestjs-dynamoose';
       validate: validateEnv, // Ép Zod kiểm duyệt
     }),
     WinstonModule.forRoot(winstonConfig),
-
-    // 1. Mongoose (MongoDB) Setup
-    MongooseModule.forRootAsync({
-      imports: [ConfigModule],
-      useFactory: (configService: ConfigService) => ({
-        uri: configService.get<string>('MONGO_URI'),
-      }),
-      inject: [ConfigService],
-    }),
 
     // 2. BullMQ (Redis) Setup
     BullModule.forRootAsync({

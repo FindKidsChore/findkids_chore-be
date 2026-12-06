@@ -97,10 +97,10 @@ npx turbo run setup
 
 ### 2. Khởi chạy Database
 
-Sử dụng Docker để khởi động các dịch vụ local theo cấu hình Compose của repo.
+Khởi động PostgreSQL và Redis nếu chạy các ứng dụng bằng Turbo trên máy.
 
 ```bash
-npm run docker:dev
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis
 ```
 
 ### 3. Cập nhật PostgreSQL
@@ -131,3 +131,23 @@ npm run start:dev
 ```
 
 Khi Core chạy local, mở [Swagger UI](http://localhost:3000/api/docs). Xem thêm [mục lục tài liệu](docs/README.md) và [cách xuất OpenAPI cho Mobile](docs/api-specs/README.md).
+
+## Docker trên EC2 và Cloudflare Tunnel
+
+- Dùng cùng `docker-compose.yml` và `docker-compose.prod.yml`. Production yêu cầu `DB_PASSWORD` trong file môi trường của Compose. Đặt `COMPOSE_DATABASE_URL` khi cần truyền URI đã mã hóa ký tự đặc biệt. Các biến riêng của từng ứng dụng nằm trong file `.env` của workspace tương ứng. Worker cần `RESEND_API_KEY` để khởi tạo dịch vụ email.
+- Bật profile `tunnel` và đặt `CLOUDFLARE_TUNNEL_TOKEN` khi đã tạo Cloudflare Tunnel. Trong Cloudflare, đặt service của hostname API thành `http://nestjs-core:3000`. Cấu hình chính sách truy cập Swagger và Bull Board trước khi gắn hostname công khai.
+- Worker dùng `WORKER_TZ`, mặc định là `Asia/Ho_Chi_Minh`. PostgreSQL, Redis, NestJS và FastAPI giao tiếp qua mạng Docker.
+
+### EC2 cho demo
+
+Chọn Ubuntu Server 24.04 LTS x86_64, một `t3.medium` On-Demand (2 vCPU, 4 GiB RAM) và EBS `gp3` 30 GiB mã hóa. Có thể giữ Ubuntu 26.04 LTS x86_64 đã chọn trong Console. GitHub Actions build image Linux amd64, EC2 chỉ kéo và chạy image. Kiểm tra mô hình AI trên máy trước buổi demo. Nếu thiếu RAM, chuyển sang `t3.large` (8 GiB). [Thông số T3](https://aws.amazon.com/ec2/instance-types/t3/) · [Docker Engine trên Ubuntu](https://docs.docker.com/engine/install/ubuntu/)
+
+Chọn subnet có đường ra Internet cho Docker, GitHub, Cloudflare và SSM. Với default public subnet, có thể bật Auto-assign public IP để máy có outbound. Security Group để trống inbound, bỏ chọn SSH từ Anywhere, HTTP và HTTPS. Bật IMDSv2 và gắn EC2 instance profile có `AmazonSSMManagedInstanceCore`. Dùng Session Manager khi instance đã online trên Systems Manager. Giữ chế độ CPU credits Standard nếu muốn tránh phí CPU phát sinh do Unlimited. [Session Manager](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/connect-with-systems-manager-session-manager.html)
+
+### GitHub Actions và phát hành qua SSM
+
+1. Workflow **Backend CI and EC2 release** chạy build NestJS, unit test, kiểm thử Chương 5 trên PostgreSQL tạm và kiểm tra Compose. Khi cập nhật `main`, GitHub build rồi đẩy ba image Linux amd64 lên GHCR theo SHA commit. Các image FastAPI được kiểm tra dependency và chạy unit test trước khi phát hành.
+2. Cài Docker Engine, Compose v2 và Git trên EC2. Tạo checkout BE tại `/opt/findkids-be` dưới quyền root vì SSM Run Command chạy bằng root. Origin cần đọc được `main`. Repo private có thể dùng khóa triển khai chỉ đọc. Nếu GHCR private, đăng nhập GHCR dưới quyền root bằng token chỉ có quyền đọc package và có quyền truy cập ba image. [Quyền GitHub Container Registry](https://docs.github.com/en/packages/learn-github-packages/about-permissions-for-github-packages)
+3. Đặt `.env.prod` ở gốc checkout và các file `.env` ở ba workspace, chỉ cấp quyền đọc cho tài khoản vận hành. Nếu bật Tunnel, đặt `COMPOSE_PROFILES=tunnel` và `CLOUDFLARE_TUNNEL_TOKEN` trong `.env.prod`, trỏ `api.finkidschore.site` về service `http://nestjs-core:3000` trong Cloudflare. Kiểm tra và chuẩn bị schema PostgreSQL trước lần đầu mở API. Workflow sử dụng schema đã chuẩn bị và giữ các volume của Compose project `findkids` qua mỗi lần cập nhật.
+4. Tạo GitHub Environment `production`, giới hạn nhánh deploy là `main`, thêm ba biến `AWS_REGION`, `AWS_DEPLOY_ROLE_ARN` và `EC2_INSTANCE_ID`. IAM role của GitHub dùng OIDC với audience `sts.amazonaws.com` và subject `repo:FindKidsChore/findkids_chore-be:environment:production`. Giới hạn `ssm:SendCommand` vào tài liệu AWS `AWS-RunShellScript` và đúng instance. Cho phép `ssm:GetCommandInvocation` để đọc trạng thái. [GitHub OIDC với AWS](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws) · [AWS SSM Run Command](https://docs.aws.amazon.com/systems-manager/latest/userguide/run-command-setting-up.html)
+5. Trong Actions chọn workflow, chọn nhánh `main` và bật tùy chọn `deploy` khi muốn phát hành. GitHub chỉ gọi SSM sau khi CI và ba image đều thành công. EC2 chờ health check rồi ghi SHA vào `.deployed-revision`. Nếu lần phát hành lỗi, kiểm tra trạng thái ở SSM. Có thể dùng lại script với SHA đã phát hành trước khi schema tương thích.

@@ -1,28 +1,22 @@
-# --- Stage 1: Development / Build ---
-FROM node:20-alpine AS builder
+FROM node:22-bookworm-slim AS base
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates openssl tzdata \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-# Cài đặt turbo toàn cục để build
-RUN npm install -g turbo
 
-# Copy toàn bộ mã nguồn của Monorepo vào để Turbo xử lý
+FROM base AS builder
+COPY package.json package-lock.json ./
+COPY apps/nestjs-core/package.json apps/nestjs-core/
+COPY apps/nestjs-worker/package.json apps/nestjs-worker/
+COPY packages/grpc-protos/package.json packages/grpc-protos/
+COPY packages/ts-types/package.json packages/ts-types/
+RUN npm ci
 COPY . .
+RUN npm exec -- prisma generate --schema=apps/nestjs-core/prisma/schema.prisma
+RUN npm exec -- turbo run build --filter=nestjs-core...
 
-# Cài đặt dependencies (ở root)
-RUN npm install
-
-# Sinh ra Prisma Client cho NestJS
-WORKDIR /app/apps/nestjs-core
-RUN npx prisma generate
-
-# Quay lại root và build riêng nestjs-core cùng các thư viện phụ thuộc
-WORKDIR /app
-RUN turbo run build --filter=nestjs-core...
-
-# --- Stage 2: Production ---
-FROM node:20-alpine AS runner
-
-WORKDIR /app
+FROM base AS runner
 ENV NODE_ENV=production
 
 # Retain built workspace packages/proto and the Prisma client generated for Linux.
@@ -33,4 +27,6 @@ COPY --from=builder /app/apps/nestjs-core/prisma ./apps/nestjs-core/prisma
 COPY --from=builder /app/apps/nestjs-core/package.json ./apps/nestjs-core/package.json
 
 WORKDIR /app/apps/nestjs-core
+RUN install -d -o node -g node logs
+USER node
 CMD ["node", "dist/src/main.js"]
