@@ -94,5 +94,15 @@ fi
 # set -e stops the release here if initialization, baseline checks or migrations fail.
 "${compose[@]}" run --rm -T --no-deps --entrypoint node nestjs-core \
   scripts/migrate-release.cjs "$initialize_database"
+  "${compose[@]}" up -d --wait --wait-timeout 90 postgres
+  table_count=$("${compose[@]}" exec -T postgres sh -ec \
+    'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT count(*) FROM pg_catalog.pg_tables WHERE schemaname = '\''public'\''"')
+  if [[ "$table_count" == 0 ]]; then
+    "${compose[@]}" run --rm -T --no-deps --entrypoint /app/node_modules/.bin/prisma nestjs-core \
+      db push --skip-generate --schema prisma/schema.prisma
+  else
+    echo 'PostgreSQL already has tables. Skipping initial schema setup.'
+  fi
+fi
 "${compose[@]}" up -d --no-build --wait --wait-timeout 240
 printf '%s\n' "$release_sha" > .deployed-revision
