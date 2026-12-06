@@ -1,8 +1,8 @@
 import { ChoreCronService } from './chore-cron.service';
 
 it('checks 501 recurring templates in three locked batches and skips existing clones', async () => {
-  const currentTime = new Date();
-  const alarmTime = `${String(currentTime.getHours()).padStart(2, '0')}:${String(currentTime.getMinutes()).padStart(2, '0')}`;
+  const currentTime = new Date(2026, 11, 6, 9, 0);
+  const alarmTime = '09:00';
   const templates = Array.from({ length: 501 }, (_, i) => ({
     id: String(i),
     repeatSchedule: ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'],
@@ -31,7 +31,10 @@ it('checks 501 recurring templates in three locked batches and skips existing cl
   await new ChoreCronService(
     prisma as never,
     {} as never,
-  ).handleRecurringChores();
+  ).handleRecurringChores(currentTime);
+  expect(prisma.assignedChore.findMany).toHaveBeenCalledWith({
+    where: expect.objectContaining({ OR: [{ alarmTime }] }),
+  });
   expect(tx.$queryRaw).toHaveBeenCalledTimes(3);
   expect(tx.assignedChore.findMany).toHaveBeenCalledTimes(6);
   const created = tx.assignedChore.createMany.mock.calls.flatMap(
@@ -41,23 +44,23 @@ it('checks 501 recurring templates in three locked batches and skips existing cl
   expect(created.some((c) => c.baseChoreId === '0')).toBe(false);
 });
 
-it('does not generate from a template ended after the initial scan', async () => {
-  const now = new Date();
-  const alarmTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+it.each([
+  ['ended', { endDate: new Date(2020, 0, 2) }],
+  ['rescheduled', { alarmTime: '10:00' }],
+])('skips a template %s after the initial scan', async (_reason, change) => {
+  const now = new Date(2026, 11, 6, 9, 0);
   const template = {
     id: 'ended',
     repeatSchedule: ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'],
     dueDate: new Date(2020, 0, 1),
     endDate: null,
     excludedDates: [],
-    alarmTime,
+    alarmTime: '09:00',
   };
   const tx = {
     $queryRaw: jest.fn(),
     assignedChore: {
-      findMany: jest
-        .fn()
-        .mockResolvedValue([{ ...template, endDate: new Date(2020, 0, 2) }]),
+      findMany: jest.fn().mockResolvedValue([{ ...template, ...change }]),
       createMany: jest.fn(),
     },
   };
@@ -68,8 +71,23 @@ it('does not generate from a template ended after the initial scan', async () =>
   await new ChoreCronService(
     prisma as never,
     {} as never,
-  ).handleRecurringChores();
+  ).handleRecurringChores(now);
   expect(tx.assignedChore.createMany).not.toHaveBeenCalled();
+});
+
+it('includes templates without an alarm at midnight', async () => {
+  const prisma = {
+    assignedChore: { findMany: jest.fn().mockResolvedValue([]) },
+  };
+  await new ChoreCronService(
+    prisma as never,
+    {} as never,
+  ).handleRecurringChores(new Date(2026, 11, 6, 0, 0));
+  expect(prisma.assignedChore.findMany).toHaveBeenCalledWith({
+    where: expect.objectContaining({
+      OR: [{ alarmTime: '00:00' }, { alarmTime: null }],
+    }),
+  });
 });
 
 it('sends reminders for instances, never for recurring templates', async () => {

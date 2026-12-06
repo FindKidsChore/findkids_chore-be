@@ -143,7 +143,7 @@ describeWithDatabase('Chương 5 — HTTP và PostgreSQL', () => {
         database: PrismaClient,
         notifications: object,
       ) => {
-        handleRecurringChores(): Promise<void>;
+        handleRecurringChores(now?: Date): Promise<void>;
       };
     }>('../../nestjs-worker/src/modules/chore-cron/chore-cron.service');
     return new ChoreCronService(prisma, {});
@@ -188,37 +188,36 @@ describeWithDatabase('Chương 5 — HTTP và PostgreSQL', () => {
     const { family, parent } = await createFamily();
     const kid = await createMember(family.id);
     const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-    const today = new Date().getDay();
+    const now = new Date();
+    now.setHours(9, 0, 0, 0);
+    const today = now.getDay();
     const data = {
       familyId: family.id,
       kidId: kid.id,
       parentId: parent.id,
       title: 'Lịch lặp',
       starsReward: 5,
-      dueDate: new Date(),
+      dueDate: now,
+      alarmTime: '09:00',
     };
-    const [matching, excluded] = await Promise.all([
+    const [matching, excluded, later] = await Promise.all([
       prisma.assignedChore.create({
         data: { ...data, repeatSchedule: [days[today], days[(today + 1) % 7]] },
       }),
       prisma.assignedChore.create({
         data: { ...data, repeatSchedule: [days[(today + 1) % 7]] },
       }),
+      prisma.assignedChore.create({
+        data: { ...data, alarmTime: '10:00', repeatSchedule: [days[today]] },
+      }),
     ]);
-    const previousEnv = process.env.NODE_ENV;
-    process.env.NODE_ENV = 'development';
-    try {
-      await Promise.all([
-        createWorker().handleRecurringChores(),
-        createWorker().handleRecurringChores(),
-      ]);
-    } finally {
-      if (previousEnv === undefined) delete process.env.NODE_ENV;
-      else process.env.NODE_ENV = previousEnv;
-    }
+    await Promise.all([
+      createWorker().handleRecurringChores(now),
+      createWorker().handleRecurringChores(now),
+    ]);
     expect(
       await prisma.assignedChore.findMany({
-        where: { baseChoreId: { in: [matching.id, excluded.id] } },
+        where: { baseChoreId: { in: [matching.id, excluded.id, later.id] } },
         select: { baseChoreId: true, status: true },
       }),
     ).toEqual([{ baseChoreId: matching.id, status: 'PENDING' }]);
@@ -785,19 +784,13 @@ describeWithDatabase('Chương 5 — HTTP và PostgreSQL', () => {
           title: `Mẫu đo lịch lặp ${index}`,
           starsReward: 5,
           dueDate: now,
+          alarmTime: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
           repeatSchedule: [day],
         })),
       });
       const worker = createWorker();
-      const previousEnv = process.env.NODE_ENV;
-      process.env.NODE_ENV = 'development';
       const start = performance.now();
-      try {
-        await worker.handleRecurringChores();
-      } finally {
-        if (previousEnv === undefined) delete process.env.NODE_ENV;
-        else process.env.NODE_ENV = previousEnv;
-      }
+      await worker.handleRecurringChores(now);
       const elapsedMs = Number((performance.now() - start).toFixed(1));
       const generated = await prisma.assignedChore.count({
         where: { familyId: family.id, baseChoreId: { not: null } },

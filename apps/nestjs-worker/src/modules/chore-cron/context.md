@@ -16,10 +16,10 @@
   - **Tầng 1 (Mobile Client):** Đặt báo thức nội bộ offline (`expo-notifications`).
   - **Tầng 2 (Worker Server):** Gửi Push Notification online cho tất cả thiết bị đã đăng ký của bé.
 
-## 3. Cơ chế Tự Phục Hồi (Self-Healing) & Tối ưu Môi trường
+## 3. Điều kiện sinh lượt nhiệm vụ lặp
 
-- **Môi trường Development (`NODE_ENV === 'development'`):** Bỏ qua bộ lọc `alarmTime`, tự động quét toàn bộ các Template lặp lại. Nếu chưa có Instance cho ngày hiện tại, Worker sẽ tự động sinh bù. Cơ chế này đặc biệt hữu ích khi dev ở local hay bị tắt Worker vào khung giờ 00:00, giúp hệ thống không bị "mất" task của ngày hôm đó.
-- **Môi trường Production:** Chỉ quét các Template có `alarmTime` khớp chính xác với giờ hiện tại (hoặc `null` vào lúc 00:00) nhằm tối ưu triệt để hiệu năng truy vấn Database.
+- Worker áp dụng cùng điều kiện giờ trong mọi môi trường. Mẫu có `alarmTime` được xử lý khi giờ và phút khớp với giờ của Worker. Mẫu không đặt giờ được xử lý lúc `00:00`.
+- Lịch sử kiểm thử từng bỏ bộ lọc `alarmTime` ở môi trường development để sinh bù lượt trong ngày. Kiểm thử hiện truyền thời điểm chạy và chuẩn bị mẫu có giờ tương ứng.
 - Chỉ sinh bản sao khi ngày hiện tại nằm trong khoảng `dueDate` → `endDate`, không thuộc `excludedDates` và chưa có Instance với `baseChoreId` trong ngày. Sau khi lấy advisory lock, Worker đọc lại bản mẫu trước khi tạo để không dùng lịch cũ vừa bị phụ huynh sửa/xóa.
 - Luồng nhắc việc chỉ gửi cho Instance hoặc nhiệm vụ một lần, không gửi trực tiếp từ Template lặp; nhờ vậy một ngày đã loại trừ không còn nhận nhắc nhở giả.
 - Khi tạo bản sao (Clone) cho Instance mới, tự động bê luôn biến `reminderOffset` từ Template gốc sang để đảm bảo các cảnh báo nhắc nhở sớm hoạt động bình thường.
