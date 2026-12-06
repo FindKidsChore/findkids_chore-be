@@ -22,6 +22,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { RedisService } from '../../shared/redis/redis.service';
+import { RateLimited } from '../../common/rate-limit/rate-limit.decorator';
 
 /**
  * CallController
@@ -104,6 +105,7 @@ export class CallController {
    * @throws ForbiddenException - Nếu người dùng vi phạm nguyên tắc bảo mật phòng
    */
   @Get('token')
+  @RateLimited('callToken')
   @ApiOperation({
     summary: 'Lấy Access Token để tham gia phòng gọi Video/Audio qua LiveKit',
   })

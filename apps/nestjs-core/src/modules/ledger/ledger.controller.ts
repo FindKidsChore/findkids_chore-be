@@ -28,6 +28,7 @@ import {
   ManualTransactionResponseDto,
 } from './dto/ledger.dto';
 import { Role } from '@prisma/client';
+import { RateLimited } from '../../common/rate-limit/rate-limit.decorator';
 
 /**
  * Controller quản lý Sổ cái (Ledger) tiền tệ/sao của hệ thống.
@@ -49,6 +50,7 @@ export class LedgerController {
    * @returns {Promise<ManualTransactionResponseDto>} Kết quả giao dịch thủ công.
    */
   @Post('manual-transaction')
+  @RateLimited('ledgerWrite')
   @Roles(Role.PARENT)
   @ApiOperation({
     summary:
@@ -119,6 +121,7 @@ export class LedgerController {
    * @returns {Promise<TransactionDto>} Kết quả chuyển sao.
    */
   @Post('transfer')
+  @RateLimited('ledgerWrite')
   @Roles(Role.KID)
   @ApiOperation({
     summary: 'Kid transfers stars to another kid in the family',
@@ -149,6 +152,7 @@ export class LedgerController {
    * Phụ huynh đặt lại số dư sao của một bé về 0.
    */
   @Post('reset/:childId')
+  @RateLimited('ledgerReset')
   @Roles(Role.PARENT)
   @ApiOperation({
     summary: 'Parent resets kid star balance to zero',

@@ -28,6 +28,7 @@ import { NotificationService } from '../notifications/notification.service';
 import { RedisService } from '../../shared/redis/redis.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { FamilyCreatedEvent } from '../chat/dto/chat.events';
+import { RateLimitService } from '../../common/rate-limit/rate-limit.service';
 
 @Injectable()
 export class AuthService {
@@ -40,6 +41,7 @@ export class AuthService {
     private readonly notificationService: NotificationService,
     private readonly redisService: RedisService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly rateLimit: RateLimitService,
   ) {
     const clientId = this.configService.get<string>('GOOGLE_CLIENT_ID');
     this.googleClient = new OAuth2Client(clientId);
@@ -759,6 +761,7 @@ export class AuthService {
    * @param dto Chứa email cần gửi mã.
    */
   async sendOtp(dto: SendOtpDto, requestLanguage?: string) {
+    await this.rateLimit.enforce('otpDelivery', { email: dto.email });
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email },
     });

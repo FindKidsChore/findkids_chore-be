@@ -26,6 +26,7 @@ import {
 import { SuccessResponseDto } from '../family/dto/family.dto';
 import { JwtAuthGuard } from '../auth/strategies/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RateLimited } from '../../common/rate-limit/rate-limit.decorator';
 
 @ApiTags('Shop & Inventory')
 @Controller('api/v1/shop')
@@ -117,6 +118,7 @@ export class ShopController {
    * @param itemId ID của vật phẩm/phần thưởng cần mua
    */
   @Post(':itemId/buy')
+  @RateLimited('rewardBuy')
   @ApiOperation({ summary: 'Kid buys an item from the shop (Kid only)' })
   @ApiResponse({
     status: 201,

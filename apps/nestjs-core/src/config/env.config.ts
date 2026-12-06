@@ -17,6 +17,7 @@ export const envSchema = z.object({
   DATABASE_URL: z.string().url(),
   REDIS_HOST: z.string().default('localhost'),
   REDIS_PORT: z.coerce.number().default(6379),
+  RATE_LIMIT_TRUSTED_PROXY_CIDRS: z.string().default(''),
   RESEND_API_KEY: z.string().default(''),
   // JWT_SECRET: z
   //   .string()
