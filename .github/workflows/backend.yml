@@ -10,6 +10,10 @@ on:
         description: Deploy the verified main revision to EC2
         type: boolean
         default: false
+      initialize_database:
+        description: Initialize schema on a new, empty Compose PostgreSQL database
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -61,6 +65,7 @@ jobs:
           docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.release.yml --profile tunnel config --format json |
             jq -e 'all(.services[]; (.ports // []) | length == 0)' >/dev/null
           bash -n scripts/deploy-ec2.sh
+          bash -n scripts/bootstrap-ec2.sh
 
   deploy:
     needs: ci
@@ -118,17 +123,21 @@ jobs:
           done
           printf 'RELEASE_IMAGE_PREFIX=%s/findkids\n' "$registry" >> "$GITHUB_ENV"
       - name: Publish release bundle and deploy via Systems Manager
+        env:
+          INITIALIZE_DATABASE: ${{ inputs.initialize_database }}
         run: |
           bundle="$RUNNER_TEMP/findkids-release.tar.gz"
           tar -czf "$bundle" docker-compose.yml docker-compose.prod.yml docker-compose.release.yml scripts/deploy-ec2.sh
           checksum=$(sha256sum "$bundle" | cut -d ' ' -f 1)
           uri="s3://${RELEASE_BUCKET}/releases/${GITHUB_SHA}/${checksum}.tar.gz"
           aws s3 cp "$bundle" "$uri" --only-show-errors
-          command="set -eu; work=\$(mktemp -d); trap 'rm -rf -- \"\$work\"' EXIT; docker run --rm --network host amazon/aws-cli:2.27.41 s3 cp '$uri' - --region '$DEPLOY_REGION' --only-show-errors > \"\$work/release.tar.gz\"; printf '%s  %s\\n' '$checksum' \"\$work/release.tar.gz\" | sha256sum -c -; tar -xzf \"\$work/release.tar.gz\" -C \"\$work\"; bash \"\$work/scripts/deploy-ec2.sh\" '$GITHUB_SHA' '$RELEASE_IMAGE_PREFIX' '$DEPLOY_REGION' \"\$work\""
-          parameters=$(jq -nc --arg cmd "$command" '{commands:[$cmd],executionTimeout:["900"]}')
+          [[ "$INITIALIZE_DATABASE" == true || "$INITIALIZE_DATABASE" == false ]]
+          bootstrap=$(base64 -w0 scripts/bootstrap-ec2.sh)
+          command="set -eu; work=\$(mktemp -d); trap 'rm -rf -- \"\$work\"' EXIT; printf '%s' '$bootstrap' | base64 -d > \"\$work/bootstrap-ec2.sh\"; bash \"\$work/bootstrap-ec2.sh\"; docker run --rm --network host amazon/aws-cli:2.27.41 s3 cp '$uri' - --region '$DEPLOY_REGION' --only-show-errors > \"\$work/release.tar.gz\"; printf '%s  %s\\n' '$checksum' \"\$work/release.tar.gz\" | sha256sum -c -; tar -xzf \"\$work/release.tar.gz\" -C \"\$work\"; bash \"\$work/scripts/deploy-ec2.sh\" '$GITHUB_SHA' '$RELEASE_IMAGE_PREFIX' '$DEPLOY_REGION' \"\$work\" '$INITIALIZE_DATABASE'"
+          parameters=$(jq -nc --arg cmd "$command" '{commands:[$cmd],executionTimeout:["1200"]}')
           id=$(aws ssm send-command --instance-ids "$INSTANCE_ID" --document-name AWS-RunShellScript --parameters "$parameters" --query Command.CommandId --output text)
           echo "SSM command $id"
-          for attempt in {1..96}; do
+          for attempt in {1..126}; do
             if state=$(aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCE_ID" --query Status --output text); then
               case "$state" in
                 Success) echo "Deployed $GITHUB_SHA"; exit 0 ;;

@@ -157,5 +157,15 @@ Chọn subnet có đường ra Internet cho Docker, GitHub, Cloudflare và SSM. 
    | `AWS_DEPLOY_ROLE_ARN` | `DeployRoleArn`       |
    | `AWS_RELEASE_BUCKET`  | `ReleaseBucketName`   |
 
-4. EC2 cần Docker, Compose, SSM Agent online và kết nối outbound đến Docker Hub, ECR và S3. Giữ `.env.prod` và các file `.env` của ứng dụng tại `/opt/findkids-be`. PostgreSQL cần schema tương thích trước khi phát hành. Compose dùng lại các volume thuộc project `findkids`. Khi bật Tunnel, đặt `COMPOSE_PROFILES=tunnel`, cung cấp `CLOUDFLARE_TUNNEL_TOKEN` và giới hạn truy cập Swagger và Bull Board trước khi mở API công khai.
-5. Trong Actions chọn workflow, chọn nhánh `main` và bật `deploy`. GitHub đẩy ba image theo SHA lên ECR private, tải file phát hành lên S3 private rồi gọi SSM. EC2 dùng IAM role để tải bản phát hành, xác minh checksum, kéo image và chờ health check. Khi thành công, script ghi SHA vào `.deployed-revision`. Mã lệnh SSM trong log GitHub dùng để tra cứu kết quả triển khai.
+4. Với EC2 Ubuntu mới, tạo bốn tham số **SecureString** ở AWS Systems Manager → Parameter Store trong cùng vùng. Mỗi giá trị chứa toàn bộ nội dung dotenv tương ứng.
+
+   | Parameter Store                    | File trên EC2                              |
+   | ---------------------------------- | ------------------------------------------ |
+   | `/findkids/production/compose-env` | `/opt/findkids-be/.env.prod`               |
+   | `/findkids/production/core-env`    | `/opt/findkids-be/apps/nestjs-core/.env`   |
+   | `/findkids/production/worker-env`  | `/opt/findkids-be/apps/nestjs-worker/.env` |
+   | `/findkids/production/ai-env`      | `/opt/findkids-be/apps/fastapi-ai/.env`    |
+
+   `compose-env` cần `DB_PASSWORD`. Khi dùng Tunnel, thêm `COMPOSE_PROFILES=tunnel` và `CLOUDFLARE_TUNNEL_TOKEN`, rồi giới hạn truy cập Swagger và Bull Board trước khi mở API công khai. Với service dùng toàn bộ giá trị mặc định, có thể đặt giá trị tham số thành `# Defaults`. Workflow tải các file còn thiếu và giữ file hiện có. Chính sách được cung cấp cấp quyền đọc tham số theo tên và dùng được với khóa mặc định `aws/ssm`. Nếu dùng khóa KMS riêng, cấp thêm quyền `kms:Decrypt` trên khóa đó cho role EC2.
+
+5. EC2 cần SSM Agent online và kết nối outbound đến kho APT Docker, Docker Hub, ECR, S3 và SSM. Trong Actions chọn workflow, chọn `main` và bật `deploy`. GitHub đẩy ba image theo SHA lên ECR private, tải bản phát hành lên S3 private rồi gọi SSM. SSM tự cài Docker và Compose nếu thiếu, đọc cấu hình từ Parameter Store, xác minh checksum, kéo image và chờ health check. Bật `initialize_database` cho PostgreSQL Compose mới để tạo schema từ Prisma khi schema `public` chưa có bảng. Các lần cập nhật dùng lại volume của Compose project `findkids` và cần schema tương thích với bản phát hành. Khi thành công, script ghi SHA vào `.deployed-revision`. Mã lệnh SSM trong log GitHub dùng để tra cứu kết quả triển khai.
