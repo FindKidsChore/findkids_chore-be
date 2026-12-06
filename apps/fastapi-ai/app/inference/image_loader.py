@@ -30,7 +30,9 @@ class ImageLoader:
         if not ips or any(not ipaddress.ip_address(ip).is_global for ip in ips):
             raise InvalidImage("Non-public image host")
         # Pin the validated IP for the connection to prevent DNS rebinding; keep TLS SNI/Host.
-        ip = sorted(ips)[0]
+        # EC2/container networks may have no IPv6 route even when the CDN publishes AAAA records.
+        # Prefer a validated IPv4 address, while retaining support for IPv6-only trusted hosts.
+        ip = min(ips, key=lambda value: (ipaddress.ip_address(value).version, value))
         pinned = httpx.URL(url).copy_with(host=ip)
         max_bytes = self.settings.MAX_IMAGE_SIZE_MB * 1024 * 1024
         async with httpx.AsyncClient(timeout=self.settings.IMAGE_DOWNLOAD_TIMEOUT_SECONDS,
