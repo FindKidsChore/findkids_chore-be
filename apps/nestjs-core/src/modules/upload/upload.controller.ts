@@ -7,6 +7,7 @@ import {
 } from '@nestjs/swagger';
 import { UploadService } from './upload.service';
 import { JwtAuthGuard } from '../auth/strategies/jwt-auth.guard';
+import { RateLimited } from '../../common/rate-limit/rate-limit.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { PresignedUrlsDto, PresignedUrlsResponseDto } from './dto/upload.dto';
 
@@ -30,6 +31,7 @@ export class UploadController {
    * @returns {Promise<PresignedUrlsResponseDto>} Mảng chứa các link upload (S3) và link hiển thị (CloudFront).
    */
   @Post('presigned-urls')
+  @RateLimited('upload')
   @HttpCode(200)
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

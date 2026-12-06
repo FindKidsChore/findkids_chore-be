@@ -42,6 +42,7 @@ import {
   LanguageDto,
 } from './dto/auth.dto';
 import { SessionResponseDto } from './dto/session.dto';
+import { RateLimited } from '../../common/rate-limit/rate-limit.decorator';
 import { SuccessResponseDto } from '../family/dto/family.dto';
 import { JwtAuthGuard } from './strategies/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -56,6 +57,7 @@ export class AuthController {
    * Đăng ký tài khoản Phụ huynh bằng Email và Mật khẩu
    */
   @Post('register')
+  @RateLimited('register')
   @ApiOperation({ summary: 'Register Parent with Email & Password' })
   @ApiResponse({
     status: 201,
@@ -74,6 +76,7 @@ export class AuthController {
    * Đăng nhập Phụ huynh bằng Email và Mật khẩu
    */
   @Post('login')
+  @RateLimited('login')
   @HttpCode(200)
   @ApiOperation({ summary: 'Login Parent with Email & Password' })
   @ApiResponse({
@@ -112,6 +115,7 @@ export class AuthController {
    * Nếu là lần đầu đăng nhập, hệ thống sẽ tự động tạo tài khoản và gia đình mới (Onboarding).
    */
   @Post('parent/social-login')
+  @RateLimited('socialLogin')
   @HttpCode(200)
   @ApiOperation({
     summary: 'Parent Social Login (Google/Apple)',
@@ -137,6 +141,7 @@ export class AuthController {
    * Mã này có hiệu lực trong 24 giờ.
    */
   @Post('invite-code')
+  @RateLimited('invite')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create invite code for a user (Kid or Parent)' })
@@ -167,6 +172,7 @@ export class AuthController {
    * Không cần tài khoản/mật khẩu, chỉ cần nhập mã mời 6 chữ số hợp lệ.
    */
   @Post('join')
+  @RateLimited('join')
   @HttpCode(200)
   @ApiOperation({ summary: 'Join family using 6-digit invite code' })
   @ApiResponse({
@@ -188,6 +194,7 @@ export class AuthController {
    * Dành cho Parent hoặc Kid (>= 15 tuổi) đã join vào Family bằng mã mời.
    */
   @Post('link-social')
+  @RateLimited('linkSocial')
   @HttpCode(200)
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
@@ -208,6 +215,7 @@ export class AuthController {
    * Mã PIN dùng để bảo mật các tác vụ quan trọng (như duyệt việc nhà, cấu hình gia đình).
    */
   @Post('parent/pin')
+  @RateLimited('pinSet')
   @HttpCode(200)
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
@@ -226,6 +234,7 @@ export class AuthController {
    * Xác thực mã PIN trước khi Phụ huynh thực hiện thao tác quan trọng.
    */
   @Post('parent/verify-pin')
+  @RateLimited('pinVerify')
   @HttpCode(200)
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
@@ -333,6 +342,7 @@ export class AuthController {
    * Dùng như phương án đăng nhập dự phòng ngoài Social Login.
    */
   @Post('otp/send')
+  @RateLimited('otpRequest')
   @HttpCode(200)
   @ApiOperation({ summary: 'Send OTP to email' })
   @ApiResponse({ status: 200, description: 'OTP sent successfully' })
@@ -350,6 +360,7 @@ export class AuthController {
    * Trả về bộ Token nếu xác thực thành công.
    */
   @Post('otp/verify')
+  @RateLimited('otpVerify')
   @HttpCode(200)
   @ApiOperation({ summary: 'Verify OTP and get JWT tokens' })
   @ApiResponse({

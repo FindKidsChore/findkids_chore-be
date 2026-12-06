@@ -28,6 +28,7 @@ import { ChatModule } from './modules/chat/chat.module';
 import { CallModule } from './modules/call/call.module';
 import { ChildStatisticsModule } from './modules/analytics/child-statistics.module';
 import { HttpExceptionFilter } from './shared/filters/http-exception.filter';
+import { RateLimitModule } from './common/rate-limit/rate-limit.module';
 import { DynamooseModule } from 'nestjs-dynamoose';
 
 @Module({
@@ -98,6 +99,7 @@ import { DynamooseModule } from 'nestjs-dynamoose';
     // Register the report endpoint independently of the legacy analytics scheduler.
     ChildStatisticsModule,
     SharedModule,
+    RateLimitModule,
   ],
   controllers: [],
   providers: [

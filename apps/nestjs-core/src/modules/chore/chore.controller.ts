@@ -34,6 +34,7 @@ import {
 import { SuccessResponseDto } from '../family/dto/family.dto';
 import { JwtAuthGuard } from '../auth/strategies/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RateLimited } from '../../common/rate-limit/rate-limit.decorator';
 
 @ApiTags('Chores Management')
 @Controller('api/v1/chores')
@@ -191,6 +192,7 @@ export class ChoreController {
    * @param dto Dữ liệu nộp (VD: imageUrl)
    */
   @Put(':id/submit')
+  @RateLimited('choreSubmit')
   @ApiOperation({ summary: 'Kid submits a chore (Kid only)' })
   @ApiResponse({
     status: 200,
