@@ -52,19 +52,26 @@ describe('EventsGateway call signaling', () => {
       return Promise.resolve(removed);
     }),
   };
+  const notifications = { queuePush: jest.fn().mockResolvedValue(undefined) };
   const gateway = new EventsGateway(
     {} as never,
     prisma as never,
     {} as never,
     redis as never,
-    { queuePush: jest.fn().mockResolvedValue(undefined) } as never,
+    notifications as never,
   );
 
   it('routes family messages and receipts to the canonical room with thread identity', () => {
     gateway.broadcastNewMessage('FAMILY_f1', { messageId: 'm1' });
     gateway.broadcastMessageRead('FAMILY_f1', 'k1', 'm1');
-    expect(to.mock.calls).toEqual([[['thread:FAMILY_f1']], [['thread:FAMILY_f1']]]);
-    expect(roomEmit).toHaveBeenCalledWith('receive_message', { threadId: 'FAMILY_f1', messageId: 'm1' });
+    expect(to.mock.calls).toEqual([
+      [['thread:FAMILY_f1']],
+      [['thread:FAMILY_f1']],
+    ]);
+    expect(roomEmit).toHaveBeenCalledWith('receive_message', {
+      threadId: 'FAMILY_f1',
+      messageId: 'm1',
+    });
   });
 
   const createSocket = (userId: string) =>
@@ -116,6 +123,17 @@ describe('EventsGateway call signaling', () => {
     );
     expect(redisValues.has('call:session:call-12345678')).toBe(true);
     expect(redisValues.get('call:active:user:kid-1')).toBe('call-12345678');
+    const record = JSON.parse(redisValues.get('call:session:call-12345678')!);
+    expect(notifications.queuePush).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'kid-1',
+        data: expect.objectContaining({
+          type: 'INCOMING_CALL',
+          createdAt: record.createdAt,
+          expiresAtMs: String(new Date(record.createdAt).getTime() + 60_000),
+        }),
+      }),
+    );
   });
 
   it('rejects a cross-family thread before emitting to recipients', async () => {

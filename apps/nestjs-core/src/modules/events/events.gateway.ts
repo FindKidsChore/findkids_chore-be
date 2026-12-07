@@ -287,7 +287,10 @@ export class EventsGateway
               ? 'Cuộc gọi video gia đình đang chờ bạn.'
               : 'Cuộc gọi thoại gia đình đang chờ bạn.',
           template: {
-            key: record.callType === 'VIDEO' ? 'INCOMING_VIDEO_CALL' : 'INCOMING_VOICE_CALL',
+            key:
+              record.callType === 'VIDEO'
+                ? 'INCOMING_VIDEO_CALL'
+                : 'INCOMING_VOICE_CALL',
             params: { caller: record.callerName },
           },
           data: {
@@ -300,6 +303,8 @@ export class EventsGateway
             callerId: record.callerId,
             callerName: record.callerName,
             callerAvatarUrl: record.callerAvatarUrl || '',
+            createdAt: record.createdAt,
+            expiresAtMs: String(new Date(record.createdAt).getTime() + 60_000),
           },
         }),
       ),
@@ -805,7 +810,9 @@ export class EventsGateway
   }
 
   broadcastNewMessage(threadId: string, messageData: any) {
-    this.server.to(this.chatRooms(threadId)).emit('receive_message', { ...messageData, threadId });
+    this.server
+      .to(this.chatRooms(threadId))
+      .emit('receive_message', { ...messageData, threadId });
   }
 
   /**
@@ -830,9 +837,12 @@ export class EventsGateway
    * @param messageId - ID của tin nhắn cuối cùng được xem
    */
   broadcastMessageRead(threadId: string, userId: string, messageId: string) {
-    this.server
-      .to(this.chatRooms(threadId))
-      .emit('message_status_update', { threadId, userId, messageId, status: 'READ' });
+    this.server.to(this.chatRooms(threadId)).emit('message_status_update', {
+      threadId,
+      userId,
+      messageId,
+      status: 'READ',
+    });
   }
 
   /**
@@ -869,10 +879,16 @@ export class EventsGateway
     if (!user) return;
     const { threadId } = payload;
     const direct = threadId.split('_');
-    if (threadId.startsWith('FAMILY_') ? threadId !== `FAMILY_${user.familyId}` :
-      direct.length !== 2 || !direct.includes(user.sub)) return;
+    if (
+      threadId.startsWith('FAMILY_')
+        ? threadId !== `FAMILY_${user.familyId}`
+        : direct.length !== 2 || !direct.includes(user.sub)
+    )
+      return;
     client.broadcast.to(this.chatRooms(threadId)).emit('user_typing', {
-      threadId, userId: user.sub, isTyping: payload.isTyping,
+      threadId,
+      userId: user.sub,
+      isTyping: payload.isTyping,
     });
   }
 
