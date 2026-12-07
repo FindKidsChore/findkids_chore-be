@@ -160,6 +160,51 @@ and configuration are compatible. Never use `docker compose down -v` for rollbac
 References: [Docker GitHub Actions](https://docs.docker.com/build/ci/github-actions/)
 and [Docker Hub access tokens](https://docs.docker.com/security/access-tokens/).
 
+## Automatic local release image retention
+
+`scripts/deploy-ec2.sh` cleans local application images while holding the deployment
+lock. `/opt/findkids-be/.release-history` records at most two successful SHAs:
+the current deployment and the previous successful deployment for manual recovery.
+It is updated only after Compose health checks pass, together with the existing
+`.deployed-revision` marker. A retry of the current SHA preserves its rollback SHA.
+
+- Before pulling, verified history protects both successful releases and the
+  incoming SHA; other eligible release images can be removed to free space.
+- After successful health checks, the new current SHA and its successful predecessor
+  are retained; older eligible images can be removed.
+- Only the configured Docker Hub repository's `nestjs-core-<40-hex-SHA>`,
+  `nestjs-worker-<40-hex-SHA>` and `fastapi-ai-<40-hex-SHA>` tags are eligible.
+  Every candidate is checked against **all containers, including stopped ones**.
+  Removal uses `docker image rm --no-prune` without force. Referenced images can
+  therefore cause more than two releases to remain locally.
+- Containers, volumes, database data, infrastructure images, unrelated repositories,
+  floating tags and Docker Hub images are outside this cleanup. Release bundles
+  and S3 objects are also outside its scope.
+
+On the first upgrade, an existing host has no verified `.release-history`.
+Pre-pull cleanup is skipped until a distinct release succeeds and establishes
+the two known successful SHAs. A retry of the same legacy SHA preserves its cache
+because the previous successful SHA cannot be inferred safely. Missing, malformed
+or mismatched history also disables pre-pull cleanup; a malformed deployed marker
+stops the script for administrator review. Do not edit these files to guess history.
+
+Before pull, the script requires **8 GiB free** on the deployment filesystem,
+Docker data filesystem and `/var/lib/containerd` filesystem when present. This is
+minimum operational headroom, not a guarantee that every future image set fits.
+Insufficient space stops before pulling, migrating or updating services. Inspect
+disk usage or expand EBS; do not delete database volumes. A legacy host already
+below the threshold may need one reviewed cleanup or expansion before this first
+upgrade can complete. Failed downloads, logs and backups can still require attention.
+
+Cleanup errors emit warnings. Pre-pull errors still lead to the disk-space check;
+post-success cleanup errors do not turn a healthy deployment into a failed job.
+Disk space is not continuously monitored by this script, and no automatic database
+or application rollback is introduced. Retained images still require a compatible
+schema/configuration and the matching release bundle for recovery.
+
+Run `bash scripts/tests/deploy-ec2.test.sh` on Linux to verify retention, failure
+handling, disk guard and locking using mocked Docker/AWS commands.
+
 ## Optional direct PostgreSQL access from pgAdmin
 
 `scripts/prepare-postgres-access.sh <client-ip>/32 <server-hostname-or-ip>` prepares
