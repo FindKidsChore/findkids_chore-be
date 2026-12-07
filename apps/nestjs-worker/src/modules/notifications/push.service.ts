@@ -5,6 +5,7 @@ import { getMessaging, MulticastMessage } from 'firebase-admin/messaging';
 import { SendPushPayload } from '@findkids/ts-types';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { localizePush } from './localization';
+import { buildCallPush } from './call-push';
 
 @Injectable()
 export class PushService implements OnModuleInit {
@@ -98,12 +99,15 @@ export class PushService implements OnModuleInit {
         return;
       }
 
-      const message: MulticastMessage = {
+      const localized = localizePush(
+        payload,
+        user.role === 'KID' ? 'vi' : user.language,
+      );
+      const callPush = buildCallPush(payload, user.deviceTokens, localized);
+      if (callPush === null) return;
+      const message: MulticastMessage = callPush ?? {
         tokens: user.deviceTokens,
-        notification: localizePush(
-          payload,
-          user.role === 'KID' ? 'vi' : user.language,
-        ),
+        notification: localized,
         data: {
           ...payload.data,
           ...(payload.template && { recipientId: payload.userId }),
