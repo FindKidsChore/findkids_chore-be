@@ -17,7 +17,10 @@ export class EmailService {
    * Lấy API Key từ biến môi trường `RESEND_API_KEY`.
    * @param configService - Service quản lý cấu hình môi trường của NestJS.
    */
-  constructor(private configService: ConfigService, private readonly prisma: PrismaService) {
+  constructor(
+    private configService: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {
     const apiKey = this.configService.get<string>('RESEND_API_KEY');
     this.resend = new Resend(apiKey);
   }
@@ -45,7 +48,7 @@ export class EmailService {
       }
 
       const { data, error } = await this.resend.emails.send({
-        from: 'FindKids Chore <onboarding@rumlongan.id.vn>', // Đã cập nhật sang domain thật của dự án
+        from: 'FindKids Chore <onboarding@finkidschore.site>', // Đã cập nhật sang domain thật của dự án
         to: payload.to,
         subject: payload.subject,
         html: payload.html || `<p>${payload.text}</p>`,
@@ -74,12 +77,19 @@ export class EmailService {
    * @note Không đẩy job vào BullMQ tại hàm này, vì bản thân hàm này được thiết kế
    * để Worker (Processor) gọi khi đã ở sẵn trong môi trường nền chạy ẩn.
    */
-  async sendOtpEmail(email: string, otp: string, fallback?: string, userId?: string): Promise<void> {
-    const user = userId ? await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { language: true, role: true },
-    }) : null;
-    const language = user?.role === 'KID' ? 'vi' : user?.language ?? fallback;
+  async sendOtpEmail(
+    email: string,
+    otp: string,
+    fallback?: string,
+    userId?: string,
+  ): Promise<void> {
+    const user = userId
+      ? await this.prisma.user.findUnique({
+          where: { id: userId },
+          select: { language: true, role: true },
+        })
+      : null;
+    const language = user?.role === 'KID' ? 'vi' : (user?.language ?? fallback);
     const html = await render(OtpEmail({ otpCode: otp, language }));
 
     // Gọi thẳng logic SendEmail
