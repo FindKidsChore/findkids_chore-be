@@ -18,7 +18,7 @@ Nó chạy hoàn toàn tách biệt khỏi `nestjs-core` và có nhiệm vụ du
 - Tích hợp thư viện `resend` để thực sự gửi Email.
 - Chứa các hàm hỗ trợ render template React (`@react-email/render`), ví dụ: `sendOtpEmail`.
 - **Mock Mode:** Nếu chưa cấu hình `RESEND_API_KEY`, hệ thống sẽ tự động chuyển sang chế độ Mock, in nội dung email và mã OTP trực tiếp lên Terminal của worker để lập trình viên có thể copy test.
-- **Domain xác thực:** Địa chỉ gửi (`from`) đã được trỏ tới `FindKids Chore <onboarding@rumlongan.id.vn>` để vượt qua giới hạn Sandbox của gói Resend Free (chỉ gửi được cho email đã verify tài khoản).
+- **Domain xác thực:** Địa chỉ gửi (`from`) đã được trỏ tới `FindKids Chore <onboarding@finkidschore.site>` để vượt qua giới hạn Sandbox của gói Resend Free (chỉ gửi được cho email đã verify tài khoản).
 
 ### 3. `PushService`
 
