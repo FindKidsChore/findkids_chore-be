@@ -40,6 +40,7 @@
 
 - Phiên gọi được lưu tại `call:session:<callId>`. Khi `CONNECTED`, client gửi `call_heartbeat`; mỗi heartbeat gia hạn phiên và busy lock 90 giây, nhờ đó tiến trình crash sẽ tự được Redis dọn dẹp.
 - Gateway xếp hàng push `INCOMING_CALL`, `CALL_ANSWERED_ELSEWHERE`, `CALL_CANCELLED` và `CALL_ENDED`. Token thiết bị được đăng ký qua `POST /notifications/device-token` và giới hạn 10 token gần nhất mỗi user.
+- Push gọi đến mang `createdAt` và `expiresAtMs` do server tính (60 giây từ khi tạo), để Worker bỏ job cũ và Android native không bắt đầu lại đủ 60 giây khi push đến trễ. Worker dùng data-only cho sự kiện gọi để module màn hình khóa của APK mới nhận ngay ở background. Không đổi REST contract hoặc cấp quyền qua payload push.
 - `CallLog` lưu trạng thái và thời lượng cuộc gọi trong PostgreSQL. Việc ghi lịch sử là best-effort để lỗi database không chặn signaling; API `GET /chat/call/history` chỉ trả bản ghi thuộc family và có user hiện tại tham gia.
 - `GET /chat/call/session/:callId` phục vụ khôi phục notification/deep link và luôn kiểm tra quyền participant.
 

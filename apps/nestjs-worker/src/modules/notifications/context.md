@@ -1,5 +1,12 @@
 # Kiến trúc Hệ thống Thông báo (Notifications) - Background Worker (nestjs-worker)
 
+## Cuộc gọi Android khi khóa màn hình
+
+- `call-push.ts` chuyển `INCOMING_CALL` thành FCM data-only, priority high, TTL tối đa 60 giây theo `expiresAtMs` gốc của Core. Không dùng global `notification` vì Android sẽ đưa vào tray và không gọi native FCM service ở background. Job gọi đến đã hết hạn bị bỏ qua cả khi retry.
+- `CALL_CANCELLED`, `CALL_ENDED`, `CALL_ANSWERED_ELSEWHERE` là data-only để đóng đúng UI theo `callId`; không hiển thị thêm alert. `recipientId` luôn lấy từ đích job. Không collapse các sự kiện gọi vì có thể làm mất incoming/terminal của phiên khác.
+- APNs vẫn có alert cho gọi đến và silent cleanup cho terminal. Payload gọi đến giữ `title`, `message`, canonical JSON `body` cho receiver Expo Android cũ trong lúc cập nhật APK. Thông báo thường giữ transport hiện có, vẫn tôn trọng `pushNotificationsEnabled`.
+- Phối hợp triển khai với Core gửi deadline và APK có module native `findkids-incoming-call`. Không có migration hay REST contract mới. Mock/unit tests không xác nhận delivery FCM/APNs hoặc màn hình khóa trên thiết bị.
+
 ## Vai trò của Module
 
 Tại ứng dụng `nestjs-worker`, module Notifications đóng vai trò là **Consumer / Processor (Người xử lý)**.
