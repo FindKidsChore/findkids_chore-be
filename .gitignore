@@ -52,6 +52,9 @@ logs/
 *.log
 
 plans/
-docs/
+/docs/*
+!/docs/api-specs/
+/docs/api-specs/*
+!/docs/api-specs/call-actions.openapi.json
 outputs/
 deploy

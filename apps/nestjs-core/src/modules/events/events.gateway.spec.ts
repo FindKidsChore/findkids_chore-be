@@ -318,4 +318,174 @@ describe('EventsGateway call signaling', () => {
       payload.callId,
     );
   });
+
+  const initiateDirect = async (callId = 'call-http-reject-123') => {
+    prisma.user.findFirst.mockResolvedValue({ id: 'kid-1' });
+    await gateway.handleCallInitiate(
+      {
+        callId,
+        threadId: 'parent-1_kid-1',
+        roomName: 'parent-1_kid-1',
+        callType: 'AUDIO',
+      },
+      createSocket('parent-1'),
+    );
+    roomEmit.mockClear();
+    return callId;
+  };
+
+  it('rejects through HTTP domain entry without a recipient socket and acknowledges duplicates', async () => {
+    const callId = await initiateDirect();
+    await expect(
+      gateway.rejectCallForUser(callId, { sub: 'kid-1', familyId: 'family-1' }),
+    ).resolves.toEqual({ rejected: true });
+    expect(roomEmit).toHaveBeenCalledWith(
+      'call_rejected',
+      expect.objectContaining({ callId, isFinal: true }),
+    );
+    expect(prisma.callLog.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: 'REJECTED' }),
+      }),
+    );
+    expect(redisValues.has(`call:session:${callId}`)).toBe(false);
+    roomEmit.mockClear();
+    await expect(
+      gateway.rejectCallForUser(callId, { sub: 'kid-1', familyId: 'family-1' }),
+    ).resolves.toEqual({ rejected: false });
+    expect(roomEmit).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { sub: 'kid-1', familyId: 'other-family' },
+    { sub: 'uninvited', familyId: 'family-1' },
+    { sub: 'parent-1', familyId: 'family-1' },
+  ])(
+    'refuses rejection from a different family, uninvited user or caller: %j',
+    async (user) => {
+      const callId = await initiateDirect();
+      await expect(gateway.rejectCallForUser(callId, user)).rejects.toThrow(
+        'Bạn không được mời',
+      );
+      expect(redisValues.has(`call:session:${callId}`)).toBe(true);
+      expect(roomEmit).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not turn an accepted direct call into a rejected call', async () => {
+    const callId = await initiateDirect();
+    await gateway.handleCallAccept({ callId }, createSocket('kid-1'));
+    roomEmit.mockClear();
+    await expect(
+      gateway.rejectCallForUser(callId, { sub: 'kid-1', familyId: 'family-1' }),
+    ).resolves.toEqual({ rejected: false });
+    expect(JSON.parse(redisValues.get(`call:session:${callId}`)!).status).toBe(
+      'CONNECTED',
+    );
+    expect(roomEmit).not.toHaveBeenCalled();
+  });
+
+  it('a late retry for the previous call preserves the next call locks', async () => {
+    const oldId = await initiateDirect();
+    await gateway.rejectCallForUser(oldId, {
+      sub: 'kid-1',
+      familyId: 'family-1',
+    });
+    const nextId = await initiateDirect('call-http-next-123');
+    await gateway.rejectCallForUser(oldId, {
+      sub: 'kid-1',
+      familyId: 'family-1',
+    });
+    expect(redisValues.get('call:active:user:kid-1')).toBe(nextId);
+    expect(redisValues.has(`call:session:${nextId}`)).toBe(true);
+  });
+
+  it('concurrent HTTP and socket rejection leave a single terminated invitation', async () => {
+    const callId = await initiateDirect();
+    await Promise.all([
+      gateway.rejectCallForUser(callId, { sub: 'kid-1', familyId: 'family-1' }),
+      gateway.handleCallReject({ callId }, createSocket('kid-1')),
+    ]);
+    expect(redisValues.has(`call:session:${callId}`)).toBe(false);
+    expect(redisValues.has('call:active:user:kid-1')).toBe(false);
+    expect(roomEmit).toHaveBeenCalledWith(
+      'call_rejected',
+      expect.objectContaining({ callId, isFinal: true }),
+    );
+  });
+
+  it('a joined group participant cannot reject instead of leaving the conference', async () => {
+    const callId = 'call-group-joined-123';
+    await gateway.handleCallInitiate(
+      {
+        callId,
+        threadId: 'FAMILY_family-1',
+        roomName: 'FAMILY_family-1',
+        callType: 'AUDIO',
+      },
+      createSocket('parent-1'),
+    );
+    await gateway.handleCallAccept({ callId }, createSocket('kid-1'));
+    await expect(
+      gateway.rejectCallForUser(callId, { sub: 'kid-1', familyId: 'family-1' }),
+    ).resolves.toEqual({ rejected: false });
+    expect(redisValues.get('call:active:user:kid-1')).toBe(callId);
+    expect(JSON.parse(redisValues.get(`call:session:${callId}`)!).status).toBe(
+      'CONNECTED',
+    );
+  });
+
+  it('repeating a rejected group invitation preserves a subsequent busy lock', async () => {
+    prisma.user.findMany.mockResolvedValue([{ id: 'kid-1' }, { id: 'kid-2' }]);
+    const callId = 'call-group-retry-123';
+    await gateway.handleCallInitiate(
+      {
+        callId,
+        threadId: 'FAMILY_family-1',
+        roomName: 'FAMILY_family-1',
+        callType: 'AUDIO',
+      },
+      createSocket('parent-1'),
+    );
+    const recipient = { sub: 'kid-1', familyId: 'family-1' };
+    await gateway.rejectCallForUser(callId, recipient);
+    redisValues.set('call:active:user:kid-1', 'subsequent-call');
+    roomEmit.mockClear();
+    await expect(gateway.rejectCallForUser(callId, recipient)).resolves.toEqual(
+      { rejected: true },
+    );
+    expect(redisValues.get('call:active:user:kid-1')).toBe('subsequent-call');
+    expect(roomEmit).not.toHaveBeenCalled();
+  });
+
+  it.each(['accept-first', 'reject-first'])(
+    'serializes a direct accept/reject race: %s',
+    async (order) => {
+      const callId = await initiateDirect();
+      const accept = () =>
+        gateway.handleCallAccept({ callId }, createSocket('kid-1'));
+      const reject = () =>
+        gateway.rejectCallForUser(callId, {
+          sub: 'kid-1',
+          familyId: 'family-1',
+        });
+      await Promise.all(
+        order === 'accept-first' ? [accept(), reject()] : [reject(), accept()],
+      );
+      if (order === 'accept-first') {
+        expect(
+          JSON.parse(redisValues.get(`call:session:${callId}`)!).status,
+        ).toBe('CONNECTED');
+        expect(
+          roomEmit.mock.calls.some(([event]) => event === 'call_rejected'),
+        ).toBe(false);
+      } else {
+        expect(redisValues.has(`call:session:${callId}`)).toBe(false);
+        expect(redisValues.get(`call:accepted:${callId}`)).toBe('REJECTED');
+        expect(
+          roomEmit.mock.calls.some(([event]) => event === 'call_accepted'),
+        ).toBe(false);
+      }
+    },
+  );
 });

@@ -8,6 +8,8 @@ import {
   ForbiddenException,
   NotFoundException,
   Param,
+  Post,
+  HttpCode,
 } from '@nestjs/common';
 import { CallService } from './call.service';
 import { ChatService } from '../chat/chat.service';
@@ -18,11 +20,19 @@ import {
   ApiBearerAuth,
   ApiQuery,
   ApiResponse,
+  ApiOkResponse,
+  ApiParam,
 } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { RedisService } from '../../shared/redis/redis.service';
 import { RateLimited } from '../../common/rate-limit/rate-limit.decorator';
+import { ZodValidationPipe } from 'nestjs-zod';
+import { EventsGateway } from '../events/events.gateway';
+import {
+  CallActionParamsDto,
+  CallRejectResponseDto,
+} from './dto/call-action.dto';
 
 /**
  * CallController
@@ -40,7 +50,37 @@ export class CallController {
     private readonly configService: ConfigService,
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
+    private readonly events: EventsGateway,
   ) {}
+
+  /** Reject an invitation using authenticated HTTP, including while the app's
+   * Socket connection is suspended on the lock screen. Repeats are safe. */
+  @Post(':callId/reject')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Reject an incoming call without requiring a Socket connection',
+  })
+  @ApiParam({
+    name: 'callId',
+    schema: { type: 'string', minLength: 8, maxLength: 128 },
+  })
+  @ApiOkResponse({ type: CallRejectResponseDto })
+  @ApiResponse({ status: 400, description: 'Invalid call identifier' })
+  @ApiResponse({ status: 401, description: 'Authentication required' })
+  @ApiResponse({
+    status: 403,
+    description: 'Only an invited user in the call family may reject',
+  })
+  async rejectCall(
+    @Req() req: { user: { sub?: string; id?: string; familyId: string } },
+    @Param(new ZodValidationPipe(CallActionParamsDto))
+    params: CallActionParamsDto,
+  ): Promise<CallRejectResponseDto> {
+    return this.events.rejectCallForUser(params.callId, {
+      sub: req.user.sub || req.user.id || '',
+      familyId: req.user.familyId,
+    });
+  }
 
   @Get('session/:callId')
   @ApiOperation({ summary: 'Khôi phục trạng thái một phiên cuộc gọi' })

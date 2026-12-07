@@ -8,7 +8,11 @@ import {
   MessageBody,
   ConnectedSocket,
 } from '@nestjs/websockets';
-import { Logger, UnauthorizedException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../shared/prisma/prisma.service';
@@ -462,14 +466,51 @@ export class EventsGateway
     @ConnectedSocket() client: Socket,
   ) {
     const user = this.getAuthenticatedCallUser(client);
-    const call = user ? await this.getCallRecord(payload?.callId) : null;
+    if (!user) return;
+    try {
+      return await this.rejectCallForUser(payload?.callId, user);
+    } catch (error) {
+      if (error instanceof ForbiddenException) return;
+      throw error;
+    }
+  }
+
+  /** Shared HTTP/Socket rejection. Identity and family come from authenticated
+   * server context; a caller or an unrelated family cannot reject an invitation. */
+  async rejectCallForUser(
+    callId: string,
+    user: { sub: string; familyId: string },
+  ): Promise<{ rejected: boolean }> {
+    const call = await this.getCallRecord(callId);
+    if (!call) return { rejected: false };
     if (
-      !user ||
-      !call ||
-      (call.status !== 'RINGING' && call.callMode !== 'GROUP') ||
+      !user.sub ||
+      !user.familyId ||
+      call.familyId !== user.familyId ||
       !call.targetUserIds.includes(user.sub)
+    ) {
+      throw new ForbiddenException('Bạn không được mời vào cuộc gọi này');
+    }
+    if (
+      (call.status !== 'RINGING' && call.callMode !== 'GROUP') ||
+      call.participantUserIds.includes(user.sub)
     )
-      return;
+      return { rejected: false };
+
+    // A retry for an old group invitation must not release a newer call's lock.
+    if (call.rejectedUserIds.includes(user.sub)) return { rejected: true };
+
+    // Direct accept/reject share one atomic decision. Retain a rejection marker
+    // through cleanup so an accept that read the old record cannot revive it.
+    if (
+      call.callMode === 'DIRECT' &&
+      !(await this.redisService.setIfAbsent(
+        `call:accepted:${call.callId}`,
+        CALL_TTL_SECONDS,
+        'REJECTED',
+      ))
+    )
+      return { rejected: false };
 
     await this.redisService.setEx(
       `call:rejected:${call.callId}:${user.sub}`,
@@ -508,8 +549,9 @@ export class EventsGateway
           },
         }),
       );
-      await this.clearCallRecord(call);
+      await this.clearCallRecord(call, call.callMode === 'DIRECT');
     } else await this.saveCallRecord(call, CALL_TTL_SECONDS);
+    return { rejected: true };
   }
 
   /** Caller hủy khi cuộc gọi vẫn đang đổ chuông. */
@@ -744,10 +786,13 @@ export class EventsGateway
     });
   }
 
-  private async clearCallRecord(call: ActiveCallRecord): Promise<void> {
+  private async clearCallRecord(
+    call: ActiveCallRecord,
+    keepDecision = false,
+  ): Promise<void> {
     await this.redisService.del([
       `call:session:${call.callId}`,
-      `call:accepted:${call.callId}`,
+      ...(!keepDecision ? [`call:accepted:${call.callId}`] : []),
       `call:active:user:${call.callerId}`,
       `call:room:${call.roomName}`,
       `call:participants:${call.callId}`,

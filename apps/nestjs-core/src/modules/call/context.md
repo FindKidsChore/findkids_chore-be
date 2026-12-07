@@ -1,5 +1,13 @@
 # CALL MODULE CONTEXT (WebRTC)
 
+## Từ chối cuộc gọi qua HTTP trên màn hình khóa
+
+- `POST /chat/call/:callId/reject` dùng JWT, params/response Zod dùng chung trong `packages/ts-types/src/call.schema.ts`. Response `{ rejected: boolean }`; cuộc gọi đã kết thúc trả `false`, không tạo lại phiên. Người ngoài danh sách được mời, người gọi hoặc sai gia đình bị từ chối quyền.
+- Controller lấy `sub/id` và `familyId` từ phiên server rồi gọi `EventsGateway.rejectCallForUser`, dùng chung với Socket `call_reject`. Giữ việc phát `call_rejected` cho caller, cập nhật CallLog và dọn busy state. Participant đã join không thể dùng reject thay cho leave/end; retry lời mời nhóm đã từ chối không dọn lock của cuộc gọi mới.
+- Mobile gửi HTTP ngay khi có auth, kể cả Socket mất kết nối ở màn hình khóa; chỉ xóa pending action sau khi HTTP xác nhận. Lỗi mạng giữ pending và thử lại trong hạn chuông, không lưu thêm credentials native.
+- Export contract bằng `node apps/nestjs-core/scripts/export-call-actions-openapi.cjs` sau build Core. Sinh client qua `npm run generate:api:call-actions` ở Mobile. Triển khai Core có endpoint trước khi cài APK mới; không cần migration.
+- Direct accept/reject dùng chung Redis `SET NX` decision; sau reject giữ marker theo `callId` đến hết TTL để accept đã đọc snapshot cũ không hồi sinh phiên. `npm run test:call-actions:redis --workspace=apps/nestjs-core` chạy các ca này với Redis local `127.0.0.1:6379`, mock PostgreSQL/notification transports và dọn đúng các key fixture.
+
 ## 0. Tài liệu Thiết kế (Docs)
 
 - **Thiết kế Chi tiết**: [UC_Chat_VideoCall](../../../../../../docs/03-Thiet_Ke_Tinh_Nang/UC_Chat_VideoCall/) (Code Flow, Sequence Diagram, Zero Trust Logic).
