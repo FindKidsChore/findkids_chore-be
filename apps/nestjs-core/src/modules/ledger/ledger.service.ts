@@ -90,7 +90,7 @@ export class LedgerService {
     }
 
     const updatedUser = await tx.user.update({
-      where: { id: userId, familyId },
+      where: { id: userId, familyId, starBalance: { gte: amount } },
       data: {
         starBalance: { decrement: amount },
       },
@@ -174,7 +174,9 @@ export class LedgerService {
     };
 
     if (type === 'CHORES') {
-      whereClause.type = TransactionType.EARN;
+      whereClause.type = {
+        in: [TransactionType.EARN, TransactionType.PENALTY],
+      };
       whereClause.referenceId = { not: null };
     } else if (type === 'REWARDS') {
       whereClause.type = TransactionType.SPEND;

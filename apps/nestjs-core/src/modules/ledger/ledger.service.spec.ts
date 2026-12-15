@@ -41,7 +41,10 @@ describe('LedgerService', () => {
   describe('getHistory', () => {
     it.each([
       [undefined, {}],
-      ['CHORES', { type: 'EARN', referenceId: { not: null } }],
+      [
+        'CHORES',
+        { type: { in: ['EARN', 'PENALTY'] }, referenceId: { not: null } },
+      ],
       ['REWARDS', { type: 'SPEND' }],
       ['MANUAL', { type: { in: ['EARN', 'PENALTY'] }, referenceId: null }],
     ])(
@@ -173,7 +176,7 @@ describe('LedgerService', () => {
       );
 
       expect(mockPrisma.user.update).toHaveBeenCalledWith({
-        where: { id: userId, familyId },
+        where: { id: userId, familyId, starBalance: { gte: amount } },
         data: { starBalance: { decrement: amount } },
       });
       expect(mockPrisma.transaction.create).toHaveBeenCalledWith({

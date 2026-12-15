@@ -21,7 +21,23 @@
   },
   "CHORE_REJECTED": {
     "title": "Cố lên nào! 💪",
-    "body": "Việc {task} chưa đạt. Bố mẹ có lời nhắn cho con."
+    "body": "Việc {task} cần làm lại. Hạn mới: {deadline}. Xem lời nhắn của bố mẹ nhé."
+  },
+  "CHORE_OVERDUE_REMINDER": {
+    "title": "Nhắc nhiệm vụ ({sequence}/3)",
+    "body": "Bé chưa nộp {task}. Nộp trước {deadline} để tránh bị trừ tối đa {stars} sao, không vượt số dư."
+  },
+  "CHORE_DEADLINE_UPDATED": {
+    "title": "Nhiệm vụ đã được cập nhật",
+    "body": "Hạn mới cho {task}: {deadline}. Mở nhiệm vụ để xem thay đổi."
+  },
+  "CHORE_EXPIRED": {
+    "title": "Nhiệm vụ đã kết thúc",
+    "body": "{task}: mức phạt {planned} sao, thực trừ {actual} sao. Không thu bù."
+  },
+  "CHORE_PENALTY_PAUSED": {
+    "title": "Tạm hoãn phạt nhiệm vụ",
+    "body": "Chưa thể gửi đủ ba lần nhắc cho {task}. Hệ thống tạm hoãn phạt."
   },
   "CHORE_REMINDER": {
     "title": "⏰ Đến giờ làm việc rồi!",

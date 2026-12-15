@@ -1,0 +1,35 @@
+@startuml UC_ChoreApprove_Activity
+title Duyệt nhiệm vụ và chọn hạn làm lại
+start
+:Bé nộp hợp lệ, giữ quyền xử lý trước AI;
+if (AI đạt đủ điều kiện?) then (Có)
+  :Transaction APPROVED + cộng sao + Ledger;
+else (Không)
+  if (AI v2 yêu cầu thử lại và còn lượt?) then (Có)
+    :Giữ PENDING, phản hồi cho bé;
+    :Nếu bật phạt: cấp hạn làm lại mới,
+    reset chu kỳ nhắc và giải phóng lease;
+    stop
+  endif
+  :WAITING_APPROVAL, dừng nhắc và phạt;
+  :Phụ huynh kiểm tra bài;
+  if (Phụ huynh đồng ý?) then (Có)
+    :Transaction APPROVED + cộng sao + Ledger;
+  else (Từ chối)
+    :Phụ huynh nhập lý do và chọn ngày giờ hạn làm lại;
+    :Validate hạn tương lai >= 30 phút,
+    trong 08:00–21:00 giờ Việt Nam;
+    :Transaction REJECTED + retryDueDate,
+    tăng penaltyVersion, reset các lần nhắc;
+    :Giữ dueDate của ngày phát sinh lượt;
+    :Thông báo bé lý do và hạn mới;
+    note right
+      Không dùng hạn cũ để phạt ngay.
+      Phụ huynh được gia hạn trước khi lượt kết thúc.
+      Xem UC_ChoreOverdue/activity_diagram.puml.
+    end note
+  endif
+endif
+:Thông báo / realtime sau commit;
+stop
+@enduml
