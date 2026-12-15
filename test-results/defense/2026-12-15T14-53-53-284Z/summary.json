@@ -1,0 +1,57 @@
+{
+  "startedAt": "2026-12-15T14:53:53.286Z",
+  "mode": "full",
+  "uc": "ALL",
+  "database": "localhost/findkids_defense_tests?schema=chapter5_fixture",
+  "scope": "HTTP + real PostgreSQL; Redis sessions, AI response, rate limiter and notifications mocked in integration suite",
+  "runtime": {
+    "node": "v22.14.0",
+    "os": "Windows_NT 10.0.26300",
+    "cpu": "AMD Ryzen 7 5800U with Radeon Graphics         ",
+    "ramGiB": 13.9,
+    "postgres": "15.18",
+    "python": "Python 3.13.1"
+  },
+  "steps": [
+    {
+      "name": "prepare-schema",
+      "exitCode": 0,
+      "elapsedMs": 5660,
+      "log": "prepare-schema.log"
+    },
+    {
+      "name": "integration",
+      "exitCode": 0,
+      "elapsedMs": 79441,
+      "log": "integration.log"
+    },
+    {
+      "name": "unit-core",
+      "exitCode": 0,
+      "elapsedMs": 6352,
+      "log": "unit-core.log"
+    },
+    {
+      "name": "unit-worker",
+      "exitCode": 0,
+      "elapsedMs": 2653,
+      "log": "unit-worker.log"
+    },
+    {
+      "name": "unit-ai",
+      "exitCode": 0,
+      "elapsedMs": 2650,
+      "log": "unit-ai.log"
+    },
+    {
+      "name": "ai-smoke",
+      "exitCode": 0,
+      "elapsedMs": 6263,
+      "log": "ai-smoke.log"
+    }
+  ],
+  "commit": "e961f7f605077206ed0b7299360542ac66ac3f11",
+  "integrationSpecSha256": "b7d9d3734f7da65839a394c88d4855322695d249ebfd34e44b92b3fd16ae3d50",
+  "success": true,
+  "finishedAt": "2026-12-15T14:55:36.860Z"
+}
