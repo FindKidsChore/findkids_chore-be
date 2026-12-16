@@ -4,6 +4,7 @@ import { PrismaService } from '../../shared/prisma/prisma.service';
 import { EventsGateway } from '../events/events.gateway';
 import { NotificationService } from '../notifications/notification.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { achievementPersistenceFixture } from '../achievements/achievement-test.fixture';
 import {
   BadRequestException,
   ConflictException,
@@ -62,6 +63,9 @@ describe('Chore AI review and atomic award', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    Object.assign(prisma, achievementPersistenceFixture());
+    prisma.user.update.mockResolvedValue({ starBalance: 5 });
+    prisma.transaction.create.mockResolvedValue({ id: 'ledger-1' });
     notifications.queuePush.mockResolvedValue(undefined);
     ai.twoTierEnabled = false;
     prisma.assignedChore.findMany.mockResolvedValue([]);

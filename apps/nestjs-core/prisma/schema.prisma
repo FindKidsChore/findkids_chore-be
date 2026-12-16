@@ -276,6 +276,8 @@ model AssignedChore {
   penaltyVersion Int @default(1)
   retryDueDate DateTime?
   submittedAt DateTime?
+  submittedDeadline DateTime?
+  submittedPeriod TimeOfDay?
   submissionProcessingUntil DateTime?
   reminderCount Int @default(0)
   lastReminderAt DateTime?
@@ -427,8 +429,41 @@ model Achievement {
 
   badgeType  String // Loại huy hiệu (VD: "7_DAYS_STREAK", "CHORE_MASTER")
   unlockedAt DateTime @default(now()) // Thời gian đạt được thành tựu
+  seenAt DateTime?
+  ruleVersion Int @default(1)
+  evidence Json?
 
   @@index([userId])
+  @@unique([userId, badgeType])
+}
+
+// Immutable contribution audit; source IDs survive deletion of chores/rewards.
+model AchievementContribution {
+  id String @id @default(uuid())
+  userId String
+  eventKey String
+  completed Int @default(0)
+  morning Int @default(0)
+  evening Int @default(0)
+  earned Int @default(0)
+  purchases Int @default(0)
+  balance Int @default(0)
+  evidence Json?
+  createdAt DateTime @default(now())
+  @@unique([userId, eventKey])
+}
+
+model AchievementNotice {
+  id String @id @default(uuid())
+  userId String
+  familyId String
+  code String?
+  socketSentAt DateTime?
+  pushQueuedAt DateTime?
+  pushAfter DateTime @default(now())
+  createdAt DateTime @default(now())
+  @@index([socketSentAt, createdAt])
+  @@index([pushQueuedAt, pushAfter])
 }
 
 enum InsightType {

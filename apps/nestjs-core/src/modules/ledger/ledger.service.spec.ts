@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { LedgerService } from './ledger.service';
+import { achievementPersistenceFixture } from '../achievements/achievement-test.fixture';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { BadRequestException } from '@nestjs/common';
 import { TransactionType } from '@prisma/client';
@@ -9,6 +10,8 @@ describe('LedgerService', () => {
   let prisma: PrismaService;
 
   const mockPrisma = {
+    ...achievementPersistenceFixture(),
+    $queryRaw: jest.fn().mockResolvedValue([]),
     user: {
       update: jest.fn(),
       findUnique: jest.fn(),

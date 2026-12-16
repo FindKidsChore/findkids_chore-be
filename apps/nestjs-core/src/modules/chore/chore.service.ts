@@ -1,4 +1,8 @@
 import {
+  recordAchievement,
+  choreAchievementEvidence,
+} from '../achievements/achievement-recording';
+import {
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -609,6 +613,8 @@ export class ChoreService {
           ...(submittedAt
             ? {
                 submittedAt,
+                submittedDeadline: chore.retryDueDate ?? chore.dueDate,
+                submittedPeriod: chore.timeOfDay,
                 submissionProcessingUntil: null,
                 nextReminderAt: null,
               }
@@ -647,20 +653,26 @@ export class ChoreService {
           parentFeedback: null,
           submissionProcessingUntil: null,
           nextReminderAt: null,
-          ...(submittedAt ? { submittedAt } : {}),
+          ...(submittedAt
+            ? {
+                submittedAt,
+                submittedDeadline: chore.retryDueDate ?? chore.dueDate,
+                submittedPeriod: chore.timeOfDay,
+              }
+            : {}),
           ...(submittedAt ? { petSubmittedDay: day } : {}),
         },
       });
       if (changed.count !== 1)
         throw new ConflictException('CHORE_CHANGED_RELOAD');
-      await tx.user.update({
+      const awardedKid = await tx.user.update({
         where: { id: chore.kidId },
         data: {
           starBalance: { increment: chore.starsReward },
           totalStarsEarned: { increment: chore.starsReward },
         },
       });
-      await tx.transaction.create({
+      const earnedTransaction = await tx.transaction.create({
         data: {
           familyId: chore.familyId,
           userId: chore.kidId,
@@ -669,6 +681,15 @@ export class ChoreService {
           description: `Hoàn thành việc nhà: ${chore.title}`,
           referenceId: chore.id,
         },
+      });
+      await recordAchievement(tx, chore.kidId, chore.familyId, {
+        ...choreAchievementEvidence(chore, submittedAt),
+        balance: awardedKid.starBalance,
+      });
+      await recordAchievement(tx, chore.kidId, chore.familyId, {
+        eventKey: `ledger:${earnedTransaction.id}`,
+        earned: chore.starsReward,
+        balance: awardedKid.starBalance,
       });
       if (day)
         await recordPetTask(tx, chore.kidId, { day, at: submittedAt }, true);

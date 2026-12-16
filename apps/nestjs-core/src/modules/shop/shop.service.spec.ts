@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ShopService } from './shop.service';
+import { achievementPersistenceFixture } from '../achievements/achievement-test.fixture';
 import { EventsGateway } from '../events/events.gateway';
 import { NotificationService } from '../notifications/notification.service';
 import { PrismaService } from '../../shared/prisma/prisma.service';
@@ -13,6 +14,7 @@ describe('ShopService', () => {
   const mockNotifications = { queuePush: jest.fn() };
   const mockEvents = { emitToFamily: jest.fn() };
   const mockPrisma = {
+    ...achievementPersistenceFixture(),
     $queryRaw: jest.fn(),
     user: {
       findFirst: jest.fn(),

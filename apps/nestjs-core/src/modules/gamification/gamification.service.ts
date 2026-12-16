@@ -6,7 +6,6 @@ import {
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { EventsGateway } from '../events/events.gateway';
 import { Role } from '@prisma/client';
-import { OnEvent } from '@nestjs/event-emitter';
 import { NotificationService } from '../notifications/notification.service';
 
 export const TITLES_ROADMAP = [
@@ -99,7 +98,7 @@ export class GamificationService {
    * Bắt sự kiện khi một công việc nhà được duyệt hoàn thành.
    * Tính toán chuỗi (streak) và cấp phát Huy hiệu (Badge/Achievement).
    */
-  @OnEvent('chore.approved')
+  // Historical streak grants are retained; new grants belong to AchievementsModule.
   async handleChoreApprovedEvent(payload: {
     kidId: string;
     choreId: string;
@@ -135,7 +134,10 @@ export class GamificationService {
             userId: kid.id,
             title: 'Huy hiệu mới! 🏅',
             body: `Chúc mừng con đạt huy hiệu: ${rule.title}`,
-            template: { key: 'BADGE_UNLOCKED', params: { badge: rule.title, badgeCatalogId: rule.badgeType } },
+            template: {
+              key: 'BADGE_UNLOCKED',
+              params: { badge: rule.title, badgeCatalogId: rule.badgeType },
+            },
             data: { type: 'BADGE_UNLOCKED', badgeType: rule.badgeType },
           });
         }

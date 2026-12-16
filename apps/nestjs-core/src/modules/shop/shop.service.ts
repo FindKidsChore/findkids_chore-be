@@ -9,6 +9,7 @@ import { CreateShopItemDto, EquipItemDto } from './dto/shop.dto';
 import { Role, TransactionType } from '@prisma/client';
 import { NotificationService } from '../notifications/notification.service';
 import { EventsGateway } from '../events/events.gateway';
+import { recordAchievement } from '../achievements/achievement-recording';
 
 @Injectable()
 export class ShopService {
@@ -322,6 +323,12 @@ export class ShopService {
         },
       });
 
+      await recordAchievement(tx, kid.id, familyId, {
+        eventKey: `purchase:${inventory.id}`,
+        purchases: 1,
+        balance: lockedUsers[0].starBalance,
+        evidence: { inventoryId: inventory.id, transactionId: transaction.id },
+      });
       // Trả về dữ liệu để ngoài block transaction có thể sử dụng (ví dụ: thông báo qua socket)
       return { transaction, inventory };
     });
@@ -336,7 +343,10 @@ export class ShopService {
         userId: parent.id,
         title: 'Bé vừa đổi thưởng! 🎉',
         body: `${kid.name} vừa dùng ${item.priceStars} sao để đổi phần thưởng: ${item.name}.`,
-        template: { key: 'REWARD_REDEEMED', params: { kid: kid.name, reward: item.name, stars: item.priceStars } },
+        template: {
+          key: 'REWARD_REDEEMED',
+          params: { kid: kid.name, reward: item.name, stars: item.priceStars },
+        },
         data: { type: 'REWARD_REDEEMED' },
       });
     }

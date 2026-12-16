@@ -60,9 +60,11 @@ plans/
 /docs/api-specs/*
 !/docs/api-specs/call-actions.openapi.json
 !/docs/api-specs/chores.openapi.json
+!/docs/api-specs/achievements.openapi.json
 !/docs/03-Thiet_Ke_Tinh_Nang/
 /docs/03-Thiet_Ke_Tinh_Nang/*
 !/docs/03-Thiet_Ke_Tinh_Nang/UC_ChoreOverdue/
+!/docs/03-Thiet_Ke_Tinh_Nang/UC_Achievements/
 !/docs/03-Thiet_Ke_Tinh_Nang/UC_ChoreApprove/
 /docs/03-Thiet_Ke_Tinh_Nang/UC_ChoreApprove/*
 !/docs/03-Thiet_Ke_Tinh_Nang/UC_ChoreApprove/activity_diagram.puml
