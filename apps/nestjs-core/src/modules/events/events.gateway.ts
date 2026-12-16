@@ -19,6 +19,7 @@ import { PrismaService } from '../../shared/prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
 import { RedisService } from '../../shared/redis/redis.service';
 import { NotificationService } from '../notifications/notification.service';
+import { Interval } from '@nestjs/schedule';
 
 type CallType = 'AUDIO' | 'VIDEO';
 type CallStatus = 'RINGING' | 'CONNECTED';
@@ -123,9 +124,33 @@ export class EventsGateway
       });
 
       // 5. Gắn user vào client socket để truy xuất sau này
-      client.data.user = payload;
-      const familyId = payload.familyId;
+      const current = await this.prisma.user.findUnique({
+        where: { id: payload.sub },
+        select: { familyId: true, role: true },
+      });
+      if (!current) throw new UnauthorizedException();
+      client.data.user = {
+        ...payload,
+        familyId: current.familyId,
+        role: current.role,
+      };
+      const familyId = current.familyId;
       const userId = payload.sub;
+      client.use((_packet, next) => {
+        void this.socketAuthorized(client)
+          .then((valid) => {
+            if (valid) next();
+            else {
+              client.emit('session_revoked', { userId });
+              client.disconnect(true);
+              next(new Error('UNAUTHORIZED'));
+            }
+          })
+          .catch(() => {
+            client.disconnect(true);
+            next(new Error('UNAUTHORIZED'));
+          });
+      });
 
       // 6. Ghi nhận trạng thái Online vào Redis (Socket Presence)
       await this.redisService.setPresence(userId, client.id);
@@ -144,6 +169,9 @@ export class EventsGateway
       if (userId) {
         client.join(`USER#${userId}`);
       }
+      // Close the handshake/delete race after joining the rooms.
+      if (!(await this.socketAuthorized(client)))
+        throw new UnauthorizedException();
 
       this.logger.log(`Client connected: ${client.id} (User: ${userId})`);
     } catch (error: any) {
@@ -166,16 +194,88 @@ export class EventsGateway
     this.logger.log(`Client disconnected: ${client.id}`);
   }
 
+  private async socketAuthorized(client: Socket) {
+    const user = client.data.user;
+    if (!user?.sub || (user.exp && user.exp * 1000 <= Date.now())) return false;
+    const [current, key] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: user.sub },
+        select: { familyId: true },
+      }),
+      this.redisService.get(
+        user.sid
+          ? `jwt:public_key:${user.sub}:${user.sid}`
+          : `jwt:public_key:${user.sub}`,
+      ),
+    ]);
+    return !!current && !!key && current.familyId === user.familyId;
+  }
+
+  @Interval(2000)
+  async reconcileSockets() {
+    if (!this.server?.sockets?.sockets) return;
+    // Each replica reconciles its own sockets; no in-process event is relied on for revocation.
+    await Promise.all(
+      [...this.server.sockets.sockets.values()].map(async (client) => {
+        try {
+          if (await this.socketAuthorized(client)) return;
+        } catch {
+          /* fail closed */
+        }
+        client.emit('session_revoked', { userId: client.data.user?.sub });
+        client.disconnect(true);
+      }),
+    );
+  }
+
+  revokeProfile(userId: string) {
+    this.server.to(`USER#${userId}`).emit('profile_deleted', { userId });
+    this.server.in(`USER#${userId}`).disconnectSockets(true);
+  }
+
   /**
    * Phát sự kiện tới một gia đình cụ thể
    * @param familyId ID của gia đình
    * @param event Tên sự kiện (VD: 'chore_submitted')
    * @param payload Dữ liệu đính kèm
    */
-  emitToFamily(familyId: string, event: string, payload: any) {
-    this.logger.log(`Emitting event '${event}' to family room '${familyId}'`);
-    if (familyId) {
-      this.server.to(familyId).emit(event, payload);
+  async emitToFamily(familyId: string, event: string, payload: any) {
+    try {
+      if (!familyId) return true;
+      const members = await this.prisma.user.findMany({
+        where: { familyId },
+        select: { id: true },
+      });
+      if (members.length)
+        this.server.to(members.map((m) => `USER#${m.id}`)).emit(event, payload);
+      return true;
+    } catch {
+      this.logger.warn('Realtime deferred: membership unavailable');
+      return false;
+    }
+  }
+
+  private async emitToThread(
+    threadId: string,
+    event: string,
+    payload: unknown,
+  ) {
+    if (threadId.startsWith('FAMILY_'))
+      return this.emitToFamily(threadId.slice(7), event, payload);
+    try {
+      const ids = threadId.split('_');
+      if (ids.length !== 2) return false;
+      const members = await this.prisma.user.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, familyId: true },
+      });
+      if (members.length === 2 && members[0].familyId !== members[1].familyId)
+        return false;
+      if (members.length)
+        this.server.to(members.map((m) => `USER#${m.id}`)).emit(event, payload);
+      return true;
+    } catch {
+      return false;
     }
   }
 
@@ -855,9 +955,10 @@ export class EventsGateway
   }
 
   broadcastNewMessage(threadId: string, messageData: any) {
-    this.server
-      .to(this.chatRooms(threadId))
-      .emit('receive_message', { ...messageData, threadId });
+    return this.emitToThread(threadId, 'receive_message', {
+      ...messageData,
+      threadId,
+    });
   }
 
   /**
@@ -868,9 +969,11 @@ export class EventsGateway
    * @param isTyping - Trạng thái: true (đang gõ), false (ngừng gõ)
    */
   broadcastUserTyping(threadId: string, userId: string, isTyping: boolean) {
-    this.server
-      .to(this.chatRooms(threadId))
-      .emit('user_typing', { threadId, userId, isTyping });
+    return this.emitToThread(threadId, 'user_typing', {
+      threadId,
+      userId,
+      isTyping,
+    });
   }
 
   /**
@@ -882,7 +985,7 @@ export class EventsGateway
    * @param messageId - ID của tin nhắn cuối cùng được xem
    */
   broadcastMessageRead(threadId: string, userId: string, messageId: string) {
-    this.server.to(this.chatRooms(threadId)).emit('message_status_update', {
+    return this.emitToThread(threadId, 'message_status_update', {
       threadId,
       userId,
       messageId,
@@ -897,9 +1000,10 @@ export class EventsGateway
    * @param pinnedMessageIds - Mảng chứa các ID tin nhắn đang được ghim
    */
   broadcastMessagePinned(threadId: string, pinnedMessageIds: string[]) {
-    this.server
-      .to(this.chatRooms(threadId))
-      .emit('message_pinned_update', { threadId, pinnedMessageIds });
+    return this.emitToThread(threadId, 'message_pinned_update', {
+      threadId,
+      pinnedMessageIds,
+    });
   }
 
   // =========================================================================
@@ -930,7 +1034,7 @@ export class EventsGateway
         : direct.length !== 2 || !direct.includes(user.sub)
     )
       return;
-    client.broadcast.to(this.chatRooms(threadId)).emit('user_typing', {
+    void this.emitToThread(threadId, 'user_typing', {
       threadId,
       userId: user.sub,
       isTyping: payload.isTyping,
@@ -967,7 +1071,7 @@ export class EventsGateway
     });
 
     // Dùng client.broadcast để phát cho tất cả trừ người gửi
-    client.broadcast.to(user.familyId).emit('location_updated', {
+    void this.emitToFamily(user.familyId, 'location_updated', {
       userId: user.sub,
       lat: payload.lat,
       lng: payload.lng,

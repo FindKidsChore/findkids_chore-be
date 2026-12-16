@@ -244,6 +244,19 @@ export class AuthService {
       2592000,
       JSON.stringify(sessionMeta),
     );
+    // RSA/Redis work can overlap account deletion. Never return a newly issued
+    // session for a subject removed while that asynchronous work was running.
+    const current = await this.prisma.user.findUnique({
+      where: { id: user.id },
+      select: { familyId: true },
+    });
+    if (!current || current.familyId !== user.familyId) {
+      await this.redisService.del([
+        `jwt:public_key:${user.id}:${sessionId}`,
+        `jwt:session_meta:${user.id}:${sessionId}`,
+      ]);
+      throw new UnauthorizedException();
+    }
 
     return {
       accessToken: token,
@@ -310,6 +323,17 @@ export class AuthService {
             }
           }
 
+          const current = await this.prisma.user.findUnique({
+            where: { id: profile.id },
+            select: { familyId: true },
+          });
+          if (!current || current.familyId !== profile.familyId) {
+            await this.redisService.del([
+              `jwt:public_key:${profile.id}:${sessionId}`,
+              `jwt:session_meta:${profile.id}:${sessionId}`,
+            ]);
+            return null;
+          }
           return token;
         }
       }

@@ -26,6 +26,9 @@ describe('overdue realtime outbox', () => {
       },
     };
     const prisma = {
+      assignedChore: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'chore' }),
+      },
       choreOverdueNotice: {
         findMany: jest
           .fn()
@@ -57,7 +60,7 @@ describe('overdue realtime outbox', () => {
           }),
       );
       const pendingPush = f.service.flush();
-      await Promise.resolve();
+      for (let i = 0; i < 8; i++) await Promise.resolve();
       await f.service.flushRealtime();
       expect(f.events.emitToFamily).toHaveBeenCalledWith(
         'family',

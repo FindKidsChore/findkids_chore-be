@@ -347,7 +347,7 @@ export class ShopService {
           key: 'REWARD_REDEEMED',
           params: { kid: kid.name, reward: item.name, stars: item.priceStars },
         },
-        data: { type: 'REWARD_REDEEMED' },
+        data: { type: 'REWARD_REDEEMED', kidId: kid.id },
       });
     }
 

@@ -37,12 +37,26 @@ export class ChoreOverdueNoticesService {
       for (const row of rows) {
         try {
           const p = row.payload as Record<string, string | number>;
-          this.events.emitToFamily(row.familyId, 'chore_updated', {
-            id: p.choreId,
-            kidId: p.kidId,
-            eventId: row.id,
-            status: p.eventType === 'CHORE_EXPIRED' ? 'EXPIRED' : undefined,
+          const source = await this.prisma.assignedChore.findFirst({
+            where: { id: String(p.choreId), familyId: row.familyId },
+            select: { id: true },
           });
+          if (!source) {
+            await this.prisma.choreOverdueNotice.updateMany({
+              where: { id: row.id },
+              data: { deliveredAt: new Date() },
+            });
+            continue;
+          }
+          if (
+            (await this.events.emitToFamily(row.familyId, 'chore_updated', {
+              id: p.choreId,
+              kidId: p.kidId,
+              eventId: row.id,
+              status: p.eventType === 'CHORE_EXPIRED' ? 'EXPIRED' : undefined,
+            })) === false
+          )
+            throw new Error('REALTIME_PENDING');
           await this.prisma.choreOverdueNotice.update({
             where: { id: row.id },
             data: { deliveredAt: new Date() },
@@ -74,6 +88,17 @@ export class ChoreOverdueNoticesService {
         try {
           const p = row.payload as Record<string, string | number>;
           const now = new Date();
+          const source = await this.prisma.assignedChore.findFirst({
+            where: { id: String(p.choreId), familyId: row.familyId },
+            select: { id: true },
+          });
+          if (!source) {
+            await this.prisma.choreOverdueNotice.updateMany({
+              where: { id: row.id },
+              data: { deliveredAt: now },
+            });
+            continue;
+          }
           // Legacy rows without a separate realtime entry are also emitted
           // before push processing. Duplicate delivery only invalidates caches.
           if (!p.realtimeEventId) {

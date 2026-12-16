@@ -20,6 +20,7 @@ describe('FamilyService', () => {
       findUnique: jest.fn(),
     },
     user: {
+      findUniqueOrThrow: jest.fn().mockResolvedValue({ avatarUrl: null }),
       findUnique: jest.fn(),
       findFirst: jest.fn(),
       create: jest.fn(),
@@ -27,6 +28,12 @@ describe('FamilyService', () => {
       delete: jest.fn(),
       deleteMany: jest.fn(),
     },
+    assignedChore: { findMany: jest.fn().mockResolvedValue([]) },
+    callLog: { findMany: jest.fn().mockResolvedValue([]) },
+    shopItem: { updateMany: jest.fn() },
+    choreReminderDelivery: { deleteMany: jest.fn() },
+    choreOverdueNotice: { deleteMany: jest.fn() },
+    profileDeletion: { create: jest.fn() },
   };
 
   beforeEach(async () => {
@@ -202,13 +209,14 @@ describe('FamilyService', () => {
       mockPrisma.user.findUnique
         .mockResolvedValueOnce(owner)
         .mockResolvedValueOnce(owner);
-      mockPrisma.user.deleteMany.mockResolvedValueOnce({ count: 0 });
+      mockPrisma.user.findFirst.mockResolvedValueOnce(null);
       await expect(service.deleteKid('p1', 'k1')).rejects.toThrow(
         NotFoundException,
       );
     });
 
     it('allows the owner to delete a child scoped to their family', async () => {
+      mockPrisma.user.findFirst.mockResolvedValueOnce({ id: 'k1' });
       mockPrisma.user.findUnique
         .mockResolvedValueOnce(owner)
         .mockResolvedValueOnce(owner);

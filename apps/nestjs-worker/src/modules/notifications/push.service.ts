@@ -89,6 +89,7 @@ export class PushService implements OnModuleInit {
           deviceTokens: true,
           language: true,
           role: true,
+          familyId: true,
           pushNotificationsEnabled: true,
         },
       });
@@ -107,6 +108,35 @@ export class PushService implements OnModuleInit {
         payload,
         user.role === 'KID' ? 'vi' : user.language,
       );
+      const sourceId = payload.data?.choreId || payload.data?.taskId;
+      if (payload.data?.type === 'REWARD_REDEEMED' && !payload.data.kidId)
+        return { accepted: false, reason: 'SOURCE_UNVERIFIABLE' };
+      if (payload.data?.type === 'CHAT_MESSAGE' && !payload.data.senderId)
+        return { accepted: false, reason: 'SOURCE_UNVERIFIABLE' };
+      if (
+        sourceId &&
+        (!user.familyId ||
+          !(await this.prisma.assignedChore.findFirst({
+            where: { id: sourceId, familyId: user.familyId },
+            select: { id: true },
+          })))
+      )
+        return { accepted: false, reason: 'SOURCE_REMOVED' };
+      for (const id of [
+        payload.data?.kidId,
+        payload.data?.senderId,
+        payload.data?.callerId,
+      ]) {
+        if (
+          id &&
+          (!user.familyId ||
+            !(await this.prisma.user.findFirst({
+              where: { id, familyId: user.familyId },
+              select: { id: true },
+            })))
+        )
+          return { accepted: false, reason: 'SOURCE_REMOVED' };
+      }
       const callPush = buildCallPush(payload, user.deviceTokens, localized);
       if (callPush === null) return { accepted: false, reason: 'EXPIRED' };
       const message: MulticastMessage = callPush ?? {

@@ -46,6 +46,7 @@ export class CallService {
       const at = new AccessToken(apiKey, apiSecret, {
         identity: participantId,
         name: participantName,
+        ttl: '5m',
       });
 
       at.addGrant({

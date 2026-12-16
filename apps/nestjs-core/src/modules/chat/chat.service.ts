@@ -3,6 +3,7 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  ForbiddenException,
   OnModuleInit,
 } from '@nestjs/common';
 import { InjectModel, type Model } from 'nestjs-dynamoose';
@@ -30,6 +31,141 @@ export class ChatService implements OnModuleInit {
 
   async onModuleInit() {
     // Other init logic if needed
+  }
+
+  async mediaReferences(familyId: string): Promise<string[]> {
+    const members = await this.prisma.user.findMany({
+      where: { familyId },
+      select: { id: true },
+    });
+    if (!members.length) return [];
+    const removed = await this.prisma.profileDeletion.findMany({
+      where: { familyId },
+      select: { userId: true },
+    });
+    const known = new Set([
+      ...members.map((m) => m.id),
+      ...removed.map((m) => m.userId),
+    ]);
+    const threads = new Set([`FAMILY_${familyId}`]);
+    const each = async (pk: string, visit: (row: any) => void) => {
+      let cursor: Record<string, unknown> | undefined;
+      do {
+        let query = this.chatModel.query('pk').eq(pk).limit(100);
+        if (cursor) query = query.startAt(cursor);
+        const rows = await query.exec();
+        cursor = rows.lastKey;
+        for (const row of rows) visit(row);
+      } while (cursor);
+    };
+    for (const member of members)
+      await each(`USER#${member.id}`, (row) => {
+        const id = String(row.sk).replace(/^THREAD#/, '');
+        const ids = id.split('_');
+        if (
+          ids.length === 2 &&
+          ids.includes(member.id) &&
+          ids.every((value) => known.has(value))
+        )
+          threads.add(id);
+      });
+    const references = new Set<string>();
+    for (const id of threads)
+      await each(`THREAD#${id}`, (row) => {
+        const text = JSON.stringify([
+          row.content,
+          row.metadata,
+          row.lastMessage,
+        ]);
+        for (const value of text.match(/https?:\/\/[^\s"<>]+/g) ?? []) {
+          try {
+            references.add(decodeURIComponent(new URL(value).pathname));
+          } catch {
+            /* non-URL prose */
+          }
+        }
+      });
+    return [...references];
+  }
+
+  async deletionThreadIds(
+    userId: string,
+    familyId: string,
+    deleteFamily: boolean,
+  ) {
+    const threads = new Set<string>(deleteFamily ? [`FAMILY_${familyId}`] : []);
+    let cursor: Record<string, unknown> | undefined;
+    do {
+      let query = this.chatModel.query('pk').eq(`USER#${userId}`).limit(100);
+      if (cursor) query = query.startAt(cursor);
+      const edges = await query.exec();
+      cursor = edges.lastKey;
+      for (const edge of edges) {
+        const id = String(edge.sk).replace(/^THREAD#/, '');
+        const ids = id.split('_');
+        if (
+          !id.startsWith('FAMILY_') &&
+          ids.length === 2 &&
+          ids.includes(userId)
+        ) {
+          const peerId = ids.find((value) => value !== userId)!;
+          if (
+            !(await this.prisma.user.findFirst({
+              where: { id: peerId, familyId },
+              select: { id: true },
+            }))
+          )
+            threads.add(id);
+        }
+      }
+    } while (cursor);
+    return [...threads];
+  }
+
+  async purgeDeletedProfile(
+    userId: string,
+    familyId: string,
+    deleteFamily: boolean,
+  ) {
+    const purgePartition = async (pk: string) => {
+      let cursor: Record<string, unknown> | undefined;
+      do {
+        let query = this.chatModel.query('pk').eq(pk).limit(100);
+        if (cursor) query = query.startAt(cursor);
+        const rows = await query.exec();
+        cursor = rows.lastKey;
+        for (const row of rows)
+          await this.chatModel.delete({ pk: row.pk, sk: row.sk });
+      } while (cursor);
+    };
+    // Keep edges until thread work is finished so a retry rediscovers all work.
+    let cursor: Record<string, unknown> | undefined;
+    do {
+      let query = this.chatModel.query('pk').eq(`USER#${userId}`).limit(100);
+      if (cursor) query = query.startAt(cursor);
+      const edges = await query.exec();
+      cursor = edges.lastKey;
+      for (const edge of edges) {
+        const threadId = String(edge.sk).replace(/^THREAD#/, '');
+        if (!threadId.startsWith('FAMILY_')) {
+          const ids = threadId.split('_');
+          if (ids.length !== 2 || !ids.includes(userId)) continue;
+          const peerId = ids.find((id) => id !== userId)!;
+          const peer = await this.prisma.user.findFirst({
+            where: { id: peerId, familyId },
+            select: { id: true },
+          });
+          if (!peer) await purgePartition(`THREAD#${threadId}`);
+          else
+            await this.chatModel.update(
+              { pk: `USER#${peerId}`, sk: `THREAD#${threadId}` },
+              { threadName: 'Thành viên đã xóa', threadAvatar: '' },
+            );
+        }
+      }
+    } while (cursor);
+    if (deleteFamily) await purgePartition(`THREAD#FAMILY_${familyId}`);
+    await purgePartition(`USER#${userId}`);
   }
 
   /**
@@ -121,12 +257,20 @@ export class ChatService implements OnModuleInit {
         if (userIds.length > 0) {
           const edges: { pk: string; lastReadMessageId?: string }[] = [];
           for (let i = 0; i < userIds.length; i += 100) {
-            let keys = userIds.slice(i, i + 100).map(id => ({ pk: `USER#${id}`, sk: `THREAD#${threadId}` }));
+            let keys = userIds
+              .slice(i, i + 100)
+              .map((id) => ({ pk: `USER#${id}`, sk: `THREAD#${threadId}` }));
             for (let attempt = 0; keys.length && attempt < 3; attempt++) {
-              if (attempt) await new Promise(resolve => setTimeout(resolve, attempt * 25));
+              if (attempt)
+                await new Promise((resolve) =>
+                  setTimeout(resolve, attempt * 25),
+                );
               const page = await this.chatModel.batchGet(keys);
               edges.push(...page);
-              keys = (page.unprocessedKeys ?? []).map(key => ({pk: key.pk, sk: key.sk}));
+              keys = (page.unprocessedKeys ?? []).map((key) => ({
+                pk: key.pk,
+                sk: key.sk,
+              }));
             }
           }
           edges.forEach((edge) => {
@@ -178,6 +322,38 @@ export class ChatService implements OnModuleInit {
     metadata?: Record<string, any>,
     replyToMessageId?: string,
   ) {
+    if (senderId === 'SYSTEM') {
+      const familyId = threadId.startsWith('FAMILY_') ? threadId.slice(7) : '';
+      if (
+        !familyId ||
+        !(await this.prisma.family.findUnique({
+          where: { id: familyId },
+          select: { id: true },
+        }))
+      )
+        throw new NotFoundException('NOT_FOUND_FAMILY');
+    } else {
+      const sender = await this.prisma.user.findUnique({
+        where: { id: senderId },
+        select: { familyId: true },
+      });
+      if (!sender?.familyId) throw new ForbiddenException();
+      if (threadId.startsWith('FAMILY_')) {
+        if (threadId !== `FAMILY_${sender.familyId}`)
+          throw new ForbiddenException();
+      } else {
+        const ids = threadId.split('_');
+        if (
+          ids.length !== 2 ||
+          ids[0] === ids[1] ||
+          !ids.includes(senderId) ||
+          (await this.prisma.user.count({
+            where: { id: { in: ids }, familyId: sender.familyId },
+          })) !== 2
+        )
+          throw new ForbiddenException();
+      }
+    }
     try {
       const messageId = uuidv4();
       const timestamp = new Date().toISOString();
@@ -296,7 +472,11 @@ export class ChatService implements OnModuleInit {
       // 4. Bắn sự kiện Socket
       this.eventsGateway.broadcastNewMessage(threadId, messageData);
       if (['TEXT', 'AUDIO', 'IMAGE', 'VIDEO'].includes(type)) {
-        void this.queueMessageNotifications(senderId, threadId, messageId).catch(() => {
+        void this.queueMessageNotifications(
+          senderId,
+          threadId,
+          messageId,
+        ).catch(() => {
           this.logger.warn('Chat push could not be queued');
         });
       }
@@ -321,7 +501,11 @@ export class ChatService implements OnModuleInit {
     }
   }
 
-  private async queueMessageNotifications(senderId: string, threadId: string, messageId: string) {
+  private async queueMessageNotifications(
+    senderId: string,
+    threadId: string,
+    messageId: string,
+  ) {
     const sender = await this.prisma.user.findUnique({
       where: { id: senderId },
       select: { familyId: true, name: true, status: true },
@@ -329,7 +513,8 @@ export class ChatService implements OnModuleInit {
     if (!sender?.familyId || sender.status !== 'ACTIVE') return;
     const direct = threadId.split('_');
     const isFamily = threadId === `FAMILY_${sender.familyId}`;
-    if (!isFamily && (direct.length !== 2 || !direct.includes(senderId))) return;
+    if (!isFamily && (direct.length !== 2 || !direct.includes(senderId)))
+      return;
     const recipients = await this.prisma.user.findMany({
       where: {
         familyId: sender.familyId,
@@ -338,13 +523,20 @@ export class ChatService implements OnModuleInit {
       },
       select: { id: true },
     });
-    await Promise.all(recipients.map(({ id }) => this.notifications.queuePush({
-      userId: id,
-      title: 'Tin nhắn mới',
-      body: `${sender.name} vừa gửi tin nhắn.`,
-      template: { key: 'CHAT_MESSAGE', params: { sender: sender.name } },
-      data: { type: 'CHAT_MESSAGE', threadId, messageId },
-    }, `chat-${messageId}-${id}`)));
+    await Promise.all(
+      recipients.map(({ id }) =>
+        this.notifications.queuePush(
+          {
+            userId: id,
+            title: 'Tin nhắn mới',
+            body: `${sender.name} vừa gửi tin nhắn.`,
+            template: { key: 'CHAT_MESSAGE', params: { sender: sender.name } },
+            data: { type: 'CHAT_MESSAGE', threadId, messageId, senderId },
+          },
+          `chat-${messageId}-${id}`,
+        ),
+      ),
+    );
   }
 
   /**
@@ -445,6 +637,24 @@ export class ChatService implements OnModuleInit {
    */
   async verifyUserInThread(userId: string, threadId: string): Promise<boolean> {
     try {
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { familyId: true },
+      });
+      if (!user?.familyId) return false;
+      if (threadId.startsWith('FAMILY_')) {
+        if (threadId !== `FAMILY_${user.familyId}`) return false;
+      } else {
+        const ids = threadId.split('_');
+        if (ids.length !== 2 || !ids.includes(userId) || ids[0] === ids[1])
+          return false;
+        if (
+          (await this.prisma.user.count({
+            where: { id: { in: ids }, familyId: user.familyId },
+          })) !== 2
+        )
+          return false;
+      }
       const record = await this.chatModel.get({
         pk: `USER#${userId}`,
         sk: `THREAD#${threadId}`,

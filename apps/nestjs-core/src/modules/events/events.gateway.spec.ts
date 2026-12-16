@@ -61,13 +61,10 @@ describe('EventsGateway call signaling', () => {
     notifications as never,
   );
 
-  it('routes family messages and receipts to the canonical room with thread identity', () => {
-    gateway.broadcastNewMessage('FAMILY_f1', { messageId: 'm1' });
-    gateway.broadcastMessageRead('FAMILY_f1', 'k1', 'm1');
-    expect(to.mock.calls).toEqual([
-      [['thread:FAMILY_f1']],
-      [['thread:FAMILY_f1']],
-    ]);
+  it('routes family messages and receipts only to current members with thread identity', async () => {
+    await gateway.broadcastNewMessage('FAMILY_f1', { messageId: 'm1' });
+    await gateway.broadcastMessageRead('FAMILY_f1', 'k1', 'm1');
+    expect(to.mock.calls).toEqual([[['USER#kid-1']], [['USER#kid-1']]]);
     expect(roomEmit).toHaveBeenCalledWith('receive_message', {
       threadId: 'FAMILY_f1',
       messageId: 'm1',

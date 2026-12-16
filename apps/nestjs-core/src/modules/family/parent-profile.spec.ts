@@ -24,6 +24,7 @@ describe('Family parent profiles', () => {
   };
   const tx = {
     user: {
+      findUniqueOrThrow: jest.fn().mockResolvedValue({ avatarUrl: null }),
       findUnique: jest.fn(),
       findFirst: jest.fn(),
       create: jest.fn(),
@@ -33,7 +34,15 @@ describe('Family parent profiles', () => {
       delete: jest.fn(),
     },
     family: { delete: jest.fn() },
-    assignedChore: { updateMany: jest.fn() },
+    assignedChore: {
+      updateMany: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    callLog: { findMany: jest.fn().mockResolvedValue([]) },
+    shopItem: { updateMany: jest.fn() },
+    choreReminderDelivery: { deleteMany: jest.fn() },
+    choreOverdueNotice: { deleteMany: jest.fn() },
+    profileDeletion: { create: jest.fn() },
     $queryRaw: jest.fn(),
   };
   const prisma = { ...tx, $transaction: jest.fn((work) => work(tx)) };

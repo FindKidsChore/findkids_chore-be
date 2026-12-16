@@ -29,15 +29,25 @@ export class AchievementNoticesService {
       });
       for (const row of rows) {
         try {
-          this.events.emitToFamily(
-            row.familyId,
-            row.code ? 'achievement_unlocked' : 'achievement_progress_updated',
-            {
-              eventId: row.id,
-              kidId: row.userId,
-              code: row.code,
-            },
-          );
+          const user = await this.prisma.user.findFirst({
+            where: { id: row.userId, familyId: row.familyId },
+            select: { id: true },
+          });
+          if (
+            user &&
+            (await this.events.emitToFamily(
+              row.familyId,
+              row.code
+                ? 'achievement_unlocked'
+                : 'achievement_progress_updated',
+              {
+                eventId: row.id,
+                kidId: row.userId,
+                code: row.code,
+              },
+            )) === false
+          )
+            throw new Error('REALTIME_PENDING');
           await this.prisma.achievementNotice.update({
             where: { id: row.id },
             data: { socketSentAt: new Date() },

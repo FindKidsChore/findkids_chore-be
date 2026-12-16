@@ -103,6 +103,7 @@ describe('Achievement rules and delivery', () => {
       code: 'FIRST_STEP',
     };
     const tx: any = {
+      user: { findFirst: jest.fn().mockResolvedValue({ id: 'kid' }) },
       achievementNotice: {
         findMany: jest.fn().mockResolvedValue([row]),
         update: jest.fn(),

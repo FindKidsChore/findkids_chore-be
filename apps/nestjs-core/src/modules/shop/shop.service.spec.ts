@@ -200,7 +200,7 @@ describe('ShopService', () => {
       expect(mockNotifications.queuePush).toHaveBeenCalledWith(
         expect.objectContaining({
           userId: 'parent-1',
-          data: { type: 'REWARD_REDEEMED' },
+          data: { type: 'REWARD_REDEEMED', kidId },
         }),
       );
       expect(mockEvents.emitToFamily).toHaveBeenCalledWith(

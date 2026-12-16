@@ -36,6 +36,7 @@ model Family {
   shopItems      ShopItem[]
   insights       Insight[]
   callLogs       CallLog[]
+  achievementNotices AchievementNotice[]
 }
 
 enum CallMediaType {
@@ -145,6 +146,8 @@ model User {
   choreAssignmentBatches ChoreAssignmentBatch[]
   inventory       Inventory[] // Kho đồ cá nhân của người dùng
   achievements    Achievement[] // Danh sách thành tựu đạt được
+  achievementContributions AchievementContribution[]
+  achievementNotices AchievementNotice[]
   transactions    Transaction[] // Lịch sử giao dịch (cộng/trừ sao)
   insights        Insight[] // Nhận xét của AI về bé
   inviteCode      InviteCode?     @relation("UserInviteCode") // Mã mời riêng của user này
@@ -441,6 +444,7 @@ model Achievement {
 model AchievementContribution {
   id String @id @default(uuid())
   userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   eventKey String
   completed Int @default(0)
   morning Int @default(0)
@@ -457,6 +461,8 @@ model AchievementNotice {
   id String @id @default(uuid())
   userId String
   familyId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
   code String?
   socketSentAt DateTime?
   pushQueuedAt DateTime?
@@ -464,6 +470,24 @@ model AchievementNotice {
   createdAt DateTime @default(now())
   @@index([socketSentAt, createdAt])
   @@index([pushQueuedAt, pushAfter])
+}
+
+// Survives deletion of its subject. Contains identifiers/owned media references only.
+model ProfileDeletion {
+  id String @id @default(uuid())
+  userId String @unique
+  familyId String
+  deleteFamily Boolean @default(false)
+  manifest Json
+  steps Json @default("{}")
+  status String @default("PENDING")
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now())
+  leaseUntil DateTime?
+  lastError String?
+  createdAt DateTime @default(now())
+  completedAt DateTime?
+  @@index([status, nextAttemptAt])
 }
 
 enum InsightType {

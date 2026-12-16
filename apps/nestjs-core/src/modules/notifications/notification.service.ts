@@ -39,6 +39,8 @@ export class NotificationService {
    * @returns {Promise<void>}
    */
   async queuePush(payload: SendPushPayload, jobId?: string) {
+    // Store no device tokens in jobs: the worker resolves current recipients and
+    // source existence at delivery time so profile deletion can invalidate them.
     await this.notificationQueue.add('send-push', payload, {
       ...(jobId ? { jobId, removeOnComplete: { age: 7 * 86400 } } : {}),
       attempts: 3,
