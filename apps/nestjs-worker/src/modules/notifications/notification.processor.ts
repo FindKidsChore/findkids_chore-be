@@ -4,6 +4,7 @@ import { Job } from 'bullmq';
 import { EmailService } from './email.service';
 import { PushService } from './push.service';
 import { SendEmailPayload, SendPushPayload } from '@findkids/ts-types';
+import { ChoreOverdueProcessor } from './chore-overdue.processor';
 
 @Processor('notifications')
 export class NotificationProcessor extends WorkerHost {
@@ -12,6 +13,7 @@ export class NotificationProcessor extends WorkerHost {
   constructor(
     private readonly emailService: EmailService,
     private readonly pushService: PushService,
+    private readonly choreOverdue: ChoreOverdueProcessor,
   ) {
     super();
   }
@@ -31,6 +33,9 @@ export class NotificationProcessor extends WorkerHost {
     );
 
     switch (job.name) {
+      case 'chore-overdue':
+        await this.choreOverdue.process(job.data.choreId, job.data.version);
+        break;
       case 'send-email': {
         const emailPayload = job.data as SendEmailPayload;
         if (emailPayload.otp) {
@@ -47,7 +52,11 @@ export class NotificationProcessor extends WorkerHost {
           // Bóc tách OTP từ chuỗi HTML được gửi qua queue
           const match = emailPayload.html?.match(/<strong>(\d+)<\/strong>/);
           if (match && match[1]) {
-            await this.emailService.sendOtpEmail(emailPayload.to, match[1], 'vi');
+            await this.emailService.sendOtpEmail(
+              emailPayload.to,
+              match[1],
+              'vi',
+            );
             break;
           }
         }

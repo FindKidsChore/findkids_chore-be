@@ -5,6 +5,7 @@ export const envSchema = z.object({
     .enum(['development', 'staging', 'production'])
     .default('development'),
   AI_GRPC_URL: z.string().default('localhost:50051'),
+  CHORE_OVERDUE_ENABLED: z.enum(['true', 'false']).default('false'),
   AI_REQUEST_TIMEOUT_MS: z.coerce
     .number()
     .int()

@@ -52,6 +52,24 @@ logs/
 *.log
 
 plans/
-docs/
+/docs/*
+!/docs/04-Bao_Cao_Chuyen_Sau/
+/docs/04-Bao_Cao_Chuyen_Sau/*
+!/docs/04-Bao_Cao_Chuyen_Sau/13-android-lock-screen-calls.md
+!/docs/api-specs/
+/docs/api-specs/*
+!/docs/api-specs/call-actions.openapi.json
+!/docs/api-specs/chores.openapi.json
+!/docs/api-specs/achievements.openapi.json
+!/docs/03-Thiet_Ke_Tinh_Nang/
+/docs/03-Thiet_Ke_Tinh_Nang/*
+!/docs/03-Thiet_Ke_Tinh_Nang/UC_ChoreOverdue/
+!/docs/03-Thiet_Ke_Tinh_Nang/UC_Achievements/
+!/docs/03-Thiet_Ke_Tinh_Nang/UC_ChoreApprove/
+/docs/03-Thiet_Ke_Tinh_Nang/UC_ChoreApprove/*
+!/docs/03-Thiet_Ke_Tinh_Nang/UC_ChoreApprove/activity_diagram.puml
+!/docs/03-Thiet_Ke_Tinh_Nang/UC_ChoreSubmit/
+/docs/03-Thiet_Ke_Tinh_Nang/UC_ChoreSubmit/*
+!/docs/03-Thiet_Ke_Tinh_Nang/UC_ChoreSubmit/activity_diagram.puml
 outputs/
 deploy

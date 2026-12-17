@@ -1,5 +1,16 @@
 # CHORE MODULE CONTEXT
 
+## Hạn và phạt sao (14/12/2026)
+
+- `penaltyEnabled` mặc định false; Worker còn có công tắc `CHORE_OVERDUE_ENABLED=false`. Migration mới phải áp dụng trước Core/Worker mới, không phạt hồi tố.
+- `deadlineTime` cho lịch lặp; `retryDueDate` cho hạn làm lại giữ nguyên `dueDate` của ngày phát sinh. Phụ huynh từ chối phải chọn hạn >= 30 phút trong 08:00–21:00 giờ Việt Nam; gợi ý 60 phút không tự xác nhận.
+- Ba lần nhắc có audit duy nhất theo lượt/version/sequence, cách nhau >= 10 phút; không đếm mock/không token/tắt push/lỗi provider. Worker khóa cùng thứ tự lịch lặp → lượt → số dư.
+- `EXPIRED` là kết thúc lượt sau ba lần nhắc và thời gian phản hồi; số thực trừ = min(sao nhiệm vụ, số dư). Không âm, không thu bù; số dư 0 chỉ lưu kết quả lượt, không ghi Ledger amount 0.
+- `submittedAt` ghi khi chuyển duyệt; lease trước AI ngăn phạt trong khi suy luận, `WAITING_APPROVAL` không bị phạt. Từ chối/gia hạn tăng `penaltyVersion` và reset chu kỳ. Lượt EXPIRED không nộp/duyệt thưởng/sửa/xóa theo luồng thường.
+- Giao dịch phạt ghi outbox trong PostgreSQL: một dòng realtime chung gia đình (`CHORE_REALTIME_UPDATED`, hạn gửi ngay) và hai dòng push kết quả cho bé/phụ huynh (theo giờ thức). Core quét realtime riêng mỗi giây, không chờ Redis/push và không hoãn theo giờ ngủ; push giữ lượt quét/retry riêng. `chore_updated` có `id`, `kidId`, `eventId`, `status: EXPIRED`. Socket-only cho tiến độ nhắc (`CHORE_REMINDER_RECORDED`) cũng đi qua lượt realtime. Có thể nhận trùng; client tải lại API, cập nhật số dư khi EXPIRED và khi reconnect, không tự trừ sao từ payload socket.
+- Không đổi schema hoặc REST contract. Khi phát hành cần nâng cấp toàn bộ Core trước Worker để Core hiểu loại outbox realtime mới. Rollback: quay Worker trước, cho Core mới xử lý hết các dòng realtime rồi mới hạ Core; giữ Ledger/audit. Hai dòng push kết quả dùng chung một ID realtime qua upsert trong giao dịch để không tạo hai sự kiện gia đình.
+- Thiết kế và kiểm chứng: `docs/03-Thiet_Ke_Tinh_Nang/UC_ChoreOverdue/implementation-status.md`.
+
 ## 1. Mô tả Module
 
 Quản lý các nghiệp vụ liên quan đến Việc nhà (Chore) của ứng dụng FindKids Chore.

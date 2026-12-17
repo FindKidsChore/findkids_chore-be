@@ -9,7 +9,7 @@ import {
 import type { RawBodyRequest } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Request } from 'express';
-import { WebhookReceiver } from 'livekit-server-sdk';
+import { RoomServiceClient, WebhookReceiver } from 'livekit-server-sdk';
 
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { RedisService } from '../../shared/redis/redis.service';
@@ -50,6 +50,25 @@ export class CallWebhookController {
       );
       const roomName = event.room?.name;
       if (!roomName) return { received: true };
+      if (event.event === 'participant_joined' && event.participant?.identity) {
+        const id = event.participant.identity;
+        const current = await this.prisma.user.findUnique({
+          where: { id },
+          select: { id: true },
+        });
+        if (!current) {
+          const url = this.config.get<string>('LIVEKIT_URL');
+          if (!url) throw new Error('LIVEKIT_UNAVAILABLE');
+          await new RoomServiceClient(
+            url.replace(/^ws/, 'http'),
+            apiKey,
+            apiSecret,
+          ).removeParticipant(roomName, id, {
+            revokeTokenTs: BigInt(Math.floor(Date.now() / 1000) + 1),
+          });
+          return { received: true };
+        }
+      }
       const callId = await this.redis.get(`call:room:${roomName}`);
       if (!callId) return { received: true };
 

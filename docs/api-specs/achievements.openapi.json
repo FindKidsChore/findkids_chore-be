@@ -1,0 +1,228 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/achievements/me": {
+      "get": {
+        "operationId": "AchievementsController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AchievementCollectionDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Role or family membership required"
+          },
+          "404": {
+            "description": "Kid or achievement not found in authenticated scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the current kid achievement collection",
+        "tags": ["Achievements"]
+      }
+    },
+    "/api/v1/achievements/kids/{kidId}": {
+      "get": {
+        "operationId": "AchievementsController_kid",
+        "parameters": [
+          {
+            "name": "kidId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AchievementCollectionDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Role or family membership required"
+          },
+          "404": {
+            "description": "Kid or achievement not found in authenticated scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Parent views achievements of a kid in their family",
+        "tags": ["Achievements"]
+      }
+    },
+    "/api/v1/achievements/me/{code}/seen": {
+      "patch": {
+        "operationId": "AchievementsController_seen",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AchievementSeenDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Role or family membership required"
+          },
+          "404": {
+            "description": "Kid or achievement not found in authenticated scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Acknowledge an unlocked achievement, idempotently",
+        "tags": ["Achievements"]
+      }
+    }
+  },
+  "info": {
+    "title": "Achievements",
+    "description": "",
+    "version": "1",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "AchievementDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "assetKey": {
+            "type": "string"
+          },
+          "imageUrl": {
+            "type": "string"
+          },
+          "target": {
+            "type": "number"
+          },
+          "progress": {
+            "type": "number"
+          },
+          "unlocked": {
+            "type": "boolean"
+          },
+          "isNew": {
+            "type": "boolean"
+          },
+          "unlockedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "description",
+          "group",
+          "assetKey",
+          "imageUrl",
+          "target",
+          "progress",
+          "unlocked",
+          "isNew",
+          "unlockedAt"
+        ]
+      },
+      "AchievementCollectionDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "unlockedCount": {
+            "type": "number"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AchievementDto"
+            }
+          }
+        },
+        "required": ["total", "unlockedCount", "items"]
+      },
+      "AchievementSeenDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "seenAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["code", "seenAt"]
+      }
+    }
+  }
+}

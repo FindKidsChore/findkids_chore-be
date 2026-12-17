@@ -61,3 +61,23 @@ Module Family chịu trách nhiệm quản lý thông tin Gia đình và các th
 - Chủ gia đình cấp lại mã cho hồ sơ phụ huynh đăng nhập bằng mã, kể cả sau khi hồ sơ đã tham gia. Hồ sơ có email và chủ gia đình dùng luồng đăng nhập tài khoản. Mã phụ huynh được tiêu thụ trong giao dịch để chỉ dùng một lần.
 - Chỉ chủ gia đình được xóa hồ sơ phụ huynh hoặc bé thuộc gia đình qua `DELETE /api/v1/family/parents/:parentId` và `DELETE /api/v1/family/members/:childId`. Xóa một phụ huynh thành viên sẽ chuyển các nhiệm vụ đã giao sang chủ gia đình. Xóa hồ sơ bé sẽ xóa dữ liệu liên quan theo các khóa ngoại hiện có.
 - Khi chủ gia đình tự xóa, Backend chuyển quyền và nhiệm vụ cho phụ huynh thay thế có email đã xác thực trước khi xóa. Nếu gia đình còn thành viên và chưa có người thay thế, API trả `409`.
+
+## Xóa hồ sơ và thu hồi truy cập (16/12/2026)
+
+- Người thay thế chủ cần ACTIVE và email đã xác minh. `prepareProfileDeletion` ghi manifest tối thiểu và outbox `ProfileDeletion` cùng transaction xóa; snapshot không chứa token/mật khẩu và loại bỏ query string của URL media. Huy hiệu/contribution/notice có FK cascade. Notice nhắc việc và audit liên quan được dọn theo đúng chore ID; không xóa audit của nhiệm vụ được chuyển sang phụ huynh khác.
+- Phần thưởng riêng từng được người khác mua sẽ được chuyển thành phần thưởng chung trước khi xóa bé, giữ Inventory của họ.
+- Core xử lý outbox mỗi 2 giây: lease 5 phút bằng PostgreSQL `FOR UPDATE SKIP LOCKED`, checkpoint riêng từng bước realtime/session/call/chat/media. Các bước thu hồi độc lập vẫn được thử khi một bước khác lỗi. Retry lùi dần tối đa 1 giờ, 10 lần rồi FAILED. Lease hết hạn tự được tiếp tục sau restart.
+- Socket handshake và từng packet kiểm tra tài khoản/phiên hiện tại; mỗi replica rà lại socket cục bộ mỗi 2 giây. Broadcast gia đình/chat dùng danh sách User hiện tại để chọn room cá nhân. Luồng phát token/gia hạn kiểm tra lại chủ thể sau khi tạo khóa để xử lý việc xóa chạy đồng thời.
+- Chat/media được quét cuối sau 16 phút để chờ request và presigned upload 15 phút hết hiệu lực. Thread cần dọn được ghi bền vững trước khi xóa cạnh DynamoDB. Giữ lịch sử chung khi còn người dùng; xóa partition cá nhân, và xóa thread/media khi không còn người cần lịch sử. Chặn đọc/ghi ngoài scope; trò chuyện với người đã xóa chỉ đọc và đánh dấu đã đọc.
+- S3 chỉ dọn prefix chứng minh thuộc tài khoản/nhiệm vụ/thread được xóa trong bucket cấu hình. Bỏ qua object còn tham chiếu trong User/AssignedChore/ShopItem hoặc lịch sử chat được giữ; không xóa ảnh huy hiệu/template hoặc URL ngoài hệ thống. Asset bucket kiểu cũ không rõ chủ sở hữu được đánh dấu REVIEW_REQUIRED, không báo đã hoàn tất.
+- LiveKit: bỏ participant kèm `revokeTokenTs`, kết thúc direct call và giữ group còn người khác; CAS khi cập nhật session Redis tránh ghi đè heartbeat mới. Token mới có TTL 5 phút; webhook loại chủ thể không còn trong DB khi join lại. Cần server LiveKit hỗ trợ tùy chọn thu hồi token và webhook hoạt động.
+- Thành công DELETE vẫn trả response cũ sau transaction PostgreSQL; không có field/API mới cho Mobile, nên không cần đổi kiểu Orval. Tác vụ ngoài DB có thể còn PENDING/RETRY/FAILED/REVIEW_REQUIRED; không coi response DELETE là chứng nhận đã xóa xong file.
+
+### Vận hành
+
+- Migration mới: `20261216120000_profile_deletion`. FK tạo NOT VALID để không tự xóa orphan lịch sử; vẫn kiểm soát ghi mới và cascade ngay.
+- `node scripts/profile-deletion-maintenance.cjs`: dry-run số orphan và số job theo trạng thái, không in thông tin cá nhân.
+- `--apply`: chỉ cho local ngoài production; backup JSONL theo batch vào `outputs/profile-deletion/` (gitignored), fsync trước commit xóa, rồi validate FK. Dọn lỗi có thể chạy lại sau dry-run; dữ liệu đã xóa chỉ phục hồi từ backup.
+- `--retry=<deletion-id> --apply`: chạy lại job FAILED, giữ checkpoint hoàn tất. REVIEW_REQUIRED cần đối soát ownership trước, không tự retry để ép xóa.
+- Không xóa `ProfileDeletion` pending/failed khi rollback app. Bản ghi hoàn tất giữ ID tối thiểu cho phân quyền đọc lịch sử người đã xóa; manifest được dọn khi hoàn tất. Không chạy migration/deploy production trong phiên triển khai này.
+- Kiểm thử: `profile-deletion.postgres.integration.cjs`, `profile-deletion.redis.integration.cjs`, các spec cleanup/resources/auth và HTTP. PostgreSQL dùng schema tạm riêng; Redis chỉ tạo/xóa khóa fixture UUID. DynamoDB/S3/LiveKit/Firebase trong test resource là mock, chưa phải kiểm thử xóa tài nguyên production.

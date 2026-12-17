@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { LedgerService } from './ledger.service';
+import { achievementPersistenceFixture } from '../achievements/achievement-test.fixture';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { BadRequestException } from '@nestjs/common';
 import { TransactionType } from '@prisma/client';
@@ -9,6 +10,8 @@ describe('LedgerService', () => {
   let prisma: PrismaService;
 
   const mockPrisma = {
+    ...achievementPersistenceFixture(),
+    $queryRaw: jest.fn().mockResolvedValue([]),
     user: {
       update: jest.fn(),
       findUnique: jest.fn(),
@@ -41,7 +44,10 @@ describe('LedgerService', () => {
   describe('getHistory', () => {
     it.each([
       [undefined, {}],
-      ['CHORES', { type: 'EARN', referenceId: { not: null } }],
+      [
+        'CHORES',
+        { type: { in: ['EARN', 'PENALTY'] }, referenceId: { not: null } },
+      ],
       ['REWARDS', { type: 'SPEND' }],
       ['MANUAL', { type: { in: ['EARN', 'PENALTY'] }, referenceId: null }],
     ])(
@@ -173,7 +179,7 @@ describe('LedgerService', () => {
       );
 
       expect(mockPrisma.user.update).toHaveBeenCalledWith({
-        where: { id: userId, familyId },
+        where: { id: userId, familyId, starBalance: { gte: amount } },
         data: { starBalance: { decrement: amount } },
       });
       expect(mockPrisma.transaction.create).toHaveBeenCalledWith({

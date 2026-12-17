@@ -8,6 +8,7 @@ import { PromiseListener } from './promise.listener';
 import { IntentListener } from './intent.listener';
 import { BullModule } from '@nestjs/bullmq';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { ChatThreadGuard } from './chat-thread.guard';
 
 @Module({
   imports: [
@@ -28,7 +29,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
     }),
   ],
   controllers: [ChatController],
-  providers: [ChatService, PromiseListener, IntentListener],
+  providers: [ChatService, PromiseListener, IntentListener, ChatThreadGuard],
   exports: [ChatService],
 })
 export class ChatModule {}

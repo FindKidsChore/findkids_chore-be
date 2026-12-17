@@ -4,6 +4,7 @@ import { PrismaService } from '../../shared/prisma/prisma.service';
 import { EventsGateway } from '../events/events.gateway';
 import { NotificationService } from '../notifications/notification.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { achievementPersistenceFixture } from '../achievements/achievement-test.fixture';
 import {
   BadRequestException,
   ConflictException,
@@ -62,6 +63,9 @@ describe('Chore AI review and atomic award', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    Object.assign(prisma, achievementPersistenceFixture());
+    prisma.user.update.mockResolvedValue({ starBalance: 5 });
+    prisma.transaction.create.mockResolvedValue({ id: 'ledger-1' });
     notifications.queuePush.mockResolvedValue(undefined);
     ai.twoTierEnabled = false;
     prisma.assignedChore.findMany.mockResolvedValue([]);
@@ -288,7 +292,7 @@ describe('Chore AI review and atomic award', () => {
     );
     expect(prisma.assignedChore.findMany).toHaveBeenCalledWith({
       where: expect.objectContaining({
-        status: { in: ['APPROVED', 'WAITING_APPROVAL'] },
+        status: { in: ['APPROVED', 'WAITING_APPROVAL', 'EXPIRED'] },
       }),
       select: { dueDate: true },
     });
@@ -310,6 +314,14 @@ describe('Chore AI review and atomic award', () => {
     record.dueDate = new Date(2026, 10, 1);
     prisma.assignedChore.update.mockResolvedValue(record);
     prisma.assignedChore.updateMany.mockResolvedValue({ count: 1 });
+    prisma.assignedChore.findMany.mockResolvedValue([
+      {
+        ...record,
+        id: 'instance',
+        penaltyVersion: 1,
+        dueDate: new Date(2026, 10, 28),
+      },
+    ]);
     await service.updateChore(
       'p1',
       'f1',
@@ -320,11 +332,15 @@ describe('Chore AI review and atomic award', () => {
     );
     expect(prisma.assignedChore.update).toHaveBeenCalledWith({
       where: { id: 'c1' },
-      data: { title: 'Tên mới' },
+      data: expect.objectContaining({ title: 'Tên mới' }),
     });
     expect(prisma.assignedChore.updateMany).toHaveBeenCalledWith({
-      where: { familyId: 'f1', baseChoreId: 'c1', status: 'PENDING' },
-      data: { title: 'Tên mới' },
+      where: { id: 'instance', status: 'PENDING', updatedAt: record.updatedAt },
+      data: expect.objectContaining({
+        title: 'Tên mới',
+        penaltyVersion: 2,
+        reminderCount: 0,
+      }),
     });
   });
 

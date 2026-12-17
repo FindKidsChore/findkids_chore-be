@@ -221,6 +221,8 @@ export class ChoreController {
   @Put(':id/review')
   @ApiOperation({
     summary: 'Review a submission or directly confirm completion (Parent only)',
+    description:
+      'Rejecting a submission requires a parent-selected retryDueDate at least 30 minutes ahead, within 08:00–21:00 Vietnam time. The original occurrence date is retained. Awaiting review is exempt from overdue penalties.',
   })
   @ApiResponse({
     status: 200,

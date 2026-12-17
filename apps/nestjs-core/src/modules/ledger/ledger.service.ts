@@ -1,6 +1,8 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { TransactionType, Prisma } from '@prisma/client';
+import { recordAchievement } from '../achievements/achievement-recording';
+import { randomUUID } from 'node:crypto';
 
 /**
  * Service quản lý các nghiệp vụ tiền tệ số (Sao) của hệ thống.
@@ -31,6 +33,42 @@ export class LedgerService {
     description?: string,
     referenceId?: string,
     type: TransactionType = 'EARN',
+  ): Promise<{
+    user: import('@prisma/client').User;
+    transaction: import('@prisma/client').Transaction;
+  }> {
+    if ('$transaction' in tx) {
+      return tx.$transaction((client) =>
+        this.awardStarsInTransaction(
+          client,
+          familyId,
+          userId,
+          amount,
+          description,
+          referenceId,
+          type,
+        ),
+      );
+    }
+    return this.awardStarsInTransaction(
+      tx,
+      familyId,
+      userId,
+      amount,
+      description,
+      referenceId,
+      type,
+    );
+  }
+
+  private async awardStarsInTransaction(
+    tx: Prisma.TransactionClient,
+    familyId: string,
+    userId: string,
+    amount: number,
+    description?: string,
+    referenceId?: string,
+    type: TransactionType = 'EARN',
   ) {
     if (amount <= 0)
       throw new BadRequestException('BAD_REQUEST_AMOUNT_POSITIVE');
@@ -54,6 +92,11 @@ export class LedgerService {
       },
     });
 
+    await recordAchievement(tx, userId, familyId, {
+      eventKey: `ledger:${transaction.id}`,
+      earned: type === 'EARN' ? amount : 0,
+      balance: user.starBalance,
+    });
     return { user, transaction };
   }
 
@@ -80,6 +123,38 @@ export class LedgerService {
     referenceId?: string,
     type: TransactionType = 'SPEND',
   ) {
+    if ('$transaction' in tx)
+      return tx.$transaction((client) =>
+        this.spendStarsInTransaction(
+          client,
+          familyId,
+          userId,
+          amount,
+          description,
+          referenceId,
+          type,
+        ),
+      );
+    return this.spendStarsInTransaction(
+      tx,
+      familyId,
+      userId,
+      amount,
+      description,
+      referenceId,
+      type,
+    );
+  }
+
+  private async spendStarsInTransaction(
+    tx: Prisma.TransactionClient,
+    familyId: string,
+    userId: string,
+    amount: number,
+    description?: string,
+    referenceId?: string,
+    type: TransactionType = 'SPEND',
+  ) {
     if (amount <= 0) throw new BadRequestException('Amount must be positive');
 
     // Need to read first to prevent negative balance
@@ -90,7 +165,7 @@ export class LedgerService {
     }
 
     const updatedUser = await tx.user.update({
-      where: { id: userId, familyId },
+      where: { id: userId, familyId, starBalance: { gte: amount } },
       data: {
         starBalance: { decrement: amount },
       },
@@ -107,6 +182,10 @@ export class LedgerService {
       },
     });
 
+    await recordAchievement(tx, userId, familyId, {
+      eventKey: `ledger:${transaction.id}`,
+      balance: updatedUser.starBalance,
+    });
     return { user: updatedUser, transaction };
   }
 
@@ -174,7 +253,9 @@ export class LedgerService {
     };
 
     if (type === 'CHORES') {
-      whereClause.type = TransactionType.EARN;
+      whereClause.type = {
+        in: [TransactionType.EARN, TransactionType.PENALTY],
+      };
       whereClause.referenceId = { not: null };
     } else if (type === 'REWARDS') {
       whereClause.type = TransactionType.SPEND;
@@ -253,12 +334,13 @@ export class LedgerService {
       });
 
       // 2. Add to receiver
-      await tx.user.update({
+      const receiver = await tx.user.update({
         where: { id: receiverId },
         data: { starBalance: { increment: amount } },
       });
 
       // 3. Log transactions
+      const transferId = randomUUID();
       await tx.transaction.createMany({
         data: [
           {
@@ -272,6 +354,7 @@ export class LedgerService {
           {
             familyId,
             userId: receiverId,
+            id: transferId,
             type: TransactionType.TRANSFER,
             amount: amount,
             description: 'Nhận sao',
@@ -280,6 +363,14 @@ export class LedgerService {
         ],
       });
 
+      await recordAchievement(tx, receiverId, familyId, {
+        eventKey: `ledger:${transferId}`,
+        balance: receiver.starBalance,
+      });
+      await recordAchievement(tx, senderId, familyId, {
+        eventKey: `transfer-out:${transferId}`,
+        balance: sender.starBalance - amount,
+      });
       return { success: true };
     });
   }

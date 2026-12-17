@@ -1,4 +1,10 @@
-import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  ForbiddenException,
+  Logger,
+} from '@nestjs/common';
+import { PrismaService } from '../../shared/prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
@@ -19,7 +25,10 @@ export class UploadService {
   private readonly bucketName: string;
   private readonly cloudFrontUrl: string;
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {
     const region = this.configService.get<string>(
       'CLOUD_REGION',
       'ap-southeast-1',
@@ -62,9 +71,14 @@ export class UploadService {
     userId: string,
     dto: PresignedUrlsDto,
   ): Promise<PresignedUrlsResponseDto> {
-    if (!dto.files || dto.files.length === 0) {
+    if (
+      !Array.isArray(dto.files) ||
+      dto.files.length === 0 ||
+      dto.files.length > 20
+    ) {
       throw new BadRequestException('FILES_LIST_REQUIRED');
     }
+    await this.authorizeContext(userId, dto);
 
     const results: PresignedUrlResponseItemDto[] = [];
 
@@ -122,7 +136,9 @@ export class UploadService {
         (choreId && dto.folder === 'chores')
       ) {
         const cId = choreId || 'general';
-        filename = `avatars/chores/${cId}/icon-${timestamp}.${ext}`;
+        filename = choreId
+          ? `avatars/chores/${cId}/icon-${timestamp}.${ext}`
+          : `avatars/users/${userId}/chore-icons/icon-${timestamp}.${ext}`;
       } else {
         // Profile avatar
         filename = `avatars/users/${targetUserId}/avatar-${timestamp}.${ext}`;
@@ -155,5 +171,55 @@ export class UploadService {
       `Generated ${results.length} presigned URLs for user ${userId}`,
     );
     return { data: results };
+  }
+
+  async authorizeContext(userId: string, dto: PresignedUrlsDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, familyId: true, role: true },
+    });
+    if (!user) throw new ForbiddenException();
+    if (dto.targetUserId && dto.targetUserId !== userId) {
+      if (
+        user.role !== 'PARENT' ||
+        !user.familyId ||
+        !(await this.prisma.user.findFirst({
+          where: { id: dto.targetUserId, familyId: user.familyId },
+          select: { id: true },
+        }))
+      )
+        throw new ForbiddenException();
+    }
+    if (
+      dto.choreId &&
+      (!user.familyId ||
+        !(await this.prisma.assignedChore.findFirst({
+          where: {
+            id: dto.choreId,
+            familyId: user.familyId,
+            ...(user.role === 'KID' ? { kidId: userId } : {}),
+          },
+          select: { id: true },
+        })))
+    )
+      throw new ForbiddenException();
+    if (dto.category?.startsWith('chat_')) {
+      const id = dto.threadId;
+      if (!id || !user.familyId) throw new ForbiddenException();
+      if (id.startsWith('FAMILY_')) {
+        if (id !== `FAMILY_${user.familyId}`) throw new ForbiddenException();
+      } else {
+        const ids = id.split('_');
+        if (
+          ids.length !== 2 ||
+          ids[0] === ids[1] ||
+          !ids.includes(userId) ||
+          (await this.prisma.user.count({
+            where: { id: { in: ids }, familyId: user.familyId },
+          })) !== 2
+        )
+          throw new ForbiddenException();
+      }
+    }
   }
 }

@@ -36,6 +36,7 @@ model Family {
   shopItems      ShopItem[]
   insights       Insight[]
   callLogs       CallLog[]
+  achievementNotices AchievementNotice[]
 }
 
 enum CallMediaType {
@@ -145,6 +146,8 @@ model User {
   choreAssignmentBatches ChoreAssignmentBatch[]
   inventory       Inventory[] // Kho đồ cá nhân của người dùng
   achievements    Achievement[] // Danh sách thành tựu đạt được
+  achievementContributions AchievementContribution[]
+  achievementNotices AchievementNotice[]
   transactions    Transaction[] // Lịch sử giao dịch (cộng/trừ sao)
   insights        Insight[] // Nhận xét của AI về bé
   inviteCode      InviteCode?     @relation("UserInviteCode") // Mã mời riêng của user này
@@ -203,6 +206,7 @@ enum ChoreStatus {
   WAITING_APPROVAL // Đã nộp minh chứng, chờ phụ huynh duyệt
   APPROVED // Phụ huynh (hoặc AI) đã duyệt và tặng sao
   REJECTED // Bị từ chối, yêu cầu làm lại
+  EXPIRED // Kết thúc do chưa thực hiện sau ba lần nhắc
 }
 
 enum AiChoreType {
@@ -270,6 +274,22 @@ model AssignedChore {
   description    String? // Ghi chú thêm cho nhiệm vụ
   imageUrl       String? // Đường dẫn ảnh/icon đại diện cho nhiệm vụ
   dueDate        DateTime // Hạn chót hoàn thành
+  deadlineTime   String?
+  penaltyEnabled Boolean @default(false)
+  penaltyVersion Int @default(1)
+  retryDueDate DateTime?
+  submittedAt DateTime?
+  submittedDeadline DateTime?
+  submittedPeriod TimeOfDay?
+  submissionProcessingUntil DateTime?
+  reminderCount Int @default(0)
+  lastReminderAt DateTime?
+  nextReminderAt DateTime?
+  penaltyEligibleAt DateTime?
+  notificationBlockedAt DateTime?
+  penalizedAt DateTime?
+  penaltyPlanned Int?
+  penaltyActual Int?
   requireProof   Boolean     @default(false) // Bắt buộc bé phải chụp hình minh chứng khi nộp
   aiReview       Boolean     @default(false) // Có dùng AI để tự động duyệt hình minh chứng không
   aiChoreType    AiChoreType?
@@ -295,6 +315,28 @@ model AssignedChore {
   @@index([familyId])
   @@index([kidId])
   @@index([baseChoreId, dueDate])
+  @@index([penaltyEnabled, status, nextReminderAt])
+}
+
+// Delivery audit is immutable per cycle; no FK so deleting a chore preserves evidence.
+model ChoreReminderDelivery {
+  choreId String
+  version Int
+  sequence Int
+  acceptedAt DateTime
+  @@id([choreId, version, sequence])
+}
+
+// Durable outbox consumed by Core for authenticated family realtime and recipient push.
+model ChoreOverdueNotice {
+  id String @id
+  familyId String
+  userId String
+  payload Json
+  notBefore DateTime @default(now())
+  attempts Int @default(0)
+  deliveredAt DateTime?
+  @@index([deliveredAt, notBefore])
 }
 
 model ChoreAssignmentBatch {
@@ -390,8 +432,62 @@ model Achievement {
 
   badgeType  String // Loại huy hiệu (VD: "7_DAYS_STREAK", "CHORE_MASTER")
   unlockedAt DateTime @default(now()) // Thời gian đạt được thành tựu
+  seenAt DateTime?
+  ruleVersion Int @default(1)
+  evidence Json?
 
   @@index([userId])
+  @@unique([userId, badgeType])
+}
+
+// Immutable contribution audit; source IDs survive deletion of chores/rewards.
+model AchievementContribution {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventKey String
+  completed Int @default(0)
+  morning Int @default(0)
+  evening Int @default(0)
+  earned Int @default(0)
+  purchases Int @default(0)
+  balance Int @default(0)
+  evidence Json?
+  createdAt DateTime @default(now())
+  @@unique([userId, eventKey])
+}
+
+model AchievementNotice {
+  id String @id @default(uuid())
+  userId String
+  familyId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  code String?
+  socketSentAt DateTime?
+  pushQueuedAt DateTime?
+  pushAfter DateTime @default(now())
+  createdAt DateTime @default(now())
+  @@index([socketSentAt, createdAt])
+  @@index([pushQueuedAt, pushAfter])
+}
+
+// Survives deletion of its subject. Contains identifiers/owned media references only.
+model ProfileDeletion {
+  id String @id @default(uuid())
+  userId String @unique
+  familyId String
+  deleteFamily Boolean @default(false)
+  manifest Json
+  steps Json @default("{}")
+  status String @default("PENDING")
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now())
+  leaseUntil DateTime?
+  lastError String?
+  createdAt DateTime @default(now())
+  completedAt DateTime?
+  @@index([status, nextAttemptAt])
 }
 
 enum InsightType {

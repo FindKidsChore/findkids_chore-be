@@ -16,6 +16,7 @@ import {
 import { AccountStatus, Role, Prisma } from '@prisma/client';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { FamilyMemberAddedEvent } from '../chat/dto/chat.events';
+import { prepareProfileDeletion } from './profile-deletion-write';
 
 const parentProfileSelect = {
   id: true,
@@ -186,6 +187,7 @@ export class FamilyService {
           where: { familyId, parentId: target.id },
           data: { parentId: actorId },
         });
+        await prepareProfileDeletion(tx, targetId, familyId);
         const result = await tx.user.deleteMany({
           where: {
             id: targetId,
@@ -204,6 +206,7 @@ export class FamilyService {
           role: Role.PARENT,
           id: { not: actorId },
           isVerified: true,
+          status: AccountStatus.ACTIVE,
           email: { not: null },
         },
         orderBy: [{ isOwner: 'desc' }, { createdAt: 'asc' }, { id: 'asc' }],
@@ -224,9 +227,11 @@ export class FamilyService {
         });
         if (otherMembers)
           throw new ConflictException('FAMILY_REQUIRES_ACTIVE_PARENT');
+        await prepareProfileDeletion(tx, actorId, familyId, true);
         await tx.family.delete({ where: { id: familyId } });
         return { success: true };
       }
+      await prepareProfileDeletion(tx, actorId, familyId);
       await tx.user.delete({
         where: { id: actorId, role: Role.PARENT, familyId },
       });
@@ -395,6 +400,12 @@ export class FamilyService {
   async deleteKid(parentId: string, kidId: string) {
     return this.prisma.$transaction(async (tx) => {
       const { familyId } = await this.lockFamilyForOwner(tx, parentId);
+      const kid = await tx.user.findFirst({
+        where: { id: kidId, familyId, role: Role.KID },
+        select: { id: true },
+      });
+      if (!kid) throw new NotFoundException('NOT_FOUND_KID_IN_FAMILY');
+      await prepareProfileDeletion(tx, kidId, familyId);
       const { count } = await tx.user.deleteMany({
         where: { id: kidId, familyId, role: Role.KID },
       });

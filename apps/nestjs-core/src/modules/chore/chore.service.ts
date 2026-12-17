@@ -1,4 +1,8 @@
 import {
+  recordAchievement,
+  choreAchievementEvidence,
+} from '../achievements/achievement-recording';
+import {
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -34,6 +38,15 @@ import {
 import { NotificationService } from '../notifications/notification.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Interval } from '@nestjs/schedule';
+import {
+  deadlineOnDay,
+  resetChoreReminders,
+  validRetryDeadline,
+  nextAwake,
+  clampChoreDeadlineTime,
+  clampChoreDueDate,
+  normalizeChoreStartTime,
+} from '@findkids/ts-types';
 import {
   getPetSubmissionDay,
   recordPetTask,
@@ -195,6 +208,37 @@ export class ChoreService {
     dto: Omit<CreateChoreDto, 'kidId'>,
   ) {
     this.validateAiConfig(dto.aiReview, dto.requireProof, dto.aiChoreType);
+    dto = {
+      ...dto,
+      alarmTime:
+        normalizeChoreStartTime(dto.timeOfDay ?? 'ANYTIME', dto.alarmTime) ??
+        undefined,
+    };
+    const selectedDeadline = clampChoreDeadlineTime(
+      dto.timeOfDay ?? 'ANYTIME',
+      dto.deadlineTime,
+      dto.alarmTime,
+    );
+    dto = {
+      ...dto,
+      deadlineTime: clampChoreDeadlineTime(
+        dto.timeOfDay ?? 'ANYTIME',
+        dto.deadlineTime,
+        dto.alarmTime,
+      ),
+      dueDate: (dto.deadlineTime
+        ? deadlineOnDay(
+            new Date(dto.dueDate),
+            dto.timeOfDay ?? 'ANYTIME',
+            selectedDeadline,
+          )
+        : clampChoreDueDate(
+            dto.timeOfDay ?? 'ANYTIME',
+            new Date(dto.dueDate),
+            dto.alarmTime,
+          )
+      ).toISOString(),
+    };
     const catalog = dto.catalogTemplateId
       ? await tx.taskTemplate.findFirst({
           where: { id: dto.catalogTemplateId, title: dto.title },
@@ -210,6 +254,18 @@ export class ChoreService {
       dueDate: new Date(dto.dueDate),
       timeOfDay: dto.timeOfDay,
       alarmTime: dto.alarmTime,
+      deadlineTime:
+        dto.deadlineTime ??
+        { MORNING: '12:00', AFTERNOON: '18:00', EVENING: '21:00' }[
+          dto.timeOfDay ?? 'ANYTIME'
+        ] ??
+        null,
+      penaltyEnabled: dto.penaltyEnabled ?? false,
+      ...resetChoreReminders(
+        new Date(dto.dueDate),
+        dto.timeOfDay ?? 'ANYTIME',
+        dto.penaltyEnabled ?? false,
+      ),
       reminderOffset: dto.reminderOffset ?? 10,
       requireProof: dto.requireProof,
       aiReview: dto.aiReview,
@@ -242,7 +298,26 @@ export class ChoreService {
           kidId,
           repeatSchedule: Prisma.DbNull,
           baseChoreId: chore.id,
-          dueDate: endOfToday,
+          dueDate:
+            data.penaltyEnabled || data.deadlineTime
+              ? deadlineOnDay(
+                  now,
+                  data.timeOfDay ?? 'ANYTIME',
+                  data.deadlineTime,
+                )
+              : endOfToday,
+          ...resetChoreReminders(
+            data.penaltyEnabled || data.deadlineTime
+              ? deadlineOnDay(
+                  now,
+                  data.timeOfDay ?? 'ANYTIME',
+                  data.deadlineTime,
+                )
+              : endOfToday,
+            data.timeOfDay ?? 'ANYTIME',
+            data.penaltyEnabled ?? false,
+            now,
+          ),
         },
       });
     }
@@ -330,7 +405,7 @@ export class ChoreService {
           NOT: { repeatSchedule: { equals: [] } },
           dueDate: { lt: end },
         },
-        { baseChoreId: null, status: { in: ['WAITING_APPROVAL', 'REJECTED'] } },
+        { status: { in: ['WAITING_APPROVAL', 'REJECTED'] } },
       ],
     };
   }
@@ -533,7 +608,19 @@ export class ChoreService {
         : undefined;
       const changed = await tx.assignedChore.updateMany({
         where: this.snapshot(chore),
-        data: day ? { ...data, petSubmittedDay: day } : data,
+        data: {
+          ...data,
+          ...(submittedAt
+            ? {
+                submittedAt,
+                submittedDeadline: chore.retryDueDate ?? chore.dueDate,
+                submittedPeriod: chore.timeOfDay,
+                submissionProcessingUntil: null,
+                nextReminderAt: null,
+              }
+            : {}),
+          ...(day ? { petSubmittedDay: day } : {}),
+        },
       });
       if (changed.count !== 1)
         throw new ConflictException('CHORE_CHANGED_RELOAD');
@@ -564,19 +651,28 @@ export class ChoreService {
           status: ChoreStatus.APPROVED,
           reviewSource: source,
           parentFeedback: null,
+          submissionProcessingUntil: null,
+          nextReminderAt: null,
+          ...(submittedAt
+            ? {
+                submittedAt,
+                submittedDeadline: chore.retryDueDate ?? chore.dueDate,
+                submittedPeriod: chore.timeOfDay,
+              }
+            : {}),
           ...(submittedAt ? { petSubmittedDay: day } : {}),
         },
       });
       if (changed.count !== 1)
         throw new ConflictException('CHORE_CHANGED_RELOAD');
-      await tx.user.update({
+      const awardedKid = await tx.user.update({
         where: { id: chore.kidId },
         data: {
           starBalance: { increment: chore.starsReward },
           totalStarsEarned: { increment: chore.starsReward },
         },
       });
-      await tx.transaction.create({
+      const earnedTransaction = await tx.transaction.create({
         data: {
           familyId: chore.familyId,
           userId: chore.kidId,
@@ -585,6 +681,15 @@ export class ChoreService {
           description: `Hoàn thành việc nhà: ${chore.title}`,
           referenceId: chore.id,
         },
+      });
+      await recordAchievement(tx, chore.kidId, chore.familyId, {
+        ...choreAchievementEvidence(chore, submittedAt),
+        balance: awardedKid.starBalance,
+      });
+      await recordAchievement(tx, chore.kidId, chore.familyId, {
+        eventKey: `ledger:${earnedTransaction.id}`,
+        earned: chore.starsReward,
+        balance: awardedKid.starBalance,
       });
       if (day)
         await recordPetTask(tx, chore.kidId, { day, at: submittedAt }, true);
@@ -615,7 +720,7 @@ export class ChoreService {
     dto: SubmitChoreDto,
   ) {
     const submittedAt = new Date();
-    const chore = await this.prisma.assignedChore.findFirst({
+    let chore = await this.prisma.assignedChore.findFirst({
       where: { id: choreId, familyId, kidId },
     });
     if (!chore) throw new NotFoundException('NOT_FOUND_CHORE');
@@ -645,6 +750,17 @@ export class ChoreService {
     if (chore.requireProof && !dto.proofImageUrl) {
       throw new BadRequestException('BAD_REQUEST_PROOF_REQUIRED');
     }
+    if (chore.penaltyEnabled) {
+      if (
+        chore.submissionProcessingUntil &&
+        chore.submissionProcessingUntil > submittedAt
+      )
+        throw new ConflictException('CHORE_SUBMISSION_PROCESSING');
+      // Claim before slow inference. The worker locks/CASes this same row before penalizing.
+      chore = await this.transition(chore, {
+        submissionProcessingUntil: new Date(submittedAt.getTime() + 120000),
+      });
+    }
     const kid = await this.prisma.user.findUnique({
       where: { id: kidId },
       select: { name: true },
@@ -671,7 +787,9 @@ export class ChoreService {
       chore.aiAttemptCount &&
       dto.proofImageUrl === chore.proofImageUrl
     )
-      return chore;
+      return chore.penaltyEnabled
+        ? this.transition(chore, { submissionProcessingUntil: null })
+        : chore;
     if (
       !paused &&
       (!v2 || assess) &&
@@ -751,6 +869,20 @@ export class ChoreService {
         semantic &&
         !!ai.feedback?.trim();
       if (!approved && !negative) {
+        if (chore.penaltyEnabled) {
+          return this.transition(
+            chore,
+            {
+              ...metadata,
+              status: ChoreStatus.WAITING_APPROVAL,
+              aiRoute: 'MANUAL',
+              aiFeedback:
+                'AI chưa đánh giá được, bài đã được chuyển phụ huynh duyệt.',
+            },
+            `ai-review-${choreId}-${chore.updatedAt.getTime()}`,
+            submittedAt,
+          );
+        }
         // No verdict: allow another request with the same ID, without spending a turn.
         return {
           ...chore,
@@ -770,9 +902,25 @@ export class ChoreService {
         aiRoute: ai?.route,
       });
       if (!approved && attempts < 3) {
+        const retryDueDate = nextAwake(new Date(Date.now() + 3600000));
         return this.transition(chore, {
           ...metadata,
           status: ChoreStatus.PENDING,
+          ...(chore.penaltyEnabled
+            ? {
+                retryDueDate,
+                submittedAt: null,
+                submissionProcessingUntil: null,
+                penaltyVersion: { increment: 1 },
+                ...resetChoreReminders(
+                  retryDueDate,
+                  chore.timeOfDay,
+                  true,
+                  new Date(),
+                  true,
+                ),
+              }
+            : {}),
         });
       }
     } else if (v2) {
@@ -976,10 +1124,26 @@ export class ChoreService {
       });
       return result;
     } else {
+      const retryDueDate = dto.retryDueDate ? new Date(dto.retryDueDate) : null;
+      if (!retryDueDate || !validRetryDeadline(retryDueDate))
+        throw new BadRequestException(
+          'RETRY_DEADLINE_MUST_BE_AWAKE_AND_AT_LEAST_30_MINUTES_AHEAD',
+        );
       const result = await this.transition(chore, {
         status: ChoreStatus.REJECTED,
         reviewSource: ReviewSource.PARENT,
         parentFeedback: dto.parentFeedback,
+        retryDueDate,
+        submittedAt: null,
+        submissionProcessingUntil: null,
+        penaltyVersion: { increment: 1 },
+        ...resetChoreReminders(
+          retryDueDate,
+          chore.timeOfDay,
+          chore.penaltyEnabled,
+          new Date(),
+          true,
+        ),
       });
       this.eventsGateway.emitToFamily(familyId, 'chore_reviewed', {
         choreId,
@@ -988,19 +1152,27 @@ export class ChoreService {
         kidId: chore.kidId,
         status: 'REJECTED',
         feedback: dto.parentFeedback,
+        retryDueDate: retryDueDate.toISOString(),
       });
       this.queueChorePush({
         userId: chore.kidId,
         title: 'Cố lên nào! 💪',
-        body: `Việc ${chore.title} chưa đạt, bố mẹ có để lại lời nhắn cho con đó.`,
+        body: `Việc ${chore.title} cần làm lại. Hạn mới: ${retryDueDate.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}. ${dto.parentFeedback ?? ''}`,
         template: {
           key: 'CHORE_REJECTED',
           params: {
             task: chore.title,
             taskCatalogId: chore.catalogTemplateId ?? '',
+            deadline: retryDueDate.toLocaleString('vi-VN', {
+              timeZone: 'Asia/Ho_Chi_Minh',
+            }),
           },
         },
-        data: { choreId, type: 'CHORE_REJECTED' },
+        data: {
+          choreId,
+          type: 'CHORE_REJECTED',
+          retryDueDate: retryDueDate.toISOString(),
+        },
       });
       return result;
     }
@@ -1053,6 +1225,19 @@ export class ChoreService {
           starsReward: template.starsReward,
           timeOfDay: template.timeOfDay,
           alarmTime: template.alarmTime,
+          deadlineTime: template.deadlineTime,
+          penaltyEnabled: template.penaltyEnabled,
+          ...resetChoreReminders(
+            template.penaltyEnabled || template.deadlineTime
+              ? deadlineOnDay(
+                  day.start,
+                  template.timeOfDay,
+                  template.deadlineTime,
+                )
+              : new Date(day.end.getTime() - 1),
+            template.timeOfDay,
+            template.penaltyEnabled,
+          ),
           reminderOffset: template.reminderOffset,
           requireProof: template.requireProof,
           aiReview: template.aiReview,
@@ -1060,7 +1245,14 @@ export class ChoreService {
           streakTarget: template.streakTarget,
           description: template.description,
           imageUrl: template.imageUrl,
-          dueDate: new Date(day.end.getTime() - 1),
+          dueDate:
+            template.penaltyEnabled || template.deadlineTime
+              ? deadlineOnDay(
+                  day.start,
+                  template.timeOfDay,
+                  template.deadlineTime,
+                )
+              : new Date(day.end.getTime() - 1),
         },
       });
     });
@@ -1103,10 +1295,17 @@ export class ChoreService {
     if (!recurring) {
       if (
         chore.status === ChoreStatus.APPROVED ||
+        chore.status === ChoreStatus.EXPIRED ||
         chore.status === ChoreStatus.WAITING_APPROVAL
       )
         throw new BadRequestException('CANNOT_DELETE_COMPLETED_CHORE');
-      await this.prisma.assignedChore.delete({ where: { id: chore.id } });
+      await this.prisma.assignedChore.delete({
+        where: {
+          id: chore.id,
+          status: chore.status,
+          updatedAt: chore.updatedAt,
+        },
+      });
     } else {
       const day = this.recurrenceDay(targetDate);
       if (selectedScope === 'SINGLE') {
@@ -1194,6 +1393,7 @@ export class ChoreService {
 
     if (
       chore.status === ChoreStatus.APPROVED ||
+      chore.status === ChoreStatus.EXPIRED ||
       chore.status === ChoreStatus.WAITING_APPROVAL
     ) {
       throw new BadRequestException('CANNOT_EDIT_SUBMITTED_CHORE');
@@ -1211,23 +1411,62 @@ export class ChoreService {
       if (!kid) throw new NotFoundException('NOT_FOUND_KID_IN_FAMILY');
     }
 
-    const updateData: Partial<
-      Pick<
-        AssignedChore,
-        | 'title'
-        | 'description'
-        | 'kidId'
-        | 'starsReward'
-        | 'dueDate'
-        | 'timeOfDay'
-        | 'alarmTime'
-        | 'reminderOffset'
-        | 'requireProof'
-        | 'aiReview'
-        | 'aiChoreType'
-        | 'imageUrl'
-      >
-    > &
+    const period = dto.timeOfDay ?? chore.timeOfDay;
+    if (
+      dto.alarmTime !== undefined ||
+      dto.timeOfDay !== undefined ||
+      dto.deadlineTime !== undefined ||
+      dto.dueDate !== undefined
+    ) {
+      dto = {
+        ...dto,
+        alarmTime:
+          normalizeChoreStartTime(period, dto.alarmTime ?? chore.alarmTime) ??
+          undefined,
+      };
+    }
+    dto = {
+      ...dto,
+      ...(dto.timeOfDay !== undefined ||
+      dto.deadlineTime !== undefined ||
+      dto.alarmTime !== undefined
+        ? {
+            deadlineTime: clampChoreDeadlineTime(
+              period,
+              dto.deadlineTime === undefined
+                ? chore.deadlineTime
+                : dto.deadlineTime,
+              dto.alarmTime ?? chore.alarmTime,
+            ),
+          }
+        : {}),
+      // Redo deadlines are explicitly chosen by the parent and have their own policy.
+      ...(chore.status !== ChoreStatus.REJECTED &&
+      (dto.dueDate !== undefined ||
+        dto.timeOfDay !== undefined ||
+        dto.deadlineTime !== undefined ||
+        dto.alarmTime !== undefined)
+        ? {
+            dueDate: (dto.deadlineTime !== undefined
+              ? deadlineOnDay(
+                  new Date(dto.dueDate ?? chore.dueDate),
+                  period,
+                  clampChoreDeadlineTime(
+                    period,
+                    dto.deadlineTime,
+                    dto.alarmTime ?? chore.alarmTime,
+                  ),
+                )
+              : clampChoreDueDate(
+                  period,
+                  new Date(dto.dueDate ?? chore.dueDate),
+                  dto.alarmTime ?? chore.alarmTime,
+                )
+            ).toISOString(),
+          }
+        : {}),
+    };
+    const updateData: Partial<Omit<AssignedChore, 'repeatSchedule'>> &
       Pick<Prisma.AssignedChoreUncheckedCreateInput, 'repeatSchedule'> = {};
     if (dto.title !== undefined) updateData.title = dto.title;
     if (dto.description !== undefined) updateData.description = dto.description;
@@ -1243,6 +1482,35 @@ export class ChoreService {
     if (dto.aiReview !== undefined) updateData.aiReview = dto.aiReview;
     if (dto.aiChoreType !== undefined) updateData.aiChoreType = dto.aiChoreType;
     if (dto.imageUrl !== undefined) updateData.imageUrl = dto.imageUrl;
+    if (dto.deadlineTime !== undefined)
+      updateData.deadlineTime = dto.deadlineTime;
+    if (dto.penaltyEnabled !== undefined)
+      updateData.penaltyEnabled = dto.penaltyEnabled;
+    const effectiveDue =
+      chore.retryDueDate && dto.dueDate === undefined
+        ? chore.retryDueDate
+        : new Date(dto.dueDate ?? chore.dueDate);
+    if (dto.dueDate && chore.status === ChoreStatus.REJECTED) {
+      if (!validRetryDeadline(effectiveDue))
+        throw new BadRequestException('INVALID_RETRY_DEADLINE');
+      updateData.retryDueDate = effectiveDue;
+      delete updateData.dueDate; // Preserve the occurrence's calendar day.
+    }
+    Object.assign(
+      updateData,
+      resetChoreReminders(
+        effectiveDue,
+        dto.timeOfDay ?? chore.timeOfDay,
+        dto.penaltyEnabled ?? chore.penaltyEnabled,
+        new Date(),
+        !!chore.retryDueDate,
+      ),
+      {
+        penaltyVersion: (chore.penaltyVersion ?? 1) + 1,
+        submittedAt: null,
+        submissionProcessingUntil: null,
+      },
+    );
     if (dto.repeatSchedule !== undefined) {
       updateData.repeatSchedule = dto.repeatSchedule
         ? dto.repeatSchedule
@@ -1259,7 +1527,7 @@ export class ChoreService {
       template &&
       Array.isArray(template.repeatSchedule) &&
       template.repeatSchedule.length > 0;
-    if (recurring) {
+    if (recurring && chore.status !== ChoreStatus.REJECTED) {
       const day = this.recurrenceDay(targetDate);
       if (selectedScope === 'SINGLE') {
         if (
@@ -1267,9 +1535,27 @@ export class ChoreService {
           (template.endDate && day.start > template.endDate)
         )
           throw new BadRequestException('TARGET_DATE_OUTSIDE_RECURRENCE');
-        const dueDate = new Date(day.end.getTime() - 1);
+        const dueDate =
+          (dto.penaltyEnabled ?? template.penaltyEnabled) ||
+          (dto.deadlineTime ?? template.deadlineTime)
+            ? deadlineOnDay(
+                day.start,
+                dto.timeOfDay ?? template.timeOfDay,
+                dto.deadlineTime === undefined
+                  ? template.deadlineTime
+                  : dto.deadlineTime,
+              )
+            : new Date(day.end.getTime() - 1);
         delete updateData.repeatSchedule;
         updateData.dueDate = dueDate;
+        Object.assign(
+          updateData,
+          resetChoreReminders(
+            dueDate,
+            dto.timeOfDay ?? template.timeOfDay,
+            dto.penaltyEnabled ?? template.penaltyEnabled,
+          ),
+        );
         const updated = await this.prisma.$transaction(async (tx) => {
           await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(18492, 73001)`;
           const currentTemplate = await tx.assignedChore.findUniqueOrThrow({
@@ -1295,8 +1581,15 @@ export class ChoreService {
             });
           if (instance)
             return tx.assignedChore.update({
-              where: { id: instance.id },
-              data: updateData,
+              where: {
+                id: instance.id,
+                status: 'PENDING',
+                updatedAt: instance.updatedAt,
+              },
+              data: {
+                ...updateData,
+                penaltyVersion: instance.penaltyVersion + 1,
+              },
             });
           return tx.assignedChore.create({
             data: {
@@ -1319,6 +1612,12 @@ export class ChoreService {
               dueDate,
               repeatSchedule: Prisma.DbNull,
               ...updateData,
+              penaltyVersion: 1,
+              penaltyEnabled: dto.penaltyEnabled ?? template.penaltyEnabled,
+              deadlineTime:
+                dto.deadlineTime === undefined
+                  ? template.deadlineTime
+                  : dto.deadlineTime,
             },
           });
         });
@@ -1344,7 +1643,11 @@ export class ChoreService {
               baseChoreId: template.id,
               dueDate: { gte: day.start },
               status: {
-                in: [ChoreStatus.APPROVED, ChoreStatus.WAITING_APPROVAL],
+                in: [
+                  ChoreStatus.APPROVED,
+                  ChoreStatus.WAITING_APPROVAL,
+                  ChoreStatus.EXPIRED,
+                ],
               },
             },
             select: { dueDate: true },
@@ -1392,6 +1695,12 @@ export class ChoreService {
               ],
               ...updateData,
               dueDate: day.start,
+              penaltyVersion: 1,
+              penaltyEnabled: dto.penaltyEnabled ?? template.penaltyEnabled,
+              deadlineTime:
+                dto.deadlineTime === undefined
+                  ? template.deadlineTime
+                  : dto.deadlineTime,
             },
           });
         });
@@ -1417,14 +1726,38 @@ export class ChoreService {
           where: { id: template.id },
           data: updateData,
         });
-        await tx.assignedChore.updateMany({
+        const pending = await tx.assignedChore.findMany({
           where: {
             familyId,
             baseChoreId: template.id,
             status: ChoreStatus.PENDING,
           },
-          data: instanceData,
         });
+        for (const occurrence of pending) {
+          const enabled = dto.penaltyEnabled ?? occurrence.penaltyEnabled;
+          const timeOfDay = dto.timeOfDay ?? occurrence.timeOfDay;
+          const deadlineTime =
+            dto.deadlineTime === undefined
+              ? occurrence.deadlineTime
+              : dto.deadlineTime;
+          const dueDate =
+            enabled || deadlineTime
+              ? deadlineOnDay(occurrence.dueDate, timeOfDay, deadlineTime)
+              : occurrence.dueDate;
+          await tx.assignedChore.updateMany({
+            where: {
+              id: occurrence.id,
+              status: 'PENDING',
+              updatedAt: occurrence.updatedAt,
+            },
+            data: {
+              ...instanceData,
+              dueDate,
+              penaltyVersion: occurrence.penaltyVersion + 1,
+              ...resetChoreReminders(dueDate, timeOfDay, enabled),
+            },
+          });
+        }
         return updated;
       });
       this.eventsGateway.emitToFamily(familyId, 'chore_updated', {
@@ -1436,6 +1769,30 @@ export class ChoreService {
     }
 
     const updated = await this.transition(chore, updateData);
+    if (
+      chore.penaltyEnabled ||
+      updated.penaltyEnabled ||
+      updated.retryDueDate
+    ) {
+      const deadline = (updated.retryDueDate ?? updated.dueDate).toLocaleString(
+        'vi-VN',
+        { timeZone: 'Asia/Ho_Chi_Minh' },
+      );
+      this.queueChorePush({
+        userId: updated.kidId,
+        title: 'Nhiệm vụ đã được cập nhật',
+        body: `Hạn mới cho ${updated.title}: ${deadline}.`,
+        template: {
+          key: 'CHORE_DEADLINE_UPDATED',
+          params: { task: updated.title, deadline },
+        },
+        data: {
+          choreId: updated.id,
+          type: 'CHORE_DEADLINE_UPDATED',
+          eventId: `chore-policy-${updated.id}-${updated.penaltyVersion}`,
+        },
+      });
+    }
     this.eventsGateway.emitToFamily(familyId, 'chore_updated', {
       id: updated.id,
     });

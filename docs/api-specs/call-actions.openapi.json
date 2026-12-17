@@ -1,0 +1,80 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/chat/call/{callId}/reject": {
+      "post": {
+        "operationId": "CallController_rejectCall",
+        "parameters": [
+          {
+            "name": "callId",
+            "required": true,
+            "in": "path",
+            "description": "Stable call session identifier",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallRejectResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid call identifier"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Only an invited user in the call family may reject"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reject an incoming call without requiring a Socket connection",
+        "tags": ["Chat Call (WebRTC)"]
+      }
+    }
+  },
+  "info": {
+    "title": "FindKids Chore Call Actions API",
+    "description": "",
+    "version": "1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "CallRejectResponseDto": {
+        "type": "object",
+        "properties": {
+          "rejected": {
+            "description": "True when the invitation was rejected; false when it is already inactive",
+            "type": "boolean"
+          }
+        },
+        "required": ["rejected"]
+      }
+    }
+  }
+}

@@ -1,0 +1,68 @@
+const base =
+  'https://s3-dynamodb-cloudfront-22657391.s3.ap-southeast-1.amazonaws.com/achievement/';
+export const ACHIEVEMENTS = [
+  {
+    code: 'FIRST_STEP',
+    name: 'Bước chân đầu tiên',
+    description: 'Hoàn thành 1 nhiệm vụ được duyệt.',
+    group: 'effort',
+    target: 1,
+    metric: 'completed',
+    assetKey: '01-first-step-achievement.png',
+  },
+  {
+    code: 'HARD_WORKER',
+    name: 'Ngôi sao chăm chỉ',
+    description: 'Hoàn thành 50 nhiệm vụ được duyệt.',
+    group: 'effort',
+    target: 50,
+    metric: 'completed',
+    assetKey: '03-hard-worker-achievement.png',
+  },
+  {
+    code: 'MORNING_HERO',
+    name: 'Anh hùng buổi sáng',
+    description: 'Nộp đúng hạn 10 nhiệm vụ buổi sáng và được duyệt.',
+    group: 'habits',
+    target: 10,
+    metric: 'morning',
+    assetKey: '04-morning-hero-achievement.png',
+  },
+  {
+    code: 'NIGHT_KNIGHT',
+    name: 'Hiệp sĩ bóng đêm',
+    description: 'Nộp đúng hạn 10 nhiệm vụ buổi tối và được duyệt.',
+    group: 'habits',
+    target: 10,
+    metric: 'evening',
+    assetKey: '05-night-knight-achievement.png',
+  },
+  {
+    code: 'MIDAS_TOUCH',
+    name: 'Bàn tay vàng',
+    description: 'Kiếm được tổng cộng 1.000 sao, kể cả sao đã tiêu.',
+    group: 'stars',
+    target: 1000,
+    metric: 'earned',
+    assetKey: '07-midas-touch-achievement.png',
+  },
+  {
+    code: 'SAVER',
+    name: 'Người tiết kiệm',
+    description: 'Có ít nhất 500 sao trong ví cùng lúc.',
+    group: 'stars',
+    target: 500,
+    metric: 'balance',
+    assetKey: '08-saver-achievement.png',
+  },
+  {
+    code: 'COLLECTOR',
+    name: 'Nhà sưu tầm',
+    description: 'Đổi quà thành công 5 lần.',
+    group: 'stars',
+    target: 5,
+    metric: 'purchases',
+    assetKey: '09-collector-achievement.png',
+  },
+] as const;
+export const achievementImageUrl = (assetKey: string) => base + assetKey;
