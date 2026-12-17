@@ -1,0 +1,32 @@
+{
+  "startedAt": "2026-12-15T15:16:07.632Z",
+  "mode": "quick",
+  "uc": "SUB",
+  "database": "localhost/findkids_defense_tests?schema=chapter5_fixture",
+  "scope": "HTTP + real PostgreSQL; Redis sessions, AI response, rate limiter and notifications mocked in integration suite",
+  "runtime": {
+    "node": "v22.14.0",
+    "os": "Windows_NT 10.0.26300",
+    "cpu": "AMD Ryzen 7 5800U with Radeon Graphics         ",
+    "ramGiB": 13.9,
+    "postgres": "15.18"
+  },
+  "steps": [
+    {
+      "name": "prepare-schema",
+      "exitCode": 0,
+      "elapsedMs": 1105,
+      "log": "prepare-schema.log"
+    },
+    {
+      "name": "integration",
+      "exitCode": 0,
+      "elapsedMs": 6856,
+      "log": "integration.log"
+    }
+  ],
+  "commit": "e961f7f605077206ed0b7299360542ac66ac3f11",
+  "integrationSpecSha256": "b7d9d3734f7da65839a394c88d4855322695d249ebfd34e44b92b3fd16ae3d50",
+  "success": true,
+  "finishedAt": "2026-12-15T15:16:15.787Z"
+}

@@ -10,6 +10,7 @@
 
 ## 0. Tài liệu Thiết kế (Docs)
 
+- **Xử lý cuộc gọi trên màn hình khóa Android**: [Nguyên nhân, giải pháp FE/BE, phát hành và kiểm thử](../../../../../docs/04-Bao_Cao_Chuyen_Sau/13-android-lock-screen-calls.md). Phân biệt kết quả đã kiểm chứng trên A51 với các tình huống còn cần kiểm tra.
 - **Thiết kế Chi tiết**: [UC_Chat_VideoCall](../../../../../../docs/03-Thiet_Ke_Tinh_Nang/UC_Chat_VideoCall/) (Code Flow, Sequence Diagram, Zero Trust Logic).
 - **Cơ sở Lý thuyết**: [LiveKit WebRTC Concept](../../../../../../docs/01-Co_So_Ly_Thuyet/12-livekit-webrtc-concept.md).
 

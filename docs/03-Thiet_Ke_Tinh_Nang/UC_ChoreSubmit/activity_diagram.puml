@@ -1,0 +1,41 @@
+@startuml UC_ChoreSubmit_Activity
+title Bé nộp bài và bảo vệ khỏi phạt trong lúc duyệt
+start
+:PUT /chores/:id/submit;
+:Xác thực bé, gia đình và lượt thực tế;
+if (PENDING hoặc REJECTED, minh chứng hợp lệ?) then (Không)
+  :Trả lỗi, không giữ quyền xử lý;
+  stop
+endif
+if (Đang bật chính sách phạt?) then (Có)
+  :CAS giữ submissionProcessingUntil trước khi gọi AI;
+  note right
+    Nếu Worker đã kết thúc lượt: CAS thất bại.
+    Nếu bé giữ quyền trước: Worker tạm bỏ qua.
+    Lease có thời hạn để phục hồi sau crash.
+  end note
+endif
+if (Yêu cầu AI?) then (Có)
+  :Gọi gRPC AnalyzeImage;
+  if (Đạt đủ điều kiện?) then (Có)
+    :Transaction APPROVED + cộng sao + Ledger;
+  else (Không)
+    if (AI v2 chắc chắn chưa đạt và còn lượt?) then (Có)
+      :Giữ PENDING, ghi feedback;
+      :Nếu bật phạt: tạo hạn làm lại mới,
+      reset chu kỳ nhắc và giải phóng lease;
+    else (Không)
+      :WAITING_APPROVAL, ghi submittedAt;
+      :Dừng lịch nhắc, giải phóng lease;
+      :Thông báo phụ huynh;
+    endif
+  endif
+else (Không)
+  :WAITING_APPROVAL, ghi submittedAt;
+  :Dừng lịch nhắc, giải phóng lease;
+  :Thông báo phụ huynh;
+endif
+:Phát realtime sau commit khi chuyển duyệt;
+:Trả trạng thái hiện tại cho bé;
+stop
+@enduml

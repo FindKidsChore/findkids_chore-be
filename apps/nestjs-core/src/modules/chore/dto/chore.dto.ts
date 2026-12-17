@@ -1,4 +1,4 @@
-import { AiChoreType, ReviewSource } from '@prisma/client';
+import { AiChoreType, ReviewSource, ChoreStatus } from '@prisma/client';
 import { createZodDto } from 'nestjs-zod';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
@@ -21,6 +21,26 @@ export class SubmitChoreDto extends createZodDto(SubmitChoreSchema) {}
 export class ReviewChoreDto extends createZodDto(ReviewChoreSchema) {}
 
 export class ChoreDto {
+  @ApiProperty({ type: Boolean }) penaltyEnabled: boolean;
+  @ApiPropertyOptional({ type: String, nullable: true, example: '18:30' })
+  deadlineTime?: string | null;
+  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
+  retryDueDate?: string | null;
+  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
+  submittedAt?: string | null;
+  @ApiProperty({ type: Number }) reminderCount: number;
+  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
+  lastReminderAt?: string | null;
+  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
+  nextReminderAt?: string | null;
+  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
+  penaltyEligibleAt?: string | null;
+  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
+  penalizedAt?: string | null;
+  @ApiPropertyOptional({ type: Number, nullable: true }) penaltyPlanned?:
+    number | null;
+  @ApiPropertyOptional({ type: Number, nullable: true }) penaltyActual?:
+    number | null;
   @ApiPropertyOptional({ type: String, nullable: true }) catalogTemplateId?:
     string | null;
   @ApiPropertyOptional({ type: Boolean }) aiAssessmentAvailable?: boolean;
@@ -80,7 +100,11 @@ export class ChoreDto {
   reminderOffset: number;
   @ApiProperty({ example: 10 })
   starsReward: number;
-  @ApiProperty({ example: 'PENDING' })
+  @ApiProperty({
+    example: 'PENDING',
+    enum: ChoreStatus,
+    enumName: 'ChoreStatus',
+  })
   status: string;
   @ApiPropertyOptional({
     example: { id: 'uuid', name: 'Bé Na', avatarUrl: 'url' },

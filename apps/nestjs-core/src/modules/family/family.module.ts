@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
 import { FamilyController } from './family.controller';
 import { FamilyService } from './family.service';
+import { ChatModule } from '../chat/chat.module';
+import { ProfileDeletionCleanupService } from './profile-deletion-cleanup.service';
 
 @Module({
-  imports: [],
+  imports: [ChatModule],
   controllers: [FamilyController],
-  providers: [FamilyService],
+  providers: [FamilyService, ProfileDeletionCleanupService],
 })
 export class FamilyModule {}

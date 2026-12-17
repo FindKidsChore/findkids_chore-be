@@ -6,6 +6,7 @@ import { SendPushPayload } from '@findkids/ts-types';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { localizePush } from './localization';
 import { buildCallPush } from './call-push';
+export type PushDeliveryResult = { accepted: boolean; reason?: string };
 
 @Injectable()
 export class PushService implements OnModuleInit {
@@ -73,7 +74,9 @@ export class PushService implements OnModuleInit {
    * @throws {Error} Ném ra lỗi nếu Firebase từ chối hoặc lỗi đường truyền.
    * @returns {Promise<void>} Hoàn thành khi đã gửi/MOCK thành công.
    */
-  async sendPushNotification(payload: SendPushPayload): Promise<void> {
+  async sendPushNotification(
+    payload: SendPushPayload,
+  ): Promise<PushDeliveryResult> {
     try {
       this.logger.log(
         `Preparing push notification for User ID: ${payload.userId}`,
@@ -86,25 +89,56 @@ export class PushService implements OnModuleInit {
           deviceTokens: true,
           language: true,
           role: true,
+          familyId: true,
           pushNotificationsEnabled: true,
         },
       });
 
-      if (user?.pushNotificationsEnabled === false) return;
+      if (user?.pushNotificationsEnabled === false)
+        return { accepted: false, reason: 'DISABLED' };
 
       if (!user || !user.deviceTokens || user.deviceTokens.length === 0) {
         this.logger.warn(
           `User ${payload.userId} has no device tokens. Push skipped.`,
         );
-        return;
+        return { accepted: false, reason: 'NO_DEVICE' };
       }
 
       const localized = localizePush(
         payload,
         user.role === 'KID' ? 'vi' : user.language,
       );
+      const sourceId = payload.data?.choreId || payload.data?.taskId;
+      if (payload.data?.type === 'REWARD_REDEEMED' && !payload.data.kidId)
+        return { accepted: false, reason: 'SOURCE_UNVERIFIABLE' };
+      if (payload.data?.type === 'CHAT_MESSAGE' && !payload.data.senderId)
+        return { accepted: false, reason: 'SOURCE_UNVERIFIABLE' };
+      if (
+        sourceId &&
+        (!user.familyId ||
+          !(await this.prisma.assignedChore.findFirst({
+            where: { id: sourceId, familyId: user.familyId },
+            select: { id: true },
+          })))
+      )
+        return { accepted: false, reason: 'SOURCE_REMOVED' };
+      for (const id of [
+        payload.data?.kidId,
+        payload.data?.senderId,
+        payload.data?.callerId,
+      ]) {
+        if (
+          id &&
+          (!user.familyId ||
+            !(await this.prisma.user.findFirst({
+              where: { id, familyId: user.familyId },
+              select: { id: true },
+            })))
+        )
+          return { accepted: false, reason: 'SOURCE_REMOVED' };
+      }
       const callPush = buildCallPush(payload, user.deviceTokens, localized);
-      if (callPush === null) return;
+      if (callPush === null) return { accepted: false, reason: 'EXPIRED' };
       const message: MulticastMessage = callPush ?? {
         tokens: user.deviceTokens,
         notification: localized,
@@ -131,17 +165,19 @@ export class PushService implements OnModuleInit {
 
       if (!this.isFirebaseInitialized) {
         this.logger.log('[MOCK PUSH] Notification prepared');
-        return; // Dừng lại ở đây vì chưa có Key Firebase
+        return { accepted: false, reason: 'MOCK' };
       }
 
       // Gửi thật qua Firebase
       const response = await getMessaging().sendEachForMulticast(message);
+      if (!response.successCount) throw new Error('PUSH_ALL_DEVICES_FAILED');
 
       this.logger.log(
         `Firebase Push Success: ${response.successCount}, Failed: ${response.failureCount}`,
       );
 
       // (Tùy chọn): Có thể lọc ra các token bị lỗi (ví dụ token đã hết hạn) để xóa khỏi DB
+      return { accepted: true };
     } catch (error) {
       this.logger.error(
         `Failed to send push notification to User ${payload.userId}`,

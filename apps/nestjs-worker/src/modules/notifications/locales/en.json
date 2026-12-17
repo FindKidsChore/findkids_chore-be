@@ -21,7 +21,23 @@
   },
   "CHORE_REJECTED": {
     "title": "Keep going! 💪",
-    "body": "{task} needs another try. Check the note from your parent."
+    "body": "{task} needs another try. New deadline (Vietnam time): {deadline}. Check your parent's note."
+  },
+  "CHORE_OVERDUE_REMINDER": {
+    "title": "Task reminder ({sequence}/3)",
+    "body": "Submit {task} before {deadline} (Vietnam time) to avoid losing up to {stars}, capped at your balance."
+  },
+  "CHORE_DEADLINE_UPDATED": {
+    "title": "Task updated",
+    "body": "New deadline for {task} (Vietnam time): {deadline}. Open the task to see changes."
+  },
+  "CHORE_EXPIRED": {
+    "title": "Task closed",
+    "body": "{task}: planned penalty {planned} stars, deducted {actual} stars. No later collection."
+  },
+  "CHORE_PENALTY_PAUSED": {
+    "title": "Task penalty paused",
+    "body": "Unable to send three reminders for {task}. The penalty is paused."
   },
   "CHORE_REMINDER": {
     "title": "⏰ Time for your task!",

@@ -4,6 +4,7 @@ import { PrismaService } from '../../shared/prisma/prisma.service';
 import { EventsGateway } from '../events/events.gateway';
 import { NotificationService } from '../notifications/notification.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { achievementPersistenceFixture } from '../achievements/achievement-test.fixture';
 import {
   BadRequestException,
   ConflictException,
@@ -62,6 +63,9 @@ describe('Chore AI review and atomic award', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    Object.assign(prisma, achievementPersistenceFixture());
+    prisma.user.update.mockResolvedValue({ starBalance: 5 });
+    prisma.transaction.create.mockResolvedValue({ id: 'ledger-1' });
     notifications.queuePush.mockResolvedValue(undefined);
     ai.twoTierEnabled = false;
     prisma.assignedChore.findMany.mockResolvedValue([]);
@@ -186,6 +190,14 @@ describe('Chore AI review and atomic award', () => {
     expect(await service.getKidChores('f1', 'k1', from, to)).toHaveLength(0);
   });
 
+  it('keeps a stable ID order for family and kid lists when deadlines are tied', async () => {
+    await service.getKidChores('f1', 'k1');
+    await service.getFamilyChores('f1');
+    for (const [query] of prisma.assignedChore.findMany.mock.calls) {
+      expect(query.orderBy).toEqual([{ dueDate: 'asc' }, { id: 'asc' }]);
+    }
+  });
+
   it('returns icon, suggested stars and AI labels from the database catalog', async () => {
     const templates = [
       {
@@ -288,7 +300,7 @@ describe('Chore AI review and atomic award', () => {
     );
     expect(prisma.assignedChore.findMany).toHaveBeenCalledWith({
       where: expect.objectContaining({
-        status: { in: ['APPROVED', 'WAITING_APPROVAL'] },
+        status: { in: ['APPROVED', 'WAITING_APPROVAL', 'EXPIRED'] },
       }),
       select: { dueDate: true },
     });
@@ -310,6 +322,14 @@ describe('Chore AI review and atomic award', () => {
     record.dueDate = new Date(2026, 10, 1);
     prisma.assignedChore.update.mockResolvedValue(record);
     prisma.assignedChore.updateMany.mockResolvedValue({ count: 1 });
+    prisma.assignedChore.findMany.mockResolvedValue([
+      {
+        ...record,
+        id: 'instance',
+        penaltyVersion: 1,
+        dueDate: new Date(2026, 10, 28),
+      },
+    ]);
     await service.updateChore(
       'p1',
       'f1',
@@ -320,11 +340,15 @@ describe('Chore AI review and atomic award', () => {
     );
     expect(prisma.assignedChore.update).toHaveBeenCalledWith({
       where: { id: 'c1' },
-      data: { title: 'Tên mới' },
+      data: expect.objectContaining({ title: 'Tên mới' }),
     });
     expect(prisma.assignedChore.updateMany).toHaveBeenCalledWith({
-      where: { familyId: 'f1', baseChoreId: 'c1', status: 'PENDING' },
-      data: { title: 'Tên mới' },
+      where: { id: 'instance', status: 'PENDING', updatedAt: record.updatedAt },
+      data: expect.objectContaining({
+        title: 'Tên mới',
+        penaltyVersion: 2,
+        reminderCount: 0,
+      }),
     });
   });
 
@@ -613,6 +637,42 @@ describe('Chore AI review and atomic award', () => {
       );
       expect(prisma.transaction.create).not.toHaveBeenCalled();
     });
+    it('retains attempts when a child leaves and reopens the same task before uploading a new photo', async () => {
+      await submit('first-photo');
+      prisma.assignedChore.findMany.mockImplementation(async () => [
+        { ...record },
+      ]);
+      // Reopening the app does not carry any request/session state from the first submission.
+      const reopened = new ChoreService(
+        prisma as unknown as PrismaService,
+        ai as unknown as AiService,
+        events as unknown as EventsGateway,
+        notifications as unknown as NotificationService,
+        emitter as unknown as EventEmitter2,
+      );
+      const [task] = await reopened.getKidChores('f1', 'k1');
+      expect(task).toMatchObject({ id: 'c1', aiAttemptCount: 1 });
+      const nextPhoto = {
+        proofImageUrl: 'https://cdn.example.com/new-photo.jpg',
+        submissionId: 'second-photo',
+      };
+      expect(
+        await reopened.submitChore('k1', 'f1', task.id, nextPhoto),
+      ).toMatchObject({ id: task.id, aiAttemptCount: 2, status: 'PENDING' });
+      expect((await reopened.getKidChores('f1', 'k1'))[0].aiAttemptCount).toBe(
+        2,
+      );
+      // A transport retry of that exact submission must not spend the last attempt.
+      expect(
+        await reopened.submitChore('k1', 'f1', task.id, nextPhoto),
+      ).toMatchObject({ aiAttemptCount: 2 });
+      expect(await submit('third-photo')).toMatchObject({
+        aiAttemptCount: 3,
+        status: 'WAITING_APPROVAL',
+      });
+      expect(ai.analyzeChoreImage).toHaveBeenCalledTimes(3);
+    });
+
     it('awards once for a third-attempt VLM approval', async () => {
       await submit('a');
       await submit('b');

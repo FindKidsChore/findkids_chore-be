@@ -61,6 +61,7 @@ services:
     environment:
       - DATABASE_URL=${COMPOSE_DATABASE_URL:-postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-findkids_chore}?schema=public}
       - TZ=${WORKER_TZ:-Asia/Ho_Chi_Minh}
+      - CHORE_OVERDUE_ENABLED=${CHORE_OVERDUE_ENABLED:-true}
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - AI_GRPC_URL=fastapi-ai:50051

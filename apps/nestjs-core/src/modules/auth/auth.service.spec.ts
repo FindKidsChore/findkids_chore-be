@@ -66,7 +66,10 @@ describe('AuthService', () => {
   };
 
   let mockVerifyIdToken: jest.Mock;
-  const mockRedis = { setEx: jest.fn().mockResolvedValue(undefined) };
+  const mockRedis = {
+    setEx: jest.fn().mockResolvedValue(undefined),
+    del: jest.fn().mockResolvedValue(undefined),
+  };
   const mockEvents = { emit: jest.fn() };
   const mockRateLimit = { enforce: jest.fn().mockResolvedValue(undefined) };
 
@@ -164,7 +167,9 @@ describe('AuthService', () => {
         familyId: 'f1',
         deviceTokens: [],
       };
-      mockPrisma.user.findUnique.mockResolvedValueOnce(mockUser);
+      mockPrisma.user.findUnique
+        .mockResolvedValueOnce(mockUser)
+        .mockResolvedValueOnce(mockUser);
 
       const result = await service.socialLogin({
         provider: 'GOOGLE',
@@ -209,6 +214,10 @@ describe('AuthService', () => {
           role: Role.PARENT,
           familyId: 'f2',
           deviceTokens: [],
+        });
+        mockPrisma.user.findUnique.mockResolvedValueOnce({
+          id: 'u2',
+          familyId: 'f2',
         });
 
         const result = await service.socialLogin({
@@ -358,6 +367,11 @@ describe('AuthService', () => {
         otpCode: '123456',
         otpExpiresAt: new Date(Date.now() + 100000), // valid
         role: Role.PARENT,
+        familyId: 'f1',
+      });
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        id: 'u1',
+        familyId: 'f1',
       });
       mockPrisma.user.update.mockResolvedValueOnce({});
 
@@ -397,6 +411,10 @@ describe('AuthService', () => {
     );
 
     it('consumes the invite and signs in the invited profile as a parent', async () => {
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        id: 'p2',
+        familyId: 'f1',
+      });
       mockPrisma.inviteCode.findUnique.mockResolvedValueOnce({
         id: 'invite-1',
         expiresAt: new Date(Date.now() + 100000),
@@ -468,6 +486,10 @@ describe('AuthService', () => {
     // Kịch bản 13: Bé đăng nhập thành công bằng mã số hợp lệ (joinFamily).
     // Kỳ vọng: Trả về thông tin User của bé và Access Token.
     it('joinFamily should successfully return tokens for kid', async () => {
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        id: 'k1',
+        familyId: 'f1',
+      });
       mockPrisma.inviteCode.findUnique.mockResolvedValueOnce({
         id: 'invite-1',
         expiresAt: new Date(Date.now() + 100000),

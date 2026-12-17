@@ -49,6 +49,11 @@ export class UploadController {
     description: 'Files list required or invalid mime type',
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Upload subject or thread no longer belongs to the authenticated family',
+  })
   async getPresignedUrls(
     @CurrentUser() user: any,
     @Body() dto: PresignedUrlsDto,

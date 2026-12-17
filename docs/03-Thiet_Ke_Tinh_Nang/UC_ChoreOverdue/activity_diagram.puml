@@ -1,0 +1,51 @@
+@startuml UC_ChoreOverdue_Activity
+title Ba lần nhắc hợp lệ trước khi xét phạt
+start
+:Cron quét lượt đến nextReminderAt;
+:Enqueue job choreId + penaltyVersion;
+:Worker kiểm tra CHORE_OVERDUE_ENABLED;
+:Khóa lịch lặp nếu cần, khóa lượt;
+if (Còn hiệu lực, chưa nộp, chưa kết thúc?) then (Không)
+  :Bỏ qua job cũ;
+  stop
+endif
+if (Đang xử lý AI còn lease?) then (Có)
+  :Tạm bỏ qua, không phạt;
+  stop
+endif
+if (Đã đủ ba lần nhắc?) then (Chưa)
+  if (Trong 08:00–21:00 giờ Việt Nam?) then (Không)
+    :Dời lần nhắc sang giờ thức;
+    stop
+  endif
+  :Gửi lần nhắc kế tiếp;
+  if (FCM chấp nhận ít nhất một thiết bị?) then (Không)
+    :Không tăng số lần;
+    :Lưu thông báo hoãn phạt cho phụ huynh;
+    :Thử lại sau một giờ trong giờ thức;
+    stop
+  endif
+  :Ghi audit duy nhất lượt + version + sequence;
+  :Tăng reminderCount;
+  :Lần tiếp cách ít nhất 10 phút;
+  :Phạt cách lần cuối ít nhất 10 phút;
+  stop
+endif
+if (Đến hạn phạt và đủ ba audit?) then (Không)
+  :Chưa phạt;
+  stop
+endif
+:Khóa số dư bé;
+:Thực trừ = min(sao nhiệm vụ, số dư hiện có);
+:Transaction EXPIRED + mức dự kiến/thực tế,
+cập nhật số dư, Ledger PENALTY khi thực trừ > 0,
+outbox bé và phụ huynh;
+note right
+  Số dư 0: kết thúc với thực trừ 0,
+  không tạo Ledger amount 0, không thu bù.
+  Lỗi bất kỳ bước nào: rollback toàn bộ.
+end note
+:Core chuyển outbox sang push và realtime;
+:Hoãn thông báo kết quả trong giờ ngủ;
+stop
+@enduml
