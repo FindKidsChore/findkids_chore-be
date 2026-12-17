@@ -470,7 +470,7 @@ export class ChoreService {
       include: {
         kid: { select: { id: true, name: true, avatarUrl: true } },
       },
-      orderBy: { dueDate: 'asc' },
+      orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
     });
     const selected = new Date(date ?? from ?? new Date());
     const key = `${selected.getFullYear()}-${String(selected.getMonth() + 1).padStart(2, '0')}-${String(selected.getDate()).padStart(2, '0')}`;
@@ -508,7 +508,7 @@ export class ChoreService {
     if (!familyId) throw new UnauthorizedException();
     const rows = await this.prisma.assignedChore.findMany({
       where: { familyId, kidId, ...this.dayScope(from, to) },
-      orderBy: { dueDate: 'asc' },
+      orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
     });
     const selected = new Date(from ?? new Date());
     const key = `${selected.getFullYear()}-${String(selected.getMonth() + 1).padStart(2, '0')}-${String(selected.getDate()).padStart(2, '0')}`;
