@@ -190,6 +190,14 @@ describe('Chore AI review and atomic award', () => {
     expect(await service.getKidChores('f1', 'k1', from, to)).toHaveLength(0);
   });
 
+  it('keeps a stable ID order for family and kid lists when deadlines are tied', async () => {
+    await service.getKidChores('f1', 'k1');
+    await service.getFamilyChores('f1');
+    for (const [query] of prisma.assignedChore.findMany.mock.calls) {
+      expect(query.orderBy).toEqual([{ dueDate: 'asc' }, { id: 'asc' }]);
+    }
+  });
+
   it('returns icon, suggested stars and AI labels from the database catalog', async () => {
     const templates = [
       {
@@ -629,6 +637,42 @@ describe('Chore AI review and atomic award', () => {
       );
       expect(prisma.transaction.create).not.toHaveBeenCalled();
     });
+    it('retains attempts when a child leaves and reopens the same task before uploading a new photo', async () => {
+      await submit('first-photo');
+      prisma.assignedChore.findMany.mockImplementation(async () => [
+        { ...record },
+      ]);
+      // Reopening the app does not carry any request/session state from the first submission.
+      const reopened = new ChoreService(
+        prisma as unknown as PrismaService,
+        ai as unknown as AiService,
+        events as unknown as EventsGateway,
+        notifications as unknown as NotificationService,
+        emitter as unknown as EventEmitter2,
+      );
+      const [task] = await reopened.getKidChores('f1', 'k1');
+      expect(task).toMatchObject({ id: 'c1', aiAttemptCount: 1 });
+      const nextPhoto = {
+        proofImageUrl: 'https://cdn.example.com/new-photo.jpg',
+        submissionId: 'second-photo',
+      };
+      expect(
+        await reopened.submitChore('k1', 'f1', task.id, nextPhoto),
+      ).toMatchObject({ id: task.id, aiAttemptCount: 2, status: 'PENDING' });
+      expect((await reopened.getKidChores('f1', 'k1'))[0].aiAttemptCount).toBe(
+        2,
+      );
+      // A transport retry of that exact submission must not spend the last attempt.
+      expect(
+        await reopened.submitChore('k1', 'f1', task.id, nextPhoto),
+      ).toMatchObject({ aiAttemptCount: 2 });
+      expect(await submit('third-photo')).toMatchObject({
+        aiAttemptCount: 3,
+        status: 'WAITING_APPROVAL',
+      });
+      expect(ai.analyzeChoreImage).toHaveBeenCalledTimes(3);
+    });
+
     it('awards once for a third-attempt VLM approval', async () => {
       await submit('a');
       await submit('b');

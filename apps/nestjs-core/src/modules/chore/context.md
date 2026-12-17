@@ -35,6 +35,8 @@ Quản lý các nghiệp vụ liên quan đến Việc nhà (Chore) của ứng 
 
 ## 3. Những lưu ý kỹ thuật (Gotchas/Security)
 
+- Danh sách gia đình và danh sách của bé dùng thứ tự `dueDate ASC, id ASC`. ID là tiêu chí cố định khi trùng hạn: cập nhật ảnh/lượt AI không được khiến các nhiệm vụ trùng tên đổi chỗ sau khi Mobile tải lại. Bộ đếm AI thuộc từng ID nhiệm vụ, không thuộc phiên mở modal; nộp ảnh mới sau khi chọn “Để sau” tiếp tục lượt đã dùng, còn gửi lại cùng submission ID không tiêu thêm lượt.
+
 - Core và Worker phải dùng cùng `TZ` trong Docker Compose (`WORKER_TZ`, mặc định `Asia/Ho_Chi_Minh`). Logic ngày lặp, ngày được chọn và hạn cuối ngày dùng giờ địa phương của tiến trình; để Core ở UTC sẽ sinh lượt có hạn `23:59 UTC`, bị hiển thị sang ngày hôm sau trên Mobile Việt Nam. `scripts/tests/chore-timezone.test.cjs` kiểm tra cấu hình release và ngày của lượt do cả Core/Worker sinh, kể cả sát nửa đêm.
 - Quá trình cộng sao bắt buộc nằm trong **Prisma $transaction** (`executeApproveChoreTransaction`) cùng cập nhật chore và tạo Ledger. Cập nhật trạng thái dùng compare-and-swap theo `id`, `familyId`, `kidId`, `status`, `updatedAt` để tránh cộng sao hai lần khi AI/phụ huynh/retry đua nhau duyệt.
 - Pet streak ghi ngày địa phương `petSubmittedDay` khi bài được nhận để duyệt hoặc tự duyệt. Khi duyệt thành công, `PetStreakDay` dùng khóa duy nhất Bé/ngày ngay trong giao dịch cộng sao. Duyệt muộn giữ ngày nộp. Bản ghi cũ thiếu ngày nộp vẫn được duyệt bình thường và không suy đoán ngày streak từ ngày sửa.
